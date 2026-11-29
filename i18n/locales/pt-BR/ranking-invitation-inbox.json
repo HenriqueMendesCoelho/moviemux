@@ -14,5 +14,6 @@
   "accessUnconfirmed": "Seu aceite foi registrado, mas não foi possível verificar o acesso à coleção.",
   "acceptUnconfirmed": "Não foi possível confirmar o aceite. Verifique o acesso ou consulte os convites antes de tentar novamente.",
   "checkAccess": "Verificar acesso à coleção",
-  "reviewInbox": "Consultar convites"
+  "reviewInbox": "Consultar convites",
+  "membershipLimitReached": "Você atingiu o limite de participação de 300 coleções. Saia de uma coleção antes de tentar novamente."
 }

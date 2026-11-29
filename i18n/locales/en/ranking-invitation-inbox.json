@@ -14,5 +14,6 @@
   "accessUnconfirmed": "Your acceptance was saved, but collection access could not be verified.",
   "acceptUnconfirmed": "Acceptance could not be confirmed. Check access or review your inbox before trying again.",
   "checkAccess": "Check collection access",
-  "reviewInbox": "Review invitations"
+  "reviewInbox": "Review invitations",
+  "membershipLimitReached": "You’ve reached the participation limit of 300 collections. Leave a collection before trying again."
 }

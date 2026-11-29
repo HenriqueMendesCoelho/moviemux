@@ -162,6 +162,11 @@ async function create() {
     ).response;
     const status = response?.status;
     const code = response?.data?.data?.code;
+    if (status === 409 && code === 'ranking.membership_limit_reached') {
+      createError.value = 'membershipLimitReached';
+      uncertain.value = false;
+      return;
+    }
     createError.value =
       code === 'ranking.invalid_creation' && status === 400
         ? 'invalidName'

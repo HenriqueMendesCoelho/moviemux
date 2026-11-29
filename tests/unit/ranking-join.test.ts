@@ -191,3 +191,19 @@ test('stale scope summary cannot reveal previous ranking', async () => {
   expect(w!.find(`a[href="/movies/collections/${id}"]`).exists()).toBe(false);
   expect((mocks.summary.mock.calls[0]![1] as AbortSignal).aborted).toBe(true);
 });
+
+
+test.each(['en', 'pt-BR'])('membership quota is a confirmed denial, not an uncertain join (%s)', async (locale) => {
+  const messages = locale === 'en' ? en : pt;
+  mocks.join.mockRejectedValueOnce({
+    response: { status: 409, data: { data: { code: 'ranking.membership_limit_reached' } } },
+  });
+  view(id, locale);
+  expect(w!.text()).not.toContain(messages.membershipLimitReached);
+  await click(messages.join);
+  expect(w!.text()).toContain(messages.membershipLimitReached);
+  expect(w!.text()).toContain(messages.retry);
+  expect(mocks.access).not.toHaveBeenCalled();
+  expect(mocks.summary).not.toHaveBeenCalled();
+  expect(mocks.join).toHaveBeenCalledTimes(1);
+});

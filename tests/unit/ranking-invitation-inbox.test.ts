@@ -201,3 +201,21 @@ test('PT-BR localized legacy title, pagination remains scoped', async () => {
   expect(w!.findAll('li')).toHaveLength(1);
   expect(w!.text()).not.toContain(pt.more);
 });
+
+
+test.each(['en', 'pt-BR'])('membership quota leaves invitation pending and reloads inbox (%s)', async (locale) => {
+  const messages = locale === 'en' ? en : ptLocale.rankingInvitationInbox;
+  render(locale);
+  await flushPromises();
+  expect(w!.text()).not.toContain(messages.membershipLimitReached);
+  fixture.accept.mockRejectedValueOnce({
+    response: { status: 409, data: { data: { code: 'ranking.membership_limit_reached' } } },
+  });
+  await click(messages.accept);
+  await flushPromises();
+  expect(w!.text()).toContain(messages.membershipLimitReached);
+  expect(w!.text()).toContain(item.ranking_name);
+  expect(fixture.incoming).toHaveBeenCalledTimes(2);
+  expect(fixture.summary).not.toHaveBeenCalled();
+  expect(w!.emitted('joined')).toBeUndefined();
+});

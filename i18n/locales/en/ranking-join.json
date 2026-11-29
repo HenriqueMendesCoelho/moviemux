@@ -14,5 +14,6 @@
   "cannotConfirm": "Your access could not be confirmed. The earlier request may already have taken effect.",
   "retry": "Try joining again",
   "accessUnavailable": "You can’t open this collection until access is confirmed.",
-  "checkError": "Could not check your collection access. Try checking again."
+  "checkError": "Could not check your collection access. Try checking again.",
+  "membershipLimitReached": "You’ve reached the participation limit of 300 collections. Leave a collection before trying again."
 }

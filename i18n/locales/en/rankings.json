@@ -30,11 +30,12 @@
   "errors": {
     "admissionUnavailable": "Choose invitation or open admission to create this collection.",
     "invalidName": "Use a name with 1 to 120 characters.",
-    "limitReached": "You have reached this instance’s collection limit. Archived collections count too.",
+    "limitReached": "You’ve reached this instance’s collection creation limit. Archived collections count too.",
     "unavailable": "Collection creation is unavailable until the instance administrator configures its limit.",
     "denied": "You do not have permission for this action.",
     "sessionExpired": "Your session expired. Sign in again.",
-    "uncertain": "We could not confirm whether the collection was created. Check your list before trying again to avoid a duplicate."
+    "uncertain": "We could not confirm whether the collection was created. Check your list before trying again to avoid a duplicate.",
+    "membershipLimitReached": "You’ve reached the participation limit of 300 collections. Leave a collection before trying again."
   },
   "leaveTitle": "Leave this form?",
   "leaveDraft": "Your unsaved collection name will be discarded.",

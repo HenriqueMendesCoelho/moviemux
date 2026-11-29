@@ -14,5 +14,6 @@
   "cannotConfirm": "Não foi possível confirmar seu acesso. A solicitação anterior pode já ter sido concluída.",
   "retry": "Tentar entrar novamente",
   "accessUnavailable": "Você só pode abrir esta coleção depois que o acesso for confirmado.",
-  "checkError": "Não foi possível consultar seu acesso à coleção. Tente consultar novamente."
+  "checkError": "Não foi possível consultar seu acesso à coleção. Tente consultar novamente.",
+  "membershipLimitReached": "Você atingiu o limite de participação de 300 coleções. Saia de uma coleção antes de tentar novamente."
 }

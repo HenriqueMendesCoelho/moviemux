@@ -211,3 +211,19 @@ test.each(['en', 'pt-BR'])(
     });
   },
 );
+
+
+test.each(['en', 'pt-BR'])('membership quota is visible only after rejection (%s)', async (locale) => {
+  const w = await render(locale);
+  const messages = locale === 'en' ? en : pt;
+  expect(w.text()).not.toContain(messages.errors.membershipLimitReached);
+  await w.get('input').setValue('Cinema');
+  mocks.create.mockRejectedValueOnce({
+    response: { status: 409, data: { data: { code: 'ranking.membership_limit_reached' } } },
+  });
+  await w.get('form').trigger('submit');
+  await flushPromises();
+  expect(w.text()).toContain(messages.errors.membershipLimitReached);
+  expect((w.get('input').element as HTMLInputElement).value).toBe('Cinema');
+  expect(w.text()).not.toContain(messages.errors.uncertain);
+});

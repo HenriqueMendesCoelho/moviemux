@@ -36,6 +36,9 @@ const knownErrors = [
   ['/rankings/access', 'GET', 404, 'ranking.not_found'],
   ['/rankings', 'POST', 400, 'ranking.invalid_creation'],
   ['/rankings', 'POST', 409, 'ranking.creation_limit_reached'],
+  ['/rankings', 'POST', 409, 'ranking.membership_limit_reached'],
+  ['/rankings/11111111-1111-4111-8111-111111111111/join', 'POST', 409, 'ranking.membership_limit_reached'],
+  ['/rankings/11111111-1111-4111-8111-111111111111/invitations/22222222-2222-4222-8222-222222222222/accept', 'POST', 409, 'ranking.membership_limit_reached'],
   ['/rankings', 'POST', 503, 'ranking.creation_unavailable'],
 ] as const;
 
@@ -104,6 +107,8 @@ describe('ranking error boundary', () => {
     ['/rankings', 'POST', 400, 'ranking.invalid_page'],
     ['/rankings', 'GET', 400, 'ranking.invalid_creation'],
     ['/rankings', 'POST', 409, 'ranking.creation_unavailable'],
+    ['/rankings', 'GET', 409, 'ranking.membership_limit_reached'],
+    ['/rankings/11111111-1111-4111-8111-111111111111/invitations', 'POST', 409, 'ranking.membership_limit_reached'],
     ['/rankings', 'POST', 503, 'ranking.operation_failed'],
     ['/rankings', 'POST', 500, 'ranking.creation_unavailable'],
     ['/rankings', 'POST', 401, 'ranking.creation_unavailable'],

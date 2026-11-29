@@ -30,11 +30,12 @@
   "errors": {
     "admissionUnavailable": "Escolha entrada por convite ou entrada livre para criar esta coleção.",
     "invalidName": "Use um nome de 1 a 120 caracteres.",
-    "limitReached": "Você atingiu o limite de coleções desta instância. Coleções arquivadas também contam.",
+    "limitReached": "Você atingiu o limite de criação de coleções desta instância. Coleções arquivadas também contam.",
     "unavailable": "A criação está indisponível até o administrador configurar o limite da instância.",
     "denied": "Você não tem permissão para esta ação.",
     "sessionExpired": "Sua sessão expirou. Entre novamente.",
-    "uncertain": "Não conseguimos confirmar se a coleção foi criada. Confira sua lista antes de tentar novamente para evitar duplicação."
+    "uncertain": "Não conseguimos confirmar se a coleção foi criada. Confira sua lista antes de tentar novamente para evitar duplicação.",
+    "membershipLimitReached": "Você atingiu o limite de participação de 300 coleções. Saia de uma coleção antes de tentar novamente."
   },
   "leaveTitle": "Sair deste formulário?",
   "leaveDraft": "O nome não salvo da coleção será descartado.",

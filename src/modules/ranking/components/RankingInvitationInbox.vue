@@ -42,6 +42,10 @@ function reset() {
 function statusOf(e: unknown) {
   return (e as { response?: { status?: number } })?.response?.status;
 }
+function codeOf(e: unknown) {
+  const response = (e as { response?: { data?: { data?: { code?: string } } } })?.response;
+  return response?.data?.data?.code;
+}
 function expiry(raw: string) {
   return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(
     new Date(raw),
@@ -142,6 +146,12 @@ async function accept(item: IncomingInvitation) {
   } catch (e) {
     if (started !== epoch) return;
     const status = statusOf(e);
+    if (status === 409 && codeOf(e) === 'ranking.membership_limit_reached') {
+      feedback.value = 'membershipLimitReached';
+      accepting.value = false;
+      void load(false, true);
+      return;
+    }
     if (status === 401 || status === 403 || status === 404) {
       feedback.value = 'inviteUnavailable';
       accepting.value = false;

@@ -116,6 +116,11 @@ async function join() {
       unavailable(status, 'invalid');
       return;
     }
+    if (status === 409 && code === 'ranking.membership_limit_reached') {
+      phase.value = 'retry';
+      feedback.value = 'membershipLimitReached';
+      return;
+    }
     phase.value = 'reconcile';
     feedback.value = 'uncertain';
     return;

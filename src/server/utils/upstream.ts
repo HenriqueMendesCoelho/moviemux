@@ -313,7 +313,10 @@ function rankingErrorCode(
     }
   } else if (method === 'POST' && pathname === '/rankings') {
     if (status === 400) expected = 'ranking.invalid_creation';
-    if (status === 409) expected = 'ranking.creation_limit_reached';
+    if (status === 409) {
+      expected = 'ranking.creation_limit_reached';
+      alternative = 'ranking.membership_limit_reached';
+    }
     if (status === 503) expected = 'ranking.creation_unavailable';
   }
   if (
@@ -325,9 +328,12 @@ function rankingErrorCode(
   if (isRankingJoin(pathname, method)) {
     if (status === 400) expected = 'ranking.invalid_join';
     if (status === 404) expected = 'ranking.not_found';
+    if (status === 409) expected = 'ranking.membership_limit_reached';
   }
-  if (method === 'POST' && acceptInvitationPath.test(pathname) && status === 404)
-    expected = 'ranking.invitation_not_found';
+  if (method === 'POST' && acceptInvitationPath.test(pathname)) {
+    if (status === 404) expected = 'ranking.invitation_not_found';
+    if (status === 409) expected = 'ranking.membership_limit_reached';
+  }
   if (method === 'POST' && issueInvitationPath.test(pathname)) {
     if (status === 400) expected = 'ranking.invalid_invitation';
     if (status === 404) expected = 'ranking.invitation_not_found';
