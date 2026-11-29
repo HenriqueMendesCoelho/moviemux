@@ -1,3 +1,4 @@
+import { discordDiagnostics } from '../utils/discordDiagnosticsContract';
 import api from '~/core/http';
 import { rankingIdPattern } from './RankingService';
 
@@ -19,6 +20,11 @@ function configured(data: unknown): boolean {
   return data.configured;
 }
 export default {
+  async diagnostics(id: string, signal?: AbortSignal) {
+    const result = await api.get(endpoint(id) + '/discord/diagnostics', { signal });
+    if (result.status !== 200) throw new Error('Invalid diagnostics');
+    return discordDiagnostics(result.data);
+  },
   async list(id: string, signal?: AbortSignal): Promise<boolean> {
     const { status, data } = await api.get(endpoint(id), { signal });
     if (status !== 200 || !Array.isArray(data) || data.length !== 1)

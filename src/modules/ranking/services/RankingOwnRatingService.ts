@@ -1,3 +1,4 @@
+import { ownRatingRecovery } from '../utils/ownRatingRecoveryContract';
 import api from '~/core/http';
 import { rankingIdPattern } from './RankingService';
 export type RatingIntent = 'create' | 'edit';
@@ -30,4 +31,12 @@ export default async function writeOwnRating(
   )
     throw new Error('Unconfirmed rating command');
   return { round_id: roundId, score: value.score };
+}
+
+export async function recoverRating(ranking: string, round: string, mode: 'remove' | 'restore') {
+  if (![ranking, round].every((id) => rankingIdPattern.test(id))) throw new Error('Invalid rating');
+  const path = `/movies/collections/${ranking}/rounds/${round}/rating/me`;
+  const result = mode === 'remove' ? await api.delete(path) : await api.post(path + '/restore');
+  if (result.status !== 200) throw new Error('Unconfirmed rating recovery');
+  return ownRatingRecovery(result.data, round, mode);
 }

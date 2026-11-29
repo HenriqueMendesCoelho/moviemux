@@ -10,6 +10,7 @@ import { memberRosterBody, memberRosterOperation } from './ranking-member-roster
 import { entryRemovalBody, entryRemovalOperation } from './ranking-entry-recovery';
 import { recoveryDirectoryBody, recoveryDirectoryOperation } from './ranking-recovery-directory';
 import { rankingRatingCopyBody, rankingRatingCopyOperation } from './ranking-rating-copy';
+import { rankingNameBody, rankingNameOperation } from './ranking-name-contract';
 import { rankingVisibilityBody, rankingVisibilityOperation } from './ranking-visibility-contract';
 import { repeatedRoundBody, repeatedRoundOperation } from './repeated-round-contract';
 const uuid = '[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}';
@@ -23,6 +24,10 @@ export function rankingRequestBody(
   contentType: string | undefined,
 ): string | undefined {
   path = collectionContractPath(path);
+  if (method === 'DELETE' && new RegExp(`^/rankings/${uuid}/membership/self$`).test(path)) {
+    if (body) throw createError({ status: 400, message: 'Bodyless request required' });
+    return undefined;
+  }
   const integration = collectionIntegrationOperation(path, method);
   if (integration) return collectionIntegrationBody(integration, body, contentType);
   const roster = memberRosterOperation(path, method);
@@ -33,6 +38,8 @@ export function rankingRequestBody(
   if (recovery) return recoveryDirectoryBody(recovery, body, contentType);
   const copy = rankingRatingCopyOperation(path, method);
   if (copy) return rankingRatingCopyBody(copy, body, contentType);
+  const nameOperation = rankingNameOperation(path, method);
+  if (nameOperation) return rankingNameBody(nameOperation, body, contentType);
   const visibility = rankingVisibilityOperation(path, method);
   if (visibility) return rankingVisibilityBody(visibility, body, contentType);
   const repeated = repeatedRoundOperation(path, method);

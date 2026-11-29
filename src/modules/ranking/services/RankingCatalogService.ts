@@ -151,6 +151,10 @@ export default {
     return {
       ...result,
       ...(typeof ownerProof === 'boolean' ? { can_share_open_link: ownerProof } : {}),
+      ...(typeof data?.can_manage_settings === 'boolean'
+        ? { can_manage_settings: data.can_manage_settings as boolean }
+        : {}),
+      ...(typeof data?.can_leave === 'boolean' ? { can_leave: data.can_leave as boolean } : {}),
     };
   },
   async access(ranking: string, signal?: AbortSignal): Promise<RankingAccess> {

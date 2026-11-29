@@ -1,4 +1,37 @@
+import { collectionArchiveOperation, archiveResponse, invalidArchive } from './collection-archive';
+import {
+  adminCatalogEditOperation,
+  adminCatalogEditResponse,
+  invalidCatalogEdit,
+} from './admin-catalog-edit';
+import {
+  ownRatingRecoveryOperation,
+  ownRatingRecoveryResponse,
+  invalidRatingRecovery,
+} from './own-rating-recovery';
+import {
+  collectionStatisticsOperation,
+  collectionStatisticsResponse,
+  invalidStatistics,
+} from './collection-statistics';
+import {
+  preferenceOperation,
+  preferenceResponse,
+  invalidPreference,
+} from './collection-preference';
 import { createError, useRuntimeConfig } from 'nuxt/server';
+import {
+  reviewOperation,
+  reviewQuery,
+  reviewResponse,
+  ownReviewOperation,
+  ownReviewResponse,
+} from './collection-round-reviews';
+import {
+  collectionLibraryOperation,
+  collectionLibraryQuery,
+  collectionLibraryResponse,
+} from './collection-library';
 import {
   collectionIntegrationOperation,
   collectionIntegrationResponse,
@@ -10,6 +43,12 @@ import {
   legacyFilmResolverPath,
   legacyFilmResolverResponse,
 } from './legacy-film-resolver';
+import {
+  invalidNameSettings,
+  rankingNameError,
+  rankingNameOperation,
+  rankingNameResponse,
+} from './ranking-name-contract';
 import {
   invalidVisibilitySettings,
   rankingVisibilityError,
@@ -90,6 +129,10 @@ const revokeInvitationPath = new RegExp(`^${rankingRoot}/invitations/${rankingUu
 const incomingInvitationsPath = '/ranking-invitations/incoming';
 const acceptInvitationPath = new RegExp(`^${rankingRoot}/invitations/${rankingUuid}/accept$`);
 const joinRankingPath = new RegExp(`^${rankingRoot}/join$`);
+const leaveRankingPath = new RegExp(`^${rankingRoot}/membership/self$`);
+export function isRankingLeave(path: string, method: string) {
+  return method === 'DELETE' && leaveRankingPath.test(collectionContractPath(path));
+}
 export function isRankingJoin(path: string, method: string): boolean {
   return method === 'POST' && joinRankingPath.test(collectionContractPath(path));
 }
@@ -102,6 +145,7 @@ const rules: Array<[RegExp, string[]]> = [
   [/^\/ranking-invitations\/incoming$/, ['GET']],
   [acceptInvitationPath, ['POST']],
   [joinRankingPath, ['POST']],
+  [leaveRankingPath, ['DELETE']],
   [issueInvitationPath, ['POST']],
   [revokeInvitationPath, ['DELETE']],
   [/^\/rankings\/access$/, ['GET']],
@@ -145,6 +189,14 @@ export function allowedApiPath(path: string, method: string): boolean {
   path = collectionContractPath(path);
   if (path.includes('..') || path.includes('\\') || /%(?:2f|5c|2e|25)/i.test(path)) return false;
   return (
+    Boolean(preferenceOperation(path, method)) ||
+    Boolean(ownReviewOperation(path, method)) ||
+    Boolean(reviewOperation(path, method)) ||
+    Boolean(collectionLibraryOperation(path, method)) ||
+    collectionStatisticsOperation(path, method) ||
+    collectionArchiveOperation(path, method) ||
+    Boolean(adminCatalogEditOperation(path, method)) ||
+    Boolean(ownRatingRecoveryOperation(path, method)) ||
     Boolean(collectionIntegrationOperation(path, method)) ||
     Boolean(registrationOperation(path, method)) ||
     Boolean(manualCatalogOperation(path, method)) ||
@@ -153,6 +205,7 @@ export function allowedApiPath(path: string, method: string): boolean {
     Boolean(entryRemovalOperation(path, method)) ||
     Boolean(recoveryDirectoryOperation(path, method)) ||
     Boolean(rankingRatingCopyOperation(path, method)) ||
+    Boolean(rankingNameOperation(path, method)) ||
     Boolean(rankingVisibilityOperation(path, method)) ||
     Boolean(repeatedRoundOperation(path, method)) ||
     Boolean(catalogPickerOperation(path, method)) ||
@@ -178,6 +231,36 @@ export function assertRankingReadQuery(
   rawQuery?: string,
 ): void {
   pathname = collectionContractPath(pathname);
+  if (ownReviewOperation(pathname, method)) {
+    if (query.size || hasQueryDelimiter)
+      throw createError({ status: 400, message: 'Invalid own-rating query' });
+    return;
+  }
+  if (reviewOperation(pathname, method)) {
+    reviewQuery(query);
+    return;
+  }
+  if (collectionArchiveOperation(pathname, method)) {
+    if (query.size || hasQueryDelimiter) invalidArchive();
+    return;
+  }
+  if (adminCatalogEditOperation(pathname, method)) {
+    if (query.size || hasQueryDelimiter) invalidCatalogEdit();
+    return;
+  }
+  if (ownRatingRecoveryOperation(pathname, method)) {
+    if (query.size || hasQueryDelimiter) invalidRatingRecovery();
+    return;
+  }
+  if (collectionStatisticsOperation(pathname, method)) {
+    if (query.size || hasQueryDelimiter) invalidStatistics();
+    return;
+  }
+  const library = collectionLibraryOperation(pathname, method);
+  if (library) {
+    collectionLibraryQuery(library, query, hasQueryDelimiter);
+    return;
+  }
   if (collectionIntegrationOperation(pathname, method)) {
     if (query.size || hasQueryDelimiter) invalidCollectionIntegration();
     return;
@@ -215,6 +298,14 @@ export function assertRankingReadQuery(
     if (query.size || hasQueryDelimiter) invalidRatingCopy();
     return;
   }
+  if (preferenceOperation(pathname, method)) {
+    if (query.size || hasQueryDelimiter) invalidPreference();
+    return;
+  }
+  if (rankingNameOperation(pathname, method)) {
+    if (query.size || hasQueryDelimiter) invalidNameSettings();
+    return;
+  }
   if (rankingVisibilityOperation(pathname, method)) {
     if (query.size || hasQueryDelimiter) invalidVisibilitySettings();
     return;
@@ -230,6 +321,11 @@ export function assertRankingReadQuery(
     (rankingRoundDetailPath.test(pathname) || roundAggregatePath.test(pathname))
   )
     throw createError({ status: 400, message: 'Invalid ranking query' });
+  if (isRankingLeave(pathname, method)) {
+    if (query.size || hasQueryDelimiter)
+      throw createError({ status: 400, message: 'Invalid ranking query' });
+    return;
+  }
   if (isRankingJoin(pathname, method)) {
     if (query.size || hasQueryDelimiter)
       throw createError({
@@ -350,6 +446,10 @@ function rankingErrorCode(
     if (status === 404) expected = 'ranking.invitation_not_found';
     if (status === 409) expected = 'ranking.invitation_exists';
     if (status === 503) expected = 'ranking.invitation_address_unavailable';
+  }
+  if (isRankingLeave(pathname, method)) {
+    if (status === 404) expected = 'ranking.not_found';
+    if (status === 409) expected = 'ranking.owner_exit_requires_destination';
   }
   if (method === 'DELETE' && revokeInvitationPath.test(pathname) && status === 404)
     expected = 'ranking.invitation_not_found';
@@ -477,6 +577,7 @@ export async function upstreamRequest(
   }
   if (legacyLink) return legacyFilmResolverResponse(response.status, text);
   const repeated = repeatedRoundOperation(path, options.method);
+  const name = rankingNameOperation(path, options.method);
   const visibility = rankingVisibilityOperation(path, options.method);
   const copy = rankingRatingCopyOperation(path, options.method);
   const catalogPicker = catalogPickerOperation(path, options.method);
@@ -505,13 +606,15 @@ export async function upstreamRequest(
                   ? entryRemovalError(removal, response.status, text)
                   : copy
                     ? rankingRatingCopyError(copy, response.status, text)
-                    : visibility
-                      ? rankingVisibilityError(response.status, text)
-                      : repeated
-                        ? repeatedRoundError(repeated, response.status, text)
-                        : operation
-                          ? rankingTmdbError(operation, response.status, text)
-                          : rankingErrorCode(path, options.method, response.status, text);
+                    : name
+                      ? rankingNameError(response.status, text)
+                      : visibility
+                        ? rankingVisibilityError(response.status, text)
+                        : repeated
+                          ? repeatedRoundError(repeated, response.status, text)
+                          : operation
+                            ? rankingTmdbError(operation, response.status, text)
+                            : rankingErrorCode(path, options.method, response.status, text);
     throw createError({
       status:
         code || [400, 401, 403, 404, 409, 422, 429].includes(response.status)
@@ -549,8 +652,16 @@ export async function upstreamRequest(
   if (catalogPicker)
     return rankingCatalogPickerResponse(catalogPicker, response.status, text, options.body);
   if (copy) return rankingRatingCopyResponse(copy, response.status, text);
+  const preference = preferenceOperation(path, options.method);
+  if (preference) return preferenceResponse(preference, response.status, text, options.body);
+  if (name) return rankingNameResponse(name, response.status, text, options.body);
   if (visibility) return rankingVisibilityResponse(visibility, response.status, text, options.body);
   if (repeated) return repeatedRoundResponse(repeated, response.status, text, options.body);
+  if (isRankingLeave(path, options.method)) {
+    if (response.status !== 204 || text !== '')
+      throw createError({ status: 502, message: 'Unconfirmed collection leave' });
+    return { status: 204, data: null };
+  }
   if (isRankingJoin(path, options.method)) {
     if (response.status !== 204 || text !== '')
       throw createError({ status: 502, message: 'Unconfirmed ranking join response' });
@@ -576,6 +687,20 @@ export async function upstreamRequest(
   } catch {
     throw createError({ status: 502, message: 'Invalid API response' });
   }
+  if (collectionArchiveOperation(path.split('?')[0] || '', options.method))
+    return archiveResponse(response.status, data);
+  const adminEdit = adminCatalogEditOperation(path.split('?')[0] || '', options.method);
+  if (adminEdit) return adminCatalogEditResponse(adminEdit, response.status, data);
+  const recoveryRating = ownRatingRecoveryOperation(path.split('?')[0] || '', options.method);
+  if (recoveryRating) return ownRatingRecoveryResponse(recoveryRating, response.status, data);
+  const own = ownReviewOperation(path.split('?')[0] || '', options.method);
+  if (own) return ownReviewResponse(own, response.status, data);
+  const review = reviewOperation(path.split('?')[0] || '', options.method);
+  if (review) return reviewResponse(review, response.status, data);
+  if (collectionStatisticsOperation(path.split('?')[0] || '', options.method))
+    return collectionStatisticsResponse(response.status, data);
+  const library = collectionLibraryOperation(path.split('?')[0] || '', options.method);
+  if (library) return collectionLibraryResponse(library, response.status, data);
   const tmdb = rankingTmdbOperation(path, options.method);
   if (tmdb)
     return {
@@ -627,6 +752,10 @@ export async function upstreamRequest(
         ...(typeof v.can_share_open_link === 'boolean'
           ? { can_share_open_link: v.can_share_open_link }
           : {}),
+        ...(typeof v.can_manage_settings === 'boolean'
+          ? { can_manage_settings: v.can_manage_settings }
+          : {}),
+        ...(typeof v.can_leave === 'boolean' ? { can_leave: v.can_leave } : {}),
       },
     };
   }

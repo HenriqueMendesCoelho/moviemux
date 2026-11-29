@@ -41,5 +41,5 @@ export function legacyFilmMappedLanding(data: unknown): string | undefined {
   )
     return undefined;
 
-  return `${COLLECTIONS_PATH}/${record.ranking_id}`;
+  return `${COLLECTIONS_PATH}/${record.ranking_id}/films/${record.entry_id}`;
 }

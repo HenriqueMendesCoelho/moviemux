@@ -5,6 +5,13 @@ export interface RankingSummary {
   visibility: 'PUBLIC' | 'PRIVATE';
   admission: 'OPEN' | 'APPROVAL' | 'INVITATION';
   capabilities: string[];
+  owned?: boolean;
+  archived?: boolean;
+  movieCount?: number;
+  memberCount?: number;
+  coverImages?: string[];
+  lastActivityAt?: string | null;
+  createdAt?: string;
 }
 export interface RankingPage {
   items: RankingSummary[];
@@ -35,6 +42,30 @@ export function rankingSummary(value: unknown): RankingSummary {
     visibility: v.visibility as RankingSummary['visibility'],
     admission: v.admission as RankingSummary['admission'],
     capabilities: [...v.capabilities] as string[],
+    ...(typeof v.owned === 'boolean' ? { owned: v.owned } : {}),
+    ...(typeof v.archived === 'boolean' ? { archived: v.archived } : {}),
+    ...(typeof v.movie_count === 'number' &&
+    Number.isSafeInteger(v.movie_count) &&
+    v.movie_count >= 0
+      ? { movieCount: v.movie_count }
+      : {}),
+    ...(typeof v.member_count === 'number' &&
+    Number.isSafeInteger(v.member_count) &&
+    v.member_count >= 0
+      ? { memberCount: v.member_count }
+      : {}),
+    ...(Array.isArray(v.cover_images) &&
+    v.cover_images.length <= 4 &&
+    v.cover_images.every((x) => typeof x === 'string')
+      ? { coverImages: [...v.cover_images] as string[] }
+      : {}),
+    ...(typeof v.created_at === 'string' && Number.isFinite(Date.parse(v.created_at))
+      ? { createdAt: v.created_at }
+      : {}),
+    ...(v.last_activity_at === null ||
+    (typeof v.last_activity_at === 'string' && Number.isFinite(Date.parse(v.last_activity_at)))
+      ? { lastActivityAt: v.last_activity_at }
+      : {}),
   };
 }
 export default {

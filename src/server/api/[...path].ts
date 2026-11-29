@@ -1,3 +1,20 @@
+import {
+  collectionArchiveOperation,
+  archiveBody,
+  invalidArchive,
+} from '../utils/collection-archive';
+import {
+  adminCatalogEditOperation,
+  adminCatalogEditBody,
+  invalidCatalogEdit,
+} from '../utils/admin-catalog-edit';
+import { ownRatingRecoveryOperation, invalidRatingRecovery } from '../utils/own-rating-recovery';
+import { collectionStatisticsOperation, invalidStatistics } from '../utils/collection-statistics';
+import {
+  preferenceOperation,
+  preferenceBody,
+  invalidPreference,
+} from '../utils/collection-preference';
 import { defineEventHandler, createError, setResponseStatus, useRuntimeConfig } from 'nuxt/server';
 import { legacyFilmHandoffMode } from '../../core/legacy-film-handoff';
 import { invalidLegacyFilmLink, legacyFilmResolverPath } from '../utils/legacy-film-resolver';
@@ -7,6 +24,8 @@ import { protectedBody, turnstileAction } from '../utils/turnstile';
 import { revokeSession } from '../utils/session-registry';
 import { boundedBody } from '../utils/body';
 import { collectionContractPath } from '../utils/collection-contract-path';
+import { reviewOperation, ownReviewOperation } from '../utils/collection-round-reviews';
+import { collectionLibraryOperation, invalidLibrary } from '../utils/collection-library';
 import {
   collectionIntegrationOperation,
   invalidCollectionIntegration,
@@ -17,6 +36,11 @@ import {
   REPEATED_ROUND_BODY_LIMIT,
   repeatedRoundOperation,
 } from '../utils/repeated-round-contract';
+import {
+  invalidNameSettings,
+  RANKING_NAME_BODY_LIMIT,
+  rankingNameOperation,
+} from '../utils/ranking-name-contract';
 import {
   invalidVisibilitySettings,
   RANKING_VISIBILITY_BODY_LIMIT,
@@ -67,6 +91,7 @@ import {
   assertRankingReadQuery,
   assertRankingReadIntent,
   isRankingJoin,
+  isRankingLeave,
   upstreamRequest,
 } from '../utils/upstream';
 import { readActiveSession } from '../utils/session';
@@ -74,6 +99,14 @@ export default defineEventHandler(async (event) => {
   const path = event.url.pathname.slice(4);
   const method = event.req.method;
   const logical = collectionContractPath(path);
+  const preference = preferenceOperation(path, method);
+  const leave = isRankingLeave(path, method);
+  const library = collectionLibraryOperation(logical, method);
+  const statistics = collectionStatisticsOperation(logical, method);
+  const recoveryRating = ownRatingRecoveryOperation(logical, method);
+  const adminEdit = adminCatalogEditOperation(path, method);
+  const archive = collectionArchiveOperation(logical, method);
+  const review = reviewOperation(logical, method) || ownReviewOperation(logical, method);
   const catalogPicker = catalogPickerOperation(logical, method);
   const manualCatalog = manualCatalogOperation(path, method);
   const registration = registrationOperation(path, method);
@@ -119,6 +152,7 @@ export default defineEventHandler(async (event) => {
   }
   const isPublic = path.startsWith('/public/');
   const repeated = repeatedRoundOperation(logical, method);
+  const name = rankingNameOperation(logical, method);
   const visibility = rankingVisibilityOperation(logical, method);
   const copy = rankingRatingCopyOperation(logical, method);
   const removal = entryRemovalOperation(logical, method);
@@ -126,7 +160,16 @@ export default defineEventHandler(async (event) => {
   const roster = memberRosterOperation(logical, method);
   const recoveryRead = removal?.kind === 'preview' || recovery?.kind === 'list';
   if (
-    (visibility ||
+    (preference ||
+      leave ||
+      review ||
+      library ||
+      statistics ||
+      recoveryRating ||
+      adminEdit ||
+      archive ||
+      name ||
+      visibility ||
       copy ||
       removal ||
       recovery ||
@@ -141,6 +184,15 @@ export default defineEventHandler(async (event) => {
     throw createError({ status: 404, message: 'API route not available' });
   const session = isPublic ? undefined : await readActiveSession(event);
   const querySource =
+    preference ||
+    leave ||
+    review ||
+    library ||
+    statistics ||
+    recoveryRating ||
+    adminEdit ||
+    archive ||
+    name ||
     visibility ||
     copy ||
     removal ||
@@ -154,6 +206,7 @@ export default defineEventHandler(async (event) => {
       : event.url.href;
   const queryAt = querySource.indexOf('?');
   const rawQuery = queryAt >= 0 ? querySource.slice(queryAt + 1) : undefined;
+  if (preference && (queryAt >= 0 || event.url.searchParams.size)) invalidPreference();
   if (manualCatalog && (queryAt >= 0 || event.url.searchParams.size)) invalidManualCatalog();
   if (registration)
     registrationQuery(
@@ -178,6 +231,43 @@ export default defineEventHandler(async (event) => {
       invalidRegistration();
     }
   }
+  if (
+    (library || review) &&
+    (event.req.headers.has('transfer-encoding') ||
+      (event.req.headers.has('content-length') &&
+        event.req.headers.get('content-length') !== '0') ||
+      event.req.body != null)
+  )
+    invalidLibrary();
+  if (
+    statistics &&
+    (event.req.headers.has('transfer-encoding') ||
+      (event.req.headers.has('content-length') &&
+        event.req.headers.get('content-length') !== '0') ||
+      event.req.body != null)
+  )
+    invalidStatistics();
+  if (recoveryRating && (queryAt >= 0 || event.url.searchParams.size)) invalidRatingRecovery();
+  if (recoveryRating) {
+    if (
+      event.req.headers.has('transfer-encoding') ||
+      (event.req.headers.has('content-length') && event.req.headers.get('content-length') !== '0')
+    )
+      invalidRatingRecovery();
+    try {
+      await boundedBody(event, 0, true);
+    } catch {
+      invalidRatingRecovery();
+    }
+  }
+  if (
+    adminEdit &&
+    method === 'GET' &&
+    (event.req.body != null ||
+      event.req.headers.has('transfer-encoding') ||
+      (event.req.headers.has('content-length') && event.req.headers.get('content-length') !== '0'))
+  )
+    invalidCatalogEdit();
   assertRankingReadQuery(path, method, event.url.searchParams, queryAt >= 0, rawQuery);
   assertRankingReadIntent(path, method, event.req.headers);
   if (
@@ -205,6 +295,14 @@ export default defineEventHandler(async (event) => {
   )
     invalidEntryRemoval();
   if (
+    name === 'read' &&
+    (event.req.headers.has('transfer-encoding') ||
+      (event.req.headers.has('content-length') &&
+        event.req.headers.get('content-length') !== '0') ||
+      event.req.body != null)
+  )
+    invalidNameSettings();
+  if (
     visibility === 'read' &&
     (event.req.headers.has('transfer-encoding') ||
       (event.req.headers.has('content-length') &&
@@ -218,17 +316,28 @@ export default defineEventHandler(async (event) => {
       event.req.headers.get('content-length'),
       event.req.headers.get('transfer-encoding'),
     );
+  if (leave) {
+    try {
+      await boundedBody(event, 0, true);
+    } catch {
+      throw createError({ status: 400, message: 'Bodyless request required' });
+    }
+  }
   const contentType =
     repeated === 'read-settings' ||
+    name === 'read' ||
     visibility === 'read' ||
     recoveryRead ||
     roster === 'list' ||
     manualCatalog === 'proof' ||
     (registration && registrationBodyless(registration)) ||
-    isRankingJoin(path, method)
+    isRankingJoin(path, method) ||
+    recoveryRating ||
+    leave
       ? undefined
       : event.req.headers.get('content-type')?.split(';')[0];
   if (
+    !name &&
     !visibility &&
     !copy &&
     !removal &&
@@ -242,7 +351,28 @@ export default defineEventHandler(async (event) => {
   )
     throw createError({ status: 415, message: 'Unsupported request type' });
   let body: string | undefined;
-  if (integration) {
+  if (preference) {
+    try {
+      body = await boundedBody(event, preference === 'PUT' ? 512 : 0, true);
+    } catch {
+      invalidPreference();
+    }
+    body = preferenceBody(preference, body, contentType);
+  } else if (archive) {
+    try {
+      body = archiveBody(await boundedBody(event, 128, true), contentType);
+    } catch {
+      invalidArchive();
+    }
+  } else if (adminEdit && method === 'PUT') {
+    try {
+      body = adminCatalogEditBody(await boundedBody(event, 32 * 1024, true), contentType);
+    } catch {
+      invalidCatalogEdit();
+    }
+  } else if (leave || recoveryRating) {
+    body = undefined;
+  } else if (integration) {
     try {
       body = await boundedBody(event, integration === 'configure' ? 512 : 0, true);
     } catch {
@@ -292,6 +422,12 @@ export default defineEventHandler(async (event) => {
     } catch {
       invalidRatingCopy();
     }
+  } else if (name === 'write') {
+    try {
+      body = await boundedBody(event, RANKING_NAME_BODY_LIMIT, true);
+    } catch {
+      invalidNameSettings();
+    }
   } else if (visibility === 'write') {
     try {
       body = await boundedBody(event, RANKING_VISIBILITY_BODY_LIMIT, true);
@@ -315,7 +451,20 @@ export default defineEventHandler(async (event) => {
       contentType,
       token: session?.secure.accessToken,
     });
-    if ((integration || registration?.startsWith('admin-')) && !isActiveSession(session))
+    if (
+      (preference ||
+        leave ||
+        name ||
+        review ||
+        library ||
+        statistics ||
+        recoveryRating ||
+        adminEdit ||
+        archive ||
+        integration ||
+        registration?.startsWith('admin-')) &&
+      !isActiveSession(session)
+    )
       throw createError({ status: 401, message: 'Session expired' });
     setResponseStatus(event, result.status);
     if (result.rawJson !== undefined) {

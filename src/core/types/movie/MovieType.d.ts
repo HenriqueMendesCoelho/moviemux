@@ -2,6 +2,7 @@ import type Movie from 'src/core/domain/movie/movie';
 
 export type MovieSummaryTypeKit = {
   tmdb_id: number;
+  backdrop_path?: string | null;
   imdb_id: string;
   portuguese_title: string;
   english_title: string;

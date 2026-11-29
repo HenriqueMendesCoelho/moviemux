@@ -6,6 +6,9 @@ export interface CatalogPickerMovie {
   movie_id: string;
   title: string;
   release_date: string | null;
+  poster_path?: string | null;
+  already_added?: boolean;
+  entry_id?: string | null;
 }
 export interface CatalogPickerPage {
   items: CatalogPickerMovie[];
@@ -93,7 +96,16 @@ export function catalogPickerPage(
   const items: CatalogPickerMovie[] = [];
   const seen = new Set<string>();
   for (const item of record.items) {
-    const movie = exactRecord(item, 'movie_id', 'title', 'release_date');
+    const extended = exactRecord(
+      item,
+      'movie_id',
+      'title',
+      'release_date',
+      'poster_path',
+      'already_added',
+      'entry_id',
+    );
+    const movie = extended || exactRecord(item, 'movie_id', 'title', 'release_date');
     if (!movie) return undefined;
     const { movie_id, title, release_date } = movie;
     if (
@@ -105,7 +117,27 @@ export function catalogPickerPage(
     )
       return undefined;
     seen.add(movie_id);
-    items.push({ movie_id, title, release_date });
+    if (
+      extended &&
+      (!(extended.poster_path === null || typeof extended.poster_path === 'string') ||
+        typeof extended.already_added !== 'boolean' ||
+        (extended.already_added
+          ? !isCatalogPickerId(extended.entry_id)
+          : extended.entry_id !== null))
+    )
+      return undefined;
+    items.push({
+      movie_id,
+      title,
+      release_date,
+      ...(extended
+        ? {
+            poster_path: extended.poster_path as string | null,
+            already_added: extended.already_added as boolean,
+            entry_id: extended.entry_id as string | null,
+          }
+        : {}),
+    });
   }
   return { items, page: expectedPage, has_more: record.has_more };
 }

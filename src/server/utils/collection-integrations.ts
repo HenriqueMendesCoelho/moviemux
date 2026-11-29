@@ -1,15 +1,18 @@
 import { createError } from 'nuxt/server';
+import { discordDiagnostics } from '../../modules/ranking/utils/discordDiagnosticsContract';
 import { collectionContractPath } from './collection-contract-path';
 const uuid = '[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}';
 const root = new RegExp(`^/rankings/${uuid}/integrations$`);
 const discord = new RegExp(`^/rankings/${uuid}/integrations/discord$`);
-export type IntegrationOperation = 'list' | 'configure' | 'disconnect';
+export type IntegrationOperation = 'list' | 'configure' | 'disconnect' | 'diagnostics';
 export function collectionIntegrationOperation(
   path: string,
   method: string,
 ): IntegrationOperation | undefined {
   path = collectionContractPath(path);
   if (method === 'GET' && root.test(path)) return 'list';
+  if (method === 'GET' && path.endsWith('/diagnostics') && discord.test(path.slice(0, -12)))
+    return 'diagnostics';
   if (discord.test(path)) {
     if (method === 'PUT') return 'configure';
     if (method === 'DELETE') return 'disconnect';
@@ -83,6 +86,13 @@ export function collectionIntegrationResponse(
     data = JSON.parse(text);
   } catch {
     throw createError({ status: 502, message: 'Invalid integration response' });
+  }
+  if (operation === 'diagnostics') {
+    try {
+      return { status, data: discordDiagnostics(data) };
+    } catch {
+      throw createError({ status: 502, message: 'Invalid integration diagnostics' });
+    }
   }
   if (operation === 'list') {
     if (!Array.isArray(data) || data.length !== 1)
