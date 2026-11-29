@@ -1,16 +1,13 @@
+@reference './tailwind.css';
 /* Shared table treatment; markup and native controls retain their semantics. */
 table:is(.mm-table, .mm-rating-table).mm-data-table {
   border-collapse: separate;
   border-spacing: 0 8px;
 }
 table:is(.mm-table, .mm-rating-table).mm-data-table > thead > tr > th {
-  background: var(--mm-raised);
-  color: var(--mm-muted);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
+  @apply tw:bg-mm-raised tw:text-mm-muted tw:text-[0.72rem] tw:font-bold tw:tracking-[0.05em];
   border: 0;
-  padding: 12px 16px;
+  @apply tw:py-3 tw:px-4;
 }
 table:is(.mm-table, .mm-rating-table).mm-data-table > thead > tr > th:first-child {
   border-radius: 10px 0 0 10px;
@@ -19,10 +16,9 @@ table:is(.mm-table, .mm-rating-table).mm-data-table > thead > tr > th:last-child
   border-radius: 0 10px 10px 0;
 }
 table:is(.mm-table, .mm-rating-table).mm-data-table > tbody > tr > td {
-  padding: 14px 16px;
-  background: var(--mm-bg);
+  @apply tw:py-[14px] tw:px-4 tw:bg-mm-bg;
   border-block: 1px solid var(--mm-border);
-  vertical-align: middle;
+  @apply tw:align-middle;
   transition:
     background 160ms ease,
     border-color 160ms ease;

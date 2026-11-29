@@ -111,9 +111,6 @@ p {
   background: var(--mm-accent);
   color: #10111c;
 }
-.mm-app-shell {
-  min-height: 100dvh;
-}
 .mm-sidebar {
   position: fixed;
   inset: 0 auto 0 0;
@@ -225,7 +222,6 @@ p {
 }
 .mm-workspace {
   margin-left: 260px;
-  min-width: 0;
 }
 .mm-topbar {
   min-height: 80px;
@@ -238,8 +234,6 @@ p {
   font-size: 12px;
 }
 .mm-main {
-  max-width: 1600px;
-  margin: auto;
   padding: 38px 44px 80px;
 }
 .mm-mobile-menu {

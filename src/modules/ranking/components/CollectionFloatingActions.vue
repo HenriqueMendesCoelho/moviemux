@@ -112,13 +112,13 @@ onBeforeUnmount(stop);
   <aside
     v-if="visible"
     ref="root"
-    class="mm-collection-fab"
+    class="mm-collection-fab tw:fixed tw:z-20 tw:flex tw:w-max tw:flex-col-reverse tw:items-end tw:gap-2.5"
     :aria-label="t('components.quickActions')"
   >
     <button
       ref="trigger"
       type="button"
-      class="mm-fab-trigger"
+      class="mm-fab-trigger tw:relative tw:isolate tw:grid tw:size-14 tw:cursor-pointer tw:place-items-center tw:text-mm-link tw:shadow-mm-float"
       :aria-label="t('components.quickActions')"
       :aria-expanded="open"
       :aria-controls="panelId"
@@ -126,7 +126,11 @@ onBeforeUnmount(stop);
     >
       <BaseIcon :name="open ? 'close' : 'quick-actions'" />
     </button>
-    <div v-show="open" :id="panelId" class="mm-fab-panel">
+    <div
+      v-show="open"
+      :id="panelId"
+      class="mm-fab-panel tw:grid tw:w-max tw:max-w-full tw:gap-[3px] tw:overflow-y-auto tw:rounded-mm-panel tw:bg-mm-overlay tw:p-1.5 tw:shadow-mm-float"
+    >
       <button type="button" class="mm-fab-action" @click="toTop">
         <BaseIcon name="chevron-up" /><span>{{ t('components.backTop') }}</span>
       </button>
@@ -142,30 +146,14 @@ onBeforeUnmount(stop);
 
 <style scoped>
 .mm-collection-fab {
-  position: fixed;
   inset-inline-end: max(20px, env(safe-area-inset-right));
   bottom: max(20px, calc(env(safe-area-inset-bottom) + 12px));
-  z-index: 20;
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: end;
-  gap: 10px;
-  width: max-content;
   max-width: calc(100vw - 40px);
 }
 .mm-fab-trigger {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
   border: 1px solid var(--mm-tint-border);
   border-radius: 19px;
   background: transparent;
-  color: var(--mm-link);
-  box-shadow: var(--mm-shadow-float);
-  cursor: pointer;
   transition:
     transform 150ms ease,
     border-color 150ms ease;
@@ -194,18 +182,9 @@ onBeforeUnmount(stop);
   height: 25px;
 }
 .mm-fab-panel {
-  width: max-content;
-  max-width: 100%;
   max-height: calc(100vh - 104px - env(safe-area-inset-bottom));
   max-height: calc(100dvh - 104px - env(safe-area-inset-bottom));
-  overflow-y: auto;
-  padding: 6px;
   border: 1px solid var(--mm-border);
-  border-radius: 18px;
-  background: var(--mm-overlay-bg);
-  box-shadow: var(--mm-shadow-float);
-  display: grid;
-  gap: 3px;
 }
 .mm-fab-action {
   display: flex;

@@ -51,11 +51,11 @@ watch(
 );
 </script>
 <template>
-  <div class="mm-app-shell">
+  <div class="mm-app-shell tw:min-h-dvh">
     <SideBar :mobile="mobile" />
-    <div class="mm-workspace" :inert="mobileDrawerOpen">
+    <div class="mm-workspace tw:min-w-0" :inert="mobileDrawerOpen">
       <MobileToolbar />
-      <main id="main-content" class="mm-main"><slot /></main>
+      <main id="main-content" class="mm-main tw:m-auto tw:max-w-[1600px]"><slot /></main>
     </div>
     <LoginDialog v-model="user.showDialogLogin" :action-login="() => {}" />
   </div>

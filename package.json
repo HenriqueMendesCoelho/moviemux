@@ -45,6 +45,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@tailwindcss/vite": "4.3.5",
     "@types/node": "^26.6.6",
     "@vite-pwa/nuxt": "^1.1.1",
     "@vitejs/plugin-vue": "^6.0.10",
@@ -57,6 +58,7 @@
     "happy-dom": "^21.0.4",
     "prettier": "^3.9.10",
     "sass": "^1.93.0",
+    "tailwindcss": "4.3.5",
     "typescript": "~6.0.3",
     "vitest": "^5.0.5",
     "vue-tsc": "^3.3.14"

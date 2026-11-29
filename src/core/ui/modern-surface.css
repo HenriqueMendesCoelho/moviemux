@@ -1,3 +1,4 @@
+@reference './tailwind.css';
 /* MovieMux shared visual system: restrained color, layered surfaces and accessible contrast.
    Existing semantic tokens are retained so every feature inherits the same treatment. */
 :root {
@@ -117,19 +118,14 @@ body {
 .mm-card,
 .mm-panel,
 .mm-browse-toolbar {
-  background: var(--mm-glass);
-  border-color: var(--mm-border);
-  box-shadow: var(--mm-shadow-panel);
+  @apply tw:bg-mm-glass tw:border-mm-border tw:shadow-mm-panel;
 }
 .mm-browse-toolbar {
   background: linear-gradient(115deg, var(--mm-tint), transparent 70%), var(--mm-glass);
 }
 .mm-button,
 .mm-btn {
-  min-height: 44px;
-  border-radius: var(--mm-control-radius);
-  background: var(--mm-glass-raised);
-  border-color: var(--mm-border);
+  @apply tw:min-h-11 tw:rounded-mm-control tw:bg-mm-glass-raised tw:border-mm-border;
   box-shadow: inset 0 1px rgba(255, 255, 255, 0.045);
 }
 .mm-button:hover:not(:disabled),
@@ -163,18 +159,17 @@ body {
 input:not([type='checkbox']):not([type='radio']):not([type='range']),
 select,
 textarea {
-  background: var(--mm-control-bg);
-  border-radius: var(--mm-control-radius);
+  @apply tw:bg-mm-control tw:rounded-mm-control;
 }
 .mm-toolbar-search-control {
-  background: var(--mm-control-bg);
+  @apply tw:bg-mm-control;
 }
 .mm-badge {
   background: var(--mm-tint);
   border: 1px solid var(--mm-tint-border);
 }
 .mm-tabs {
-  background: var(--mm-control-bg);
+  @apply tw:bg-mm-control;
 }
 .mm-tabs button[aria-selected='true'],
 .mm-tabs button[aria-pressed='true'],
@@ -182,8 +177,7 @@ textarea {
   background: var(--mm-glass-raised);
 }
 .mm-notice {
-  background: var(--mm-glass-raised);
-  box-shadow: var(--mm-shadow-float);
+  @apply tw:bg-mm-glass-raised tw:shadow-mm-float;
 }
 @media (prefers-reduced-motion: reduce) {
   .mm-button,

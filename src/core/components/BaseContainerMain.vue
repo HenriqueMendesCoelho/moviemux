@@ -1,12 +1,7 @@
 <template>
-  <section class="mm-container container-m"><slot /></section>
+  <section
+    class="mm-container container-m tw:mx-auto tw:w-full tw:min-w-0 tw:max-w-[1600px] tw:p-0"
+  >
+    <slot />
+  </section>
 </template>
-<style scoped>
-.mm-container {
-  padding: 0;
-  min-width: 0;
-  width: 100%;
-  max-width: 1600px;
-  margin-inline: auto;
-}
-</style>

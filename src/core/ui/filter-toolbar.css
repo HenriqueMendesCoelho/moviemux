@@ -1,21 +1,17 @@
+@reference './tailwind.css';
 /* Query the usable content column, not the window beside the navigation rail. */
 .mm-browse-scope {
   container: movie-browse / inline-size;
   min-width: 0;
 }
 .mm-browse-toolbar {
-  display: grid;
+  @apply tw:grid tw:items-end tw:gap-3 tw:p-4 tw:mt-4 tw:mb-6;
   grid-template-columns: minmax(0, 1fr);
-  align-items: end;
-  gap: 0.75rem;
-  padding: 1rem;
-  margin: 1rem 0 1.5rem;
   background:
     linear-gradient(115deg, var(--mm-tint, transparent), transparent 70%),
     var(--mm-glass, var(--mm-surface));
   border: 1px solid var(--mm-border);
-  border-radius: 16px;
-  box-shadow: var(--mm-shadow-panel);
+  @apply tw:rounded-2xl tw:shadow-mm-panel;
 }
 .mm-browse-toolbar > * {
   min-width: 0;
@@ -25,11 +21,7 @@
   min-height: 44px;
 }
 .mm-browse-toolbar .mm-toolbar-label {
-  display: block;
-  margin-bottom: 0.35rem;
-  color: var(--mm-muted);
-  font-size: 0.75rem;
-  font-weight: 600;
+  @apply tw:block tw:mb-[0.35rem] tw:text-mm-muted tw:text-[0.75rem] tw:font-semibold;
 }
 .mm-browse-toolbar > .mm-clear-filters,
 .mm-browse-toolbar > .mm-discover-clear {
@@ -37,14 +29,10 @@
 }
 /* Canonical search shell: identical border, label, dimensions and actions in every browse surface. */
 .mm-toolbar-search {
-  position: relative;
-  min-width: 0;
+  @apply tw:relative tw:min-w-0;
 }
 .mm-toolbar-search-control {
-  display: flex;
-  min-width: 0;
-  min-height: 44px;
-  align-items: center;
+  @apply tw:flex tw:min-w-0 tw:min-h-11 tw:items-center;
   border: 1px solid var(--mm-border);
   border-radius: 10px;
   background: var(--mm-control-bg, var(--mm-surface));
@@ -74,11 +62,7 @@
 .mm-toolbar-search-control .mm-search-clear,
 .mm-toolbar-search-control .mm-search-submit,
 .mm-toolbar-search-control .mm-search-indicator {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
+  @apply tw:grid tw:place-items-center tw:size-11 tw:min-w-11;
   border: 0;
   border-radius: 8px;
   background: transparent;

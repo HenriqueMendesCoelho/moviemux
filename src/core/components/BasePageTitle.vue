@@ -1,5 +1,5 @@
 <template>
-  <header class="mm-page-title">
+  <header class="mm-page-title tw:mb-8 tw:flex tw:items-center tw:justify-between tw:gap-5">
     <div>
       <p class="mm-eyebrow">MOVIE MUX</p>
       <h1>{{ title }} <slot name="title" /></h1>
@@ -11,13 +11,6 @@
 defineProps<{ title: string; icon?: string }>();
 </script>
 <style scoped>
-.mm-page-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 32px;
-}
 .mm-page-title h1 {
   font-size: clamp(1.8rem, 4vw, 3rem);
   letter-spacing: -0.05em;

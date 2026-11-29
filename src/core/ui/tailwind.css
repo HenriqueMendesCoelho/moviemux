@@ -1,0 +1,29 @@
+/* Tailwind v4, CSS-first. No Preflight: retain MovieMux's existing reset/native controls. */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme) prefix(tw);
+@import 'tailwindcss/utilities.css' layer(utilities) prefix(tw) source(none);
+@source '../../';
+
+/* Keep semantic MovieMux variables as the sole theme source, including runtime theme switching. */
+@theme inline {
+  --color-mm-bg: var(--mm-bg);
+  --color-mm-text: var(--mm-text);
+  --color-mm-muted: var(--mm-muted);
+  --color-mm-link: var(--mm-link);
+  --color-mm-accent: var(--mm-accent);
+  --color-mm-surface: var(--mm-surface);
+  --color-mm-raised: var(--mm-raised);
+  --color-mm-glass: var(--mm-glass);
+  --color-mm-glass-raised: var(--mm-glass-raised);
+  --color-mm-overlay: var(--mm-overlay-bg);
+  --color-mm-control: var(--mm-control-bg);
+  --color-mm-tint: var(--mm-tint);
+  --color-mm-border: var(--mm-border);
+  --color-mm-tint-border: var(--mm-tint-border);
+  --color-mm-focus: var(--mm-focus-ring);
+  --color-mm-danger: var(--mm-danger-text);
+  --radius-mm-panel: var(--mm-radius);
+  --radius-mm-control: var(--mm-control-radius);
+  --shadow-mm-panel: var(--mm-shadow-panel);
+  --shadow-mm-float: var(--mm-shadow-float);
+}

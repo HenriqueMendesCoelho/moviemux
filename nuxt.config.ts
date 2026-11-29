@@ -6,6 +6,7 @@ const authServerModule = join(
 );
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import tailwindcss from '@tailwindcss/vite';
 const offlineAssets = ['offline.html'].map((asset) => ({
   url: `/${asset}`,
   revision: createHash('sha256')
@@ -42,7 +43,12 @@ export default defineNuxtConfig({
     src: fileURLToPath(new URL('./src', import.meta.url)),
     '#auth-server': authServerModule,
   },
-  css: ['~/css/app.scss', '~/core/ui/data-surface.css', '~/core/ui/modern-surface.css'],
+  css: [
+    '~/core/ui/tailwind.css',
+    '~/css/app.scss',
+    '~/core/ui/data-surface.css',
+    '~/core/ui/modern-surface.css',
+  ],
   components: false,
   devtools: { enabled: false },
   runtimeConfig: {
@@ -111,6 +117,7 @@ export default defineNuxtConfig({
   },
   typescript: { strict: true },
   vite: {
+    plugins: [tailwindcss()],
     css: {
       preprocessorOptions: {
         scss: {

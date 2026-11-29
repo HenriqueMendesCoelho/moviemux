@@ -1,7 +1,7 @@
 <template>
   <div class="mm-field mm-password-field" :class="$attrs.class" :style="$attrs.style">
     <label :for="id || fieldId">{{ label || t('components.password') }}</label>
-    <div class="mm-password-control" @focusout="onFocusOut">
+    <div class="mm-password-control tw:relative tw:min-w-0" @focusout="onFocusOut">
       <input
         v-bind="inputAttrs()"
         :id="id || fieldId"
@@ -18,7 +18,7 @@
       />
       <button
         type="button"
-        class="mm-password-toggle"
+        class="mm-password-toggle tw:inline-flex tw:size-11 tw:items-center tw:justify-center tw:p-0 tw:text-mm-muted tw:cursor-pointer"
         :aria-label="visible ? t('components.hidePassword') : t('components.showPassword')"
         :aria-pressed="visible"
         :aria-controls="id || fieldId"
@@ -141,10 +141,6 @@ defineExpose({ hasErrors, resetValidation, validate });
   font: inherit;
   color: inherit;
 }
-.mm-password-control {
-  position: relative;
-  min-width: 0;
-}
 .mm-password-control .mm-password-input {
   min-height: 48px;
   padding-inline-end: 3.5rem;
@@ -157,17 +153,9 @@ defineExpose({ hasErrors, resetValidation, validate });
   inset-inline-end: 2px;
   top: 50%;
   transform: translateY(-50%);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
   border: 0;
   border-radius: 9px;
   background: transparent;
-  color: var(--mm-muted);
-  cursor: pointer;
 }
 .mm-password-toggle:hover:not(:disabled) {
   background: var(--mm-raised);
