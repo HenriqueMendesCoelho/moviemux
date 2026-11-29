@@ -3,8 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - fix/collection-home-experience
-      - fix/collection-premium-qa
+      - fix/premium-collection-experience
     paths:
       - .github/workflows/collection-visual-qa.yml
       - scripts/qa/collection-visual-qa.py
