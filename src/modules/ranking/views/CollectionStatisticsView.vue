@@ -211,7 +211,18 @@ onBeforeUnmount(() => {
       </div>
     </template>
     <div v-else-if="loading" class="mm-stats-charts">
-      <StatisticsLoadingState part="monthly" />
+      <div class="mm-stats-column">
+        <StatisticsLoadingState part="monthly" />
+        <section
+          class="mm-stat-card mm-personal-skeleton"
+          :aria-label="t('library.loadingPersonal')"
+        >
+          <BaseSkeleton width="50%" height="1.2rem" />
+          <BaseSkeleton shape="block" height="5rem" />
+          <BaseSkeleton shape="block" height="5rem" />
+          <BaseSkeleton shape="block" height="4rem" />
+        </section>
+      </div>
       <StatisticsLoadingState part="genres" />
     </div>
   </BaseContainerMain>
@@ -282,6 +293,10 @@ dt {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
   align-items: start;
+}
+.mm-personal-skeleton {
+  display: grid;
+  gap: 16px;
 }
 .mm-stats-column {
   display: grid;

@@ -66,5 +66,11 @@
   "dangerZone": "Danger zone",
   "archiveCollection": "Archive collection",
   "archiveWarning": "Archiving is permanent and makes this collection read-only. Its history, ratings and privacy are preserved, and it still counts toward the collection quota. It cannot be reopened.",
-  "archiveUncertain": "Archiving could not be confirmed. Refresh collection settings before trying again."
+  "archiveUncertain": "Archiving could not be confirmed. Refresh collection settings before trying again.",
+  "ratingBadgeHelp": "Show rating details",
+  "revealedVoteCount": "{count} revealed votes",
+  "collectionFilmInfo": "Collection film details",
+  "addedAt": "Added to this collection",
+  "reviewCreated": "Rated on {date}",
+  "reviewUpdated": "Last edited {date}"
 }

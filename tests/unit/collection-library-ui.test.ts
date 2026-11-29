@@ -63,6 +63,12 @@ test('original-style collection home has recent, filters, exact detail route, an
     `/movies/collections/${id}/films/${entry}`,
   );
   expect(w.get('.mm-poster-grid .mm-rating').text()).toContain('10.0');
+  const badge = w.get('.mm-poster-grid .mm-rating-info');
+  await badge.trigger('click');
+  expect(badge.attributes('aria-expanded')).toBe('true');
+  expect(w.get('.mm-poster-grid .mm-rating-tooltip').text()).toContain('2 revealed votes');
+  await badge.trigger('keydown', { key: 'Escape' });
+  expect(badge.attributes('aria-expanded')).toBe('false');
   expect(mocks.browse).toHaveBeenCalledWith(
     id,
     expect.objectContaining({ sort: 'ADDED_DESC', size: 10 }),

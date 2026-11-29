@@ -32,6 +32,16 @@ function label(r: Review) {
     ? t('rankingDetail.deletedReviewer', { code: r.public_code })
     : r.display_name || t('rankingDetail.anonymousReviewer', { code: r.public_code });
 }
+function dateTooltip(r: Review) {
+  const format = (value: string) =>
+    new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(
+      new Date(value),
+    );
+  return (
+    t('rankingDetail.reviewCreated', { date: format(r.created_at) }) +
+    (r.updated_at ? ' · ' + t('rankingDetail.reviewUpdated', { date: format(r.updated_at) }) : '')
+  );
+}
 function date(r: Review) {
   const value = r.updated_at || r.created_at;
   return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' }).format(new Date(value));
@@ -185,7 +195,9 @@ onBeforeUnmount(clear);
                       t('catalog.movie.you')
                     }}</span>
                   </div>
-                  <small>{{ date(rating) }}</small>
+                  <small :title="dateTooltip(rating)" :aria-label="dateTooltip(rating)">{{
+                    date(rating)
+                  }}</small>
                 </div>
               </div>
             </td>

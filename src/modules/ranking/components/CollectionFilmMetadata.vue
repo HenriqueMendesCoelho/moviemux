@@ -13,6 +13,14 @@ const props = defineProps<{ detail: LibraryDetail }>();
 const { t, n, te, locale } = useI18n();
 const base = String(useRuntimeConfig().public.tmdbImageBase || '');
 const film = computed(() => props.detail.film);
+const addedDate = computed(() => {
+  const date = new Date(film.value.created_at);
+  return Number.isFinite(date.getTime())
+    ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(
+        date,
+      )
+    : '';
+});
 const poster = computed(() => collectionPoster(film.value.url_image, base, 'w500'));
 const backdrop = ref('');
 const user = useUserStore();
@@ -122,6 +130,13 @@ const imdb = computed(() =>
         <span class="mm-muted">{{ t('catalog.movie.directing') }}</span> {{ detail.director }}
       </p>
       <p v-if="addedBy" class="mm-muted">{{ t('rankingDetail.addedBy', { name: addedBy }) }}</p>
+      <details v-if="addedDate" class="mm-context-info">
+        <summary>{{ t('rankingDetail.collectionFilmInfo') }}</summary>
+        <p>
+          <span class="mm-muted">{{ t('rankingDetail.addedAt') }}</span>
+          <time :datetime="film.created_at">{{ addedDate }}</time>
+        </p>
+      </details>
       <div class="mm-movie-links">
         <a
           v-if="film.tmdb_id && film.tmdb_id > 0"
@@ -191,6 +206,23 @@ const imdb = computed(() =>
   text-align: center;
   padding: 12px;
 }
+.mm-context-info {
+  border: 1px solid var(--mm-border);
+  border-radius: 10px;
+  margin-top: 16px;
+  padding: 0 12px;
+  max-width: 100%;
+}
+.mm-context-info summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--mm-link);
+  cursor: pointer;
+}
+.mm-context-info p {
+  margin: 0 0 12px;
+}
 .mm-movie-content {
   min-width: 0;
 }
@@ -232,6 +264,23 @@ const imdb = computed(() =>
   .mm-movie-heading .mm-eyebrow {
     font-size: 0.75rem;
   }
+  .mm-context-info {
+    border: 1px solid var(--mm-border);
+    border-radius: 10px;
+    margin-top: 16px;
+    padding: 0 12px;
+    max-width: 100%;
+  }
+  .mm-context-info summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    color: var(--mm-link);
+    cursor: pointer;
+  }
+  .mm-context-info p {
+    margin: 0 0 12px;
+  }
   .mm-movie-content {
     display: contents;
   }
@@ -241,6 +290,7 @@ const imdb = computed(() =>
   .mm-genre-tags,
   .mm-synopsis,
   .mm-movie-links,
+  .mm-context-info,
   .mm-movie-editor > p,
   .mm-movie-content > p {
     grid-column: 1/-1;

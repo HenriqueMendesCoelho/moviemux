@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRuntimeConfig } from '#imports';
 import BaseCardImage from '~/core/components/BaseCardImage.vue';
@@ -14,6 +14,8 @@ import { collectionPoster } from '../utils/collectionPoster';
 import type { LibraryCard } from '../utils/collectionLibraryContract';
 const props = defineProps<{ film: LibraryCard; rankingId: string; recent?: boolean }>();
 const { t, locale } = useI18n();
+const badgeOpen = ref(false);
+const badgeId = useId();
 const title = computed(() => entryTitle(props.film, locale.value, t('rankingDetail.untitled')));
 const poster = computed(() =>
   collectionPoster(props.film.url_image, String(useRuntimeConfig().public.tmdbImageBase || '')),
@@ -32,6 +34,8 @@ const mean = computed(() =>
   formatRatingMean(BigInt(props.film.rating_total), revealedVotes.value, locale.value),
 );
 function partialLabel() {
+  if (revealedVotes.value === 0n)
+    return t(props.film.partial ? 'rankingDetail.unratedPartial' : 'rankingDetail.unrated');
   return props.film.partial ? t('rankingDetail.partialMean') : t('rankingDetail.mean');
 }
 const tone = computed(() =>
@@ -42,23 +46,44 @@ const tone = computed(() =>
 </script>
 <template>
   <article class="mm-poster-card" :class="{ 'mm-recent-card': recent }">
-    <NuxtLink :to="href" :prefetch="false" class="mm-poster-link">
-      <BaseCardImage :src="poster" :alt="title" :animate="!recent">
-        <template v-if="!recent">
-          <span
-            v-if="revealedVotes > 0n"
-            class="mm-rating"
-            :class="'mm-rating-' + tone"
-            :title="partialLabel()"
-            >{{ '★ ' + mean }}</span
-          >
-          <span v-else class="mm-badge">{{ t('catalog.unrated') }}</span>
-          <span v-if="film.round_count > 1" class="mm-round-count">{{
-            t('rankingDetail.roundCount', { count: film.round_count })
+    <div class="mm-card-poster-wrap">
+      <NuxtLink :to="href" :prefetch="false" class="mm-poster-link">
+        <BaseCardImage :src="poster" :alt="title" :animate="!recent" />
+      </NuxtLink>
+      <template v-if="!recent">
+        <button
+          class="mm-rating-info"
+          type="button"
+          :aria-label="t('rankingDetail.ratingBadgeHelp')"
+          :aria-expanded="badgeOpen"
+          :aria-describedby="badgeId"
+          @click="badgeOpen = !badgeOpen"
+          @blur="badgeOpen = false"
+          @keydown.esc.stop="badgeOpen = false"
+        >
+          <span v-if="revealedVotes > 0n" class="mm-rating" :class="'mm-rating-' + tone">{{
+            '★ ' + mean
           }}</span>
-        </template>
-      </BaseCardImage>
-    </NuxtLink>
+          <span v-else class="mm-badge">{{ t('catalog.unrated') }}</span>
+          <span
+            :id="badgeId"
+            class="mm-rating-tooltip"
+            :class="{ 'mm-rating-tooltip-open': badgeOpen }"
+            role="tooltip"
+          >
+            {{ partialLabel() }}<template v-if="revealedVotes > 0n">: {{ mean }}</template> ·
+            {{
+              t('rankingDetail.revealedVoteCount', { count: revealedVotes.toLocaleString(locale) })
+            }}
+            ·
+            {{ t('rankingDetail.roundCount', { count: film.round_count }) }}
+          </span>
+        </button>
+        <span v-if="film.round_count > 1" class="mm-round-count">{{
+          t('rankingDetail.roundCount', { count: film.round_count })
+        }}</span>
+      </template>
+    </div>
     <div class="mm-card-footer">
       <NuxtLink :to="href" :prefetch="false" class="mm-poster-link">
         <h3 :title="title">{{ title }}</h3>
@@ -125,11 +150,58 @@ const tone = computed(() =>
   padding-inline: 0;
   width: 44px;
 }
+.mm-card-poster-wrap {
+  position: relative;
+}
+.mm-rating-info {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px;
+  background: transparent;
+  border: 0;
+  display: grid;
+  place-items: center;
+  color: inherit;
+  cursor: pointer;
+  z-index: 2;
+}
+.mm-rating-info:focus-visible {
+  outline: 2px solid var(--mm-link);
+  border-radius: 8px;
+}
+.mm-rating-tooltip {
+  position: absolute;
+  top: 100%;
+  left: 6px;
+  width: min(11rem, 48vw);
+  max-width: calc(100vw - 32px);
+  padding: 9px;
+  border-radius: 9px;
+  border: 1px solid var(--mm-border);
+  background: var(--mm-surface);
+  color: var(--mm-text);
+  font-weight: 400;
+  font-size: 0.76rem;
+  text-align: start;
+  line-height: 1.45;
+  box-shadow: 0 4px 20px #0004;
+  display: none;
+}
+.mm-rating-tooltip.mm-rating-tooltip-open,
+.mm-rating-info:focus-visible .mm-rating-tooltip {
+  display: block;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mm-rating-info:hover .mm-rating-tooltip {
+    display: block;
+  }
+}
 .mm-rating,
 .mm-badge {
-  position: absolute;
-  left: 10px;
-  top: 10px;
+  white-space: nowrap;
   background: #111c;
   color: #fff;
   padding: 5px 8px;
@@ -151,6 +223,7 @@ const tone = computed(() =>
   color: #fca5a5;
 }
 .mm-round-count {
+  pointer-events: none;
   position: absolute;
   right: 10px;
   bottom: 10px;

@@ -66,5 +66,11 @@
   "dangerZone": "Zona de perigo",
   "archiveCollection": "Arquivar coleção",
   "archiveWarning": "O arquivamento é permanente e deixa a coleção somente para leitura. O histórico, as notas e a privacidade são preservados, e a coleção continua contando para o limite. Não é possível reabri-la.",
-  "archiveUncertain": "Não foi possível confirmar o arquivamento. Atualize as configurações antes de tentar novamente."
+  "archiveUncertain": "Não foi possível confirmar o arquivamento. Atualize as configurações antes de tentar novamente.",
+  "ratingBadgeHelp": "Mostrar detalhes da nota",
+  "revealedVoteCount": "{count} votos revelados",
+  "collectionFilmInfo": "Detalhes do filme na coleção",
+  "addedAt": "Adicionado nesta coleção",
+  "reviewCreated": "Avaliado em {date}",
+  "reviewUpdated": "Última edição em {date}"
 }
