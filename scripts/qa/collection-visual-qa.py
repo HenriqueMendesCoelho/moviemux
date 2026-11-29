@@ -108,6 +108,12 @@ def open_page(page, path, target):
     if path.endswith("/settings"):
         expect(page.locator(".mm-settings-tabs button")).to_have_count(4)
         expect(page.locator("#collection-name")).to_have_value("Cinema da galera")
+    if "/films/" in path:
+        expect(page.locator(".mm-rating-table tbody tr").first).to_be_visible()
+        expect(page.locator(".mm-rating-table tbody tr")).to_have_count(3)
+        expect(page.locator(".mm-own-rating p").first).to_be_visible()
+        expect(page.locator(".mm-own-rating .mm-btn-primary, .mm-own-rating .mm-button-primary")).to_be_enabled()
+        expect(page.locator(".mm-reviews")).to_have_attribute("aria-busy", "false")
     if path.endswith("/statistics"):
         expect(page.locator(".apexcharts-bar-series").first).to_be_visible()
         expect(page.locator(".mm-genre-bars li").first).to_be_visible()

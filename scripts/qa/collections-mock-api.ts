@@ -194,8 +194,8 @@ const qaCards = movies.map((m, i) => ({
   release_date: m.release_date,
   runtime: m.runtime,
   created_at: new Date(Date.now() - i * 86400000).toISOString(),
-  rating_total: String(16 + (i % 5)),
-  rating_votes: '2',
+  rating_total: String(27 + (i % 3)),
+  rating_votes: '3',
   partial: false,
   round_count: 1,
 }));
@@ -209,6 +209,16 @@ const qaRound = (i: number, number = 1) => ({
   updated_at: null,
   revealed: true,
 });
+function ownScore(i: number, roundId: string) {
+  return scores.get(roundId) ?? 8 + (Math.max(0, i) % 3);
+}
+function fixtureAggregate(i: number, repeat: boolean) {
+  const rounds = repeat ? [qaRound(i), qaRound(i, 2)] : [qaRound(i)];
+  return {
+    total: rounds.reduce((sum, r) => sum + 19 + ownScore(i, r.round_id), 0),
+    votes: rounds.length * 3,
+  };
+}
 const server = createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
   res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
@@ -337,12 +347,17 @@ const server = createServer(async (req, res) => {
         dt.setUTCMonth(dt.getUTCMonth() - 5 + i);
         return { month: dt.toISOString().slice(0, 7), count: [3, 0, 7, 5, 8, 10][i] };
       });
+      const repeat = rank.ranking_id === QA_REPEAT;
+      const totals = qaCards.map((_, i) => fixtureAggregate(i, repeat));
+      const ratingCount = totals.reduce((sum, row) => sum + row.votes, 0);
+      const ratingTotal = totals.reduce((sum, row) => sum + row.total, 0);
+      const runtime = qaCards.reduce((sum, row) => sum + row.runtime, 0);
       data = {
         total_movies: qaCards.length,
-        total_runtime: qaCards.reduce((sum, row) => sum + row.runtime, 0),
-        average_runtime: 125,
-        average_rating: 8.6,
-        rating_count: qaCards.length * 2,
+        total_runtime: runtime,
+        average_runtime: runtime / qaCards.length,
+        average_rating: ratingTotal / ratingCount,
+        rating_count: ratingCount,
         movies_by_genre: genres.map((g, i) => ({
           genre_id: g.id,
           name: g.name,
@@ -397,8 +412,19 @@ const server = createServer(async (req, res) => {
       if (sort === 'ADDED_ASC') items = [...items].reverse();
       else if (sort === 'TITLE_ASC')
         items = [...items].sort((a, b) => a.portuguese_title.localeCompare(b.portuguese_title));
-      if (rank.ranking_id === QA_REPEAT)
-        items = items.map((x) => ({ ...x, round_count: 2, partial: true }));
+      items = items.map((x) => {
+        const repeat = rank.ranking_id === QA_REPEAT;
+        const aggregate = fixtureAggregate(
+          qaCards.findIndex((film) => film.entry_id === x.entry_id),
+          repeat,
+        );
+        return {
+          ...x,
+          rating_total: String(aggregate.total),
+          rating_votes: String(aggregate.votes),
+          round_count: repeat ? 2 : 1,
+        };
+      });
       data = { items: items.slice((page - 1) * size, page * size), total: items.length, genres };
     } else if (parts[2] === 'library') {
       const i = qaCards.findIndex((x) => x.entry_id === parts[3]),
@@ -415,7 +441,12 @@ const server = createServer(async (req, res) => {
         };
       } else
         data = {
-          film: { ...film, round_count: rank.ranking_id === QA_REPEAT ? 2 : 1 },
+          film: {
+            ...film,
+            rating_total: String(fixtureAggregate(i, rank.ranking_id === QA_REPEAT).total),
+            rating_votes: String(fixtureAggregate(i, rank.ranking_id === QA_REPEAT).votes),
+            round_count: rank.ranking_id === QA_REPEAT ? 2 : 1,
+          },
           description: m.description,
           director: m.director,
           imdb_id: m.imdb_id,
@@ -429,13 +460,20 @@ const server = createServer(async (req, res) => {
           added_by_deleted: false,
         };
     } else if (parts[2] === 'entries' && parts[4] === 'ratings' && parts[5] === 'aggregate')
-      data = { entry_id: parts[3], total: 18, votes: 2, partial: false };
+      data = {
+        entry_id: parts[3],
+        ...fixtureAggregate(
+          qaCards.findIndex((x) => x.entry_id === parts[3]),
+          rank.ranking_id === QA_REPEAT,
+        ),
+        partial: false,
+      };
     else if (parts[2] === 'entries' && parts[4] === 'rounds') {
       const i = qaCards.findIndex((x) => x.entry_id === parts[3]),
         r = parts[5],
         round = qaRound(i, r === qaRound(i, 2).round_id ? 2 : 1);
       if (parts[6] === 'reviews' && parts[7] === 'me')
-        data = { round_id: r, present: true, score: scores.get(r!) ?? 8, recoverable_until: null };
+        data = { round_id: r, present: true, score: ownScore(i, r!), recoverable_until: null };
       else if (parts[6] === 'reviews')
         data = {
           round_id: r,
@@ -456,7 +494,7 @@ const server = createServer(async (req, res) => {
               display_name: 'Alex',
               deleted: false,
               own: true,
-              score: scores.get(r!) ?? 8,
+              score: ownScore(i, r!),
               created_at: now,
               updated_at: null,
             },
@@ -471,7 +509,8 @@ const server = createServer(async (req, res) => {
             },
           ],
         };
-      else if (parts[6] === 'ratings') data = { round_id: r, revealed: true, total: 18, votes: 2 };
+      else if (parts[6] === 'ratings')
+        data = { round_id: r, revealed: true, total: 19 + ownScore(i, r!), votes: 3 };
       else if (r) data = { round_id: r, round_number: round.number, revealed: true };
       else data = { items: [round], next_cursor: null };
     } else if (parts[2] === 'settings' && parts[3] === 'name') {
