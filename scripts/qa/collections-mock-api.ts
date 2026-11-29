@@ -533,8 +533,26 @@ const server = createServer(async (req, res) => {
       res.statusCode = 404;
       data = { code: 'ranking.not_found' };
     }
-  } else if (path === '/public/registration-mode') {
+  } else if (path === '/public/registration-mode' || path === '/restricted/registration-mode') {
     data = { mode: 'INVITE_ONLY' };
+  } else if (path === '/restricted/registration-waitlist') {
+    data = {
+      items: [
+        {
+          request_id: qaId(8001),
+          email: 'candidate-one@example.invalid',
+          requested_at: now,
+          status: 'PENDING',
+        },
+        {
+          request_id: qaId(8002),
+          email: 'candidate-two@example.invalid',
+          requested_at: now,
+          status: 'DELIVERY_FAILED',
+        },
+      ],
+      next_cursor: null,
+    };
   } else if (path === '/qa/token')
     data = { token: token(), warning: 'Local QA fixture only; not valid for any real backend' };
   else if (path === '/movie/genres' || path === '/movie/genres-with-movies') data = genres;
@@ -656,7 +674,11 @@ const server = createServer(async (req, res) => {
         genre_ids: [878],
       })),
     };
-  else if (path === '/restricted/user/invite') {
+  else if (path === '/restricted/movies/catalog/manual' && req.method === 'GET') {
+    res.statusCode = 204;
+    res.end();
+    return;
+  } else if (path === '/restricted/user/invite') {
     if (req.method === 'POST') {
       const invite = { code: `DEMO-${invites.length + 1}` };
       invites.push(invite);

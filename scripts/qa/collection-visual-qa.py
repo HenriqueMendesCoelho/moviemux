@@ -34,6 +34,9 @@ SCREEN_TARGETS = [
     ("add", f"{HOME}/add", ".mm-catalog-search"),
     ("discover-reference", "/movie/discover", ".mm-discover-card"),
     ("watchlists-reference", "/movie/watchlist", ".mm-list-card"),
+    ("watchlist-detail", "/movie/watchlist/list-1", ".mm-search-input"),
+    ("profile", "/profile", ".mm-user-stats"),
+    ("admin", "/adm", ".mm-administration-tabs"),
 ]
 labels = {
     "en": {"rating_edit": "Edit my rating", "rating_save": "Save changes", "sign_in": "Sign in to Movie Mux"},
@@ -44,6 +47,9 @@ for locale in labels:
     data = json.loads((ROOT / "i18n" / "locales" / locale / "ranking-own-rating.json").read_text())
     labels[locale]["rating_edit"] = data["edit"]
     labels[locale]["rating_save"] = data["save"]
+    labels[locale]["account"] = json.loads((ROOT / "i18n" / "locales" / locale / "account.json").read_text())
+    labels[locale]["registration"] = json.loads((ROOT / "i18n" / "locales" / locale / "registration-admin.json").read_text())
+    labels[locale]["manual"] = json.loads((ROOT / "i18n" / "locales" / locale / "manual-catalog.json").read_text())
 
 env = {
     **os.environ,
@@ -114,6 +120,18 @@ def open_page(page, path, target):
         expect(page.locator(".mm-own-rating p").first).to_be_visible()
         expect(page.locator(".mm-own-rating .mm-btn-primary, .mm-own-rating .mm-button-primary")).to_be_enabled()
         expect(page.locator(".mm-reviews")).to_have_attribute("aria-busy", "false")
+    if path in ("/movies/collections", HOME, "/movie/discover", "/movie/watchlist/list-1"):
+        toolbar = page.locator(".mm-browse-toolbar")
+        expect(toolbar).to_be_visible()
+        expect(toolbar.locator(".mm-toolbar-search-control input")).to_be_visible()
+        expect(toolbar.locator(".mm-toolbar-label")).to_be_visible()
+        dimensions = toolbar.evaluate("""el => ({
+          border: getComputedStyle(el).borderRadius,
+          padding: getComputedStyle(el).padding,
+          bg: getComputedStyle(el).backgroundColor,
+          searchBorder: getComputedStyle(el.querySelector('.mm-toolbar-search-control')).borderRadius
+        })""")
+        assert dimensions["border"] == "16px" and dimensions["searchBorder"] == "10px", dimensions
     if path.endswith("/statistics"):
         expect(page.locator(".apexcharts-bar-series").first).to_be_visible()
         expect(page.locator(".mm-genre-bars li").first).to_be_visible()
@@ -121,6 +139,9 @@ def open_page(page, path, target):
     assert urlparse(page.url).path == (HOME if path == "/movies/collections/start" else path), f"Unexpected URL for {path}: {page.url}"
     if path.startswith("/movies/collections") and not path.endswith("/statistics"):
         expect(page.locator(".mm-nav-link.mm-nav-context-active").first).to_have_attribute("aria-current", "location")
+    if path != "/":
+        expect(page.locator(".mm-topbar")).to_be_visible()
+        assert page.locator(".mm-topbar").evaluate("el => getComputedStyle(el).backdropFilter") != "none"
     page.evaluate("document.fonts.ready")
     # Wait for visible first-view images to resolve or show the application fallback.
     page.evaluate("""() => Promise.all([...document.images].filter(img => {
@@ -144,6 +165,77 @@ def screenshot(page, locale, theme, width, name):
     assert dims["actualLocale"] == locale, f"Unexpected locale: {dims}"
     assert dims["actualTheme"] == theme, f"Unexpected theme: {dims}"
 
+
+def capture_public(page, locale, theme, width):
+    account = labels[locale]["account"]
+    page.goto(ORIGIN, wait_until="networkidle")
+    expect(page.locator('input[type="email"]').first).to_be_visible()
+    screenshot(page, locale, theme, width, "login")
+    if width not in (390, 1440):
+        return
+    page.get_by_role("button", name=account["createMyAccount"], exact=True).click()
+    expect(page.get_by_role("heading", name=account["signupTitle"], exact=True)).to_be_visible()
+    screenshot(page, locale, theme, width, "registration")
+    page.goto(ORIGIN, wait_until="networkidle")
+    page.get_by_role("button", name=account["forgotPassword"], exact=True).click()
+    expect(page.get_by_role("heading", name=account["recoverTitle"], exact=True)).to_be_visible()
+    screenshot(page, locale, theme, width, "forgot-password")
+    page.goto(ORIGIN + "/password/change/" + "A" * 200, wait_until="networkidle")
+    expect(page.get_by_role("heading", name=account["newPasswordTitle"], exact=True)).to_be_visible()
+    screenshot(page, locale, theme, width, "password-reset")
+    page.goto(ORIGIN + "/offline.html", wait_until="domcontentloaded")
+    expect(page.locator("main h1")).to_be_visible()
+    screenshot(page, locale, theme, width, "offline")
+    page.goto(ORIGIN, wait_until="networkidle")
+
+def capture_account_tabs(page, locale, theme, width, name):
+    if width not in (390, 1440):
+        return
+    account = labels[locale]["account"]
+    if name == "profile":
+        page.get_by_role("button", name=account["security"], exact=True).click()
+        expect(page.locator('input[autocomplete="current-password"]')).to_be_visible()
+        screenshot(page, locale, theme, width, "profile-security")
+    elif name == "admin":
+        page.get_by_role("button", name=account["allUsers"], exact=True).click()
+        expect(page.locator("table.mm-data-table tbody tr").first).to_be_visible()
+        screenshot(page, locale, theme, width, "admin-users")
+        page.get_by_role("button", name=account["invitations"], exact=True).click()
+        expect(page.locator("table.mm-data-table tbody tr").first).to_be_visible()
+        screenshot(page, locale, theme, width, "admin-invites")
+        page.get_by_role("button", name=labels[locale]["registration"]["tab"], exact=True).click()
+        expect(page.locator(".registration-requests li").first).to_be_visible()
+        screenshot(page, locale, theme, width, "admin-registration")
+        page.get_by_role("button", name=labels[locale]["manual"]["tab"], exact=True).click()
+        expect(page.locator(".mm-manual-fields")).to_be_visible()
+        screenshot(page, locale, theme, width, "admin-manual-catalog")
+
+def exercise_toolbars(page, locale):
+    open_page(page, "/movies/collections", ".mm-ranking-card")
+    search = page.locator("#directory-search")
+    search.fill("Cinema")
+    expect(page.locator(".mm-ranking-card")).to_have_count(1)
+    page.locator(".mm-search-clear").click()
+    expect(search).to_have_value("")
+    expect(page.locator(".mm-ranking-card")).to_have_count(2)
+    open_page(page, "/movie/discover", ".mm-discover-card")
+    search = page.locator("#discover-search")
+    search.fill("Sol")
+    page.locator(".mm-search-submit").click()
+    expect(page.locator(".mm-discover-card").first).to_be_visible()
+    page.locator(".mm-search-clear").click()
+    expect(search).to_have_value("")
+    open_page(page, "/movie/watchlist/list-1", ".mm-search-input")
+    search = page.locator("#watchlist-search")
+    search.fill("Sol")
+    expect(page.locator(".mm-poster-slot")).to_have_count(1)
+    page.locator(".mm-search-clear").click()
+    expect(search).to_have_value("")
+    expect(page.locator(".mm-poster-slot")).to_have_count(4)
+    checkbox = page.locator(".mm-choice")
+    expect(checkbox).to_be_visible()
+    assert checkbox.evaluate("el => getComputedStyle(el).appearance") == "none"
+    results.append({"flow": "directory/discover/watchlist toolbar interactions", "locale": locale, "passed": True})
 
 def exercise_flow(page, locale):
     open_page(page, "/movies/collections/start", ".mm-poster-card")
@@ -197,6 +289,11 @@ try:
                     page.on("pageerror", lambda e: errors.append(str(e)))
                     page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
                     try:
+                        try:
+                            capture_public(page, locale, theme, width)
+                        except Exception as exc:
+                            results.append({"locale": locale, "theme": theme, "width": width, "page": "public-account", "error": str(exc)})
+                            page.screenshot(path=str(OUT / f"{locale}-{theme}-{width}-public-account-failure.png"), full_page=True)
                         # Independently exercise actual login UI in both locales.
                         if theme == "dark" and width == 1440:
                             try:
@@ -224,6 +321,7 @@ try:
                         if theme == "dark" and width == 1440:
                             try:
                                 exercise_flow(page, locale)
+                                exercise_toolbars(page, locale)
                             except Exception as exc:
                                 results.append({"locale": locale, "theme": theme, "width": width, "flow": "preferred/search/detail/rating/back/settings/add", "error": str(exc)})
                                 page.screenshot(path=str(OUT / f"{locale}-{theme}-{width}-flow-failure.png"), full_page=True)
@@ -231,6 +329,20 @@ try:
                             try:
                                 open_page(page, path, target)
                                 screenshot(page, locale, theme, width, name)
+                                if name in ("directory", "home", "discover-reference", "watchlist-detail") and width in (390, 1440):
+                                    toolbar = page.locator(".mm-browse-toolbar")
+                                    toolbar.screenshot(path=str(OUT / f"{locale}-{theme}-{width}-{name}-toolbar.png"), animations="disabled")
+                                if name in ("film", "rounds") and width in (390, 1440):
+                                    reviews = page.locator(".mm-reviews")
+                                    reviews.screenshot(path=str(OUT / f"{locale}-{theme}-{width}-{name}-table.png"), animations="disabled")
+                                    if name == "film":
+                                        reviews.locator(".mm-select-trigger").first.click()
+                                        expect(reviews.get_by_role("listbox")).to_be_visible()
+                                        reviews.screenshot(path=str(OUT / f"{locale}-{theme}-{width}-{name}-table-sort.png"), animations="disabled")
+                                        reviews.locator(".mm-select-trigger").first.press("Escape")
+                                        expect(reviews.get_by_role("listbox")).not_to_be_visible()
+                                if name in ("profile", "admin"):
+                                    capture_account_tabs(page, locale, theme, width, name)
                                 if name == "home":
                                     page.locator(".mm-poster-grid").evaluate("(grid) => grid.scrollIntoView({block: 'start', behavior: 'instant'})")
                                     screenshot(page, locale, theme, width, "home-library")
