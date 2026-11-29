@@ -104,7 +104,7 @@ const imdb = computed(() =>
         v-if="poster"
         :src="poster"
         :srcset="tmdbPosterSrcset(base, poster)"
-        sizes="(max-width: 750px) 120px, 280px"
+        sizes="(max-width: 900px) 120px, 280px"
         :alt="title"
         class="mm-poster"
       />
@@ -246,7 +246,7 @@ const imdb = computed(() =>
   line-height: 1.75;
   white-space: pre-wrap;
 }
-@media (max-width: 750px) {
+@media (max-width: 900px) {
   .mm-movie-editor {
     position: relative;
     isolation: isolate;
