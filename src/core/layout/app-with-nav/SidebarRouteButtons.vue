@@ -16,6 +16,11 @@ const statisticsDestination = computed(() => {
     return { name: 'collection-statistics', params: { rankingId: collection } };
   return { name: 'collection-statistics-start' };
 });
+const contextualCollectionActive = computed(
+  () =>
+    (route.path === '/movies/collections' || route.path?.startsWith('/movies/collections/')) &&
+    !route.path?.endsWith('/statistics'),
+);
 const links = [
   {
     name: 'collection-start',
@@ -66,11 +71,11 @@ const links = [
         "
         class="mm-nav-link"
         :class="{
-          'router-link-active':
-            link.name === 'collection-start' &&
-            (route.path === '/movies/collections' ||
-              route.path?.startsWith('/movies/collections/')),
+          'mm-nav-context-active': link.name === 'collection-start' && contextualCollectionActive,
         }"
+        :aria-current="
+          link.name === 'collection-start' && contextualCollectionActive ? 'location' : undefined
+        "
         ><svg
           width="20"
           height="20"

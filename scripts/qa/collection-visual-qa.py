@@ -119,6 +119,8 @@ def open_page(page, path, target):
         expect(page.locator(".mm-genre-bars li").first).to_be_visible()
         expect(page.locator(".mm-personal")).to_be_visible()
     assert urlparse(page.url).path == (HOME if path == "/movies/collections/start" else path), f"Unexpected URL for {path}: {page.url}"
+    if path.startswith("/movies/collections") and not path.endswith("/statistics"):
+        expect(page.locator(".mm-nav-link.mm-nav-context-active").first).to_have_attribute("aria-current", "location")
     page.evaluate("document.fonts.ready")
     # Wait for visible first-view images to resolve or show the application fallback.
     page.evaluate("""() => Promise.all([...document.images].filter(img => {

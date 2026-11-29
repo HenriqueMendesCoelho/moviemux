@@ -255,50 +255,52 @@ function confirmed() {
     <p v-if="feedback" role="alert">{{ t(`rankingRoundPanel.${feedback}`) }}</p>
     <div :id="regionId" class="mm-round-content" :hidden="!opened">
       <template v-if="opened && projection">
-        <p v-if="round.description" class="mm-round-description">{{ round.description }}</p>
-        <p>
-          {{
-            t(
-              projection.revealed === true
-                ? 'rankingDetail.revealed'
-                : projection.revealed === false
-                  ? 'rankingDetail.hidden'
-                  : 'rankingDetail.unknownReveal',
-            )
-          }}
-        </p>
-        <p v-if="aggregating" role="status">{{ t('rankingDetail.loading') }}</p>
-        <div v-if="aggregateError" role="alert">
-          <p>{{ t('rankingRoundPanel.aggregateError') }}</p>
-          <button type="button" class="mm-button" @click="refreshAggregate(true)">
-            {{ t('rankingDetail.retry') }}
-          </button>
-        </div>
-        <template v-if="aggregate?.revealed === true">
-          <p v-if="aggregate.votes === 0n">{{ t('rankingRoundPanel.noVotes') }}</p>
-          <p v-else>
-            {{ t('rankingRoundPanel.mean') }}:
-            <strong>{{ formatRatingMean(aggregate.total, aggregate.votes, locale) }}</strong>
-            <span class="mm-sr-only"
-              >{{ t('rankingDetail.exactRatio') }} {{ aggregate.total.toString() }} /
-              {{ aggregate.votes.toString() }}</span
-            >
+        <div :class="{ 'mm-round-summary': fullFilm }">
+          <p v-if="round.description" class="mm-round-description">{{ round.description }}</p>
+          <p class="mm-round-status" :class="{ 'mm-round-revealed': projection.revealed === true }">
+            {{
+              t(
+                projection.revealed === true
+                  ? 'rankingDetail.revealed'
+                  : projection.revealed === false
+                    ? 'rankingDetail.hidden'
+                    : 'rankingDetail.unknownReveal',
+              )
+            }}
           </p>
-        </template>
-        <RankingOwnRating
-          v-if="copyInteraction === 'idle'"
-          :ranking-id="rankingId"
-          :entry-id="entryId"
-          :auto-status="fullFilm"
-          :round-id="round.round_id"
-          :target-label="`${entryTitle} · ${label}`"
-          :can-rate="canRate"
-          :reconcile="reconcile"
-          @scope-lost="ownScopeLost"
-          @interaction="ownInteraction = $event"
-          @reconciliation="emit('reconciliation', $event)"
-          @confirmed="confirmed"
-        />
+          <p v-if="aggregating" role="status">{{ t('rankingDetail.loading') }}</p>
+          <div v-if="aggregateError" role="alert">
+            <p>{{ t('rankingRoundPanel.aggregateError') }}</p>
+            <button type="button" class="mm-button" @click="refreshAggregate(true)">
+              {{ t('rankingDetail.retry') }}
+            </button>
+          </div>
+          <template v-if="aggregate?.revealed === true">
+            <p v-if="aggregate.votes === 0n">{{ t('rankingRoundPanel.noVotes') }}</p>
+            <p v-else class="mm-round-average">
+              {{ t('rankingRoundPanel.mean') }}:
+              <strong>{{ formatRatingMean(aggregate.total, aggregate.votes, locale) }}</strong>
+              <span class="mm-sr-only"
+                >{{ t('rankingDetail.exactRatio') }} {{ aggregate.total.toString() }} /
+                {{ aggregate.votes.toString() }}</span
+              >
+            </p>
+          </template>
+          <RankingOwnRating
+            v-if="copyInteraction === 'idle'"
+            :ranking-id="rankingId"
+            :entry-id="entryId"
+            :auto-status="fullFilm"
+            :round-id="round.round_id"
+            :target-label="`${entryTitle} · ${label}`"
+            :can-rate="canRate"
+            :reconcile="reconcile"
+            @scope-lost="ownScopeLost"
+            @interaction="ownInteraction = $event"
+            @reconciliation="emit('reconciliation', $event)"
+            @confirmed="confirmed"
+          />
+        </div>
         <CollectionRoundReviewTable
           v-if="fullFilm && projection.revealed === true"
           :scope="scope()"
@@ -335,5 +337,42 @@ function confirmed() {
 }
 .mm-round-description {
   white-space: pre-wrap;
+}
+.mm-round-summary {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 18px 20px;
+  border: 1px solid var(--mm-border);
+  border-radius: 16px;
+  background: var(--mm-surface);
+}
+.mm-round-summary > p {
+  margin: 0;
+}
+.mm-round-summary .mm-round-status {
+  width: fit-content;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--mm-border);
+  color: var(--mm-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.mm-round-summary .mm-round-revealed {
+  color: var(--mm-link);
+  border-color: var(--mm-link);
+}
+.mm-round-summary .mm-round-average strong {
+  color: var(--mm-link);
+  font-size: 1.25rem;
+}
+.mm-round-summary :deep(.mm-own-rating > p) {
+  margin: 0 0 12px;
+}
+@media (max-width: 500px) {
+  .mm-round-summary {
+    padding: 14px;
+  }
 }
 </style>

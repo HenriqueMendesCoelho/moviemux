@@ -189,7 +189,8 @@ p {
   background: var(--mm-raised);
   color: var(--mm-text);
 }
-.mm-nav-link.router-link-exact-active {
+.mm-nav-link.router-link-exact-active,
+.mm-nav-link.mm-nav-context-active {
   background: #00f6ff16;
   color: var(--mm-link, var(--mm-accent));
 }
@@ -758,7 +759,8 @@ p {
 .mm-brand {
   min-height: 64px;
 }
-:root[data-theme='light'] .mm-nav-link.router-link-exact-active {
+:root[data-theme='light'] .mm-nav-link.router-link-exact-active,
+:root[data-theme='light'] .mm-nav-link.mm-nav-context-active {
   background: #00b9c815;
   color: #006c78;
 }

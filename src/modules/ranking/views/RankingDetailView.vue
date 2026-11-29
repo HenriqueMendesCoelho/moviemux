@@ -1542,8 +1542,10 @@ async function refreshAggregate() {
 }
 
 .mm-detail-back {
-  display: inline-block;
-  padding: 12px 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 16px;
 }
 .mm-detail-issuer,
 .mm-detail-picker {

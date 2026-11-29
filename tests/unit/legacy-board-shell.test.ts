@@ -66,6 +66,31 @@ test('statistics uses the active collection instead of the global directory', ()
   expect(wrapper.get('[data-route="collection-statistics"]').attributes('data-collection')).toBe(
     collection,
   );
+  expect(wrapper.get('[data-route="collection-start"]').classes()).toContain(
+    'mm-nav-context-active',
+  );
+  expect(wrapper.get('[data-route="collection-start"]').attributes('aria-current')).toBe(
+    'location',
+  );
+  wrapper.unmount();
+  vi.stubGlobal('useRoute', () => ({ path: '/movies/collections' }));
+});
+
+test('collection statistics keeps the statistics destination distinct from collection navigation', () => {
+  vi.stubGlobal('useRoute', () => ({
+    path: '/movies/collections/11111111-1111-4111-8111-111111111111/statistics',
+  }));
+  vi.stubGlobal('useRuntimeConfig', () => ({ public: { legacyFilmHandoffEnabled: true } }));
+  const wrapper = mount(BoardLinks, {
+    global: {
+      plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })],
+      stubs: { NuxtLink: { props: ['to'], template: '<a :data-route="to.name"><slot /></a>' } },
+    },
+  });
+  expect(wrapper.get('[data-route="collection-start"]').classes()).not.toContain(
+    'mm-nav-context-active',
+  );
+  expect(wrapper.get('[data-route="collection-start"]').attributes('aria-current')).toBeUndefined();
   wrapper.unmount();
   vi.stubGlobal('useRoute', () => ({ path: '/movies/collections' }));
 });
