@@ -16,5 +16,14 @@
   "unknown": "Não foi possível confirmar a alteração. Verifique a conexão antes de editar novamente.",
   "checked": "Status da conexão verificado. Uma substituição não confirmada não permite identificar qual webhook está salvo.",
   "readFailed": "Não foi possível verificar a conexão.",
-  "check": "Verificar conexão"
+  "check": "Verificar conexão",
+  "diagnostics": "Diagnóstico de entrega",
+  "diagnosticsHelp": "Estado de entrega de rodadas reveladas, apenas leitura; nenhuma mensagem de teste é enviada.",
+  "checkDiagnostics": "Verificar entregas",
+  "dispatch": "Envio",
+  "enabled": "Ativo",
+  "disabled": "Desativado",
+  "pending": "Pendentes",
+  "reserved": "Reservadas",
+  "exhausted": "Precisam de atenção"
 }

@@ -13,7 +13,12 @@ import manual, {
 } from '~/modules/movie/services/ManualCatalogService';
 
 const props = defineProps<{ active: boolean }>();
-const emit = defineEmits<{ available: [value: boolean]; select: []; locked: [value: boolean] }>();
+const emit = defineEmits<{
+  available: [value: boolean];
+  select: [];
+  locked: [value: boolean];
+  created: [movieId: string];
+}>();
 const user = useUserStore();
 const { t, te } = useI18n();
 const permission = computed(() => user.user.isLoged && user.isAdmin);
@@ -194,11 +199,12 @@ async function write(command: ManualCatalogCreateInput) {
   saving.value = true;
   feedback.value = '';
   try {
-    await manual.create(command);
+    const receipt = await manual.create(command);
     if (started !== epoch) return;
     pendingCommand.value = undefined;
     draft.value = blank();
     feedback.value = 'saved';
+    if (receipt?.movie_id) emit('created', receipt.movie_id);
   } catch (error) {
     if (started !== epoch) return;
     const status = errorStatus(error);

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
 import type { RankingRound } from '../services/RankingCatalogService';
@@ -11,6 +11,7 @@ import service, {
 import { formatRatingMean } from '../utils/formatRatingMean';
 import RankingOwnRating from './RankingOwnRating.vue';
 import RankingRatingCopy from './RankingRatingCopy.vue';
+import CollectionRoundReviewTable from './CollectionRoundReviewTable.vue';
 
 const props = defineProps<{
   rankingId: string;
@@ -21,6 +22,10 @@ const props = defineProps<{
   reconcile: boolean;
   movieId?: string;
   copyEnabled?: boolean;
+  fullFilm?: boolean;
+  autoOpen?: boolean;
+  hideRoundHeader?: boolean;
+  pollingRevision?: number;
 }>();
 const emit = defineEmits<{
   transitioned: [scope: RoundScope];
@@ -44,6 +49,7 @@ const projection = ref<RoundDisclosure | null>(null),
 const toggle = ref<HTMLButtonElement>();
 const interaction = ref<'idle' | 'draft' | 'pending' | 'uncertain'>('idle');
 const closeHint = ref(false);
+const reviewRevision = ref(0);
 const ownInteraction = ref<'idle' | 'draft' | 'pending'>('idle');
 const copyInteraction = ref<'idle' | 'draft' | 'pending' | 'uncertain'>('idle');
 watch(
@@ -111,6 +117,9 @@ watch(
     if (!opened.value && known !== true) known = value;
   },
 );
+onMounted(() => {
+  if (props.autoOpen && props.fullFilm) void open();
+});
 onBeforeUnmount(clear);
 function statusOf(e: unknown) {
   return (e as { response?: { status?: number } })?.response?.status;
@@ -127,22 +136,43 @@ async function close() {
   await nextTick();
   toggle.value?.focus();
 }
-async function refreshAggregate() {
-  if (!opened.value || projection.value?.revealed !== true || !user.user.isLoged) return;
+watch(
+  () => props.pollingRevision,
+  () => {
+    if (opened.value && interaction.value === 'idle' && !props.reconcile) {
+      void refreshAggregate(true);
+      reviewRevision.value++;
+    }
+  },
+);
+async function refreshAggregate(readOnlyPoll = false) {
+  if (!opened.value || (!readOnlyPoll && projection.value?.revealed !== true) || !user.user.isLoged)
+    return;
   const started = epoch,
     request = ++aggregateEpoch,
     current = scope();
   aggregateRequest?.abort();
   aggregateRequest = new AbortController();
-  aggregate.value = null;
+  if (!readOnlyPoll) aggregate.value = null;
   aggregateError.value = false;
   aggregating.value = true;
   try {
     const value = await service.aggregate(current, aggregateRequest.signal);
     if (started !== epoch || request !== aggregateEpoch) return;
-    if (value.round_id !== current.roundId || value.revealed !== true) {
+    if (value.round_id !== current.roundId) {
       aggregateError.value = true;
       return;
+    }
+    if (value.revealed !== true) {
+      aggregate.value = null;
+      if (projection.value) projection.value = { ...projection.value, revealed: value.revealed };
+      if (!readOnlyPoll) aggregateError.value = true;
+      return;
+    }
+    if (projection.value && projection.value.revealed !== true) {
+      projection.value = { ...projection.value, revealed: true };
+      known = true;
+      emit('transitioned', current);
     }
     aggregate.value = value;
   } catch (e) {
@@ -195,14 +225,16 @@ function ownScopeLost(status: number) {
   emit('ownScopeLost', status);
 }
 function confirmed() {
+  reviewRevision.value++;
   emit('confirmed');
   void refreshAggregate();
 }
 </script>
 <template>
   <article class="mm-ranking-round" :aria-labelledby="roundId">
-    <h3 :id="roundId">{{ label }}</h3>
+    <h3 :id="roundId" :class="{ 'mm-sr-only': hideRoundHeader }">{{ label }}</h3>
     <button
+      v-if="!hideRoundHeader || !opened"
       ref="toggle"
       type="button"
       class="mm-button"
@@ -238,7 +270,7 @@ function confirmed() {
         <p v-if="aggregating" role="status">{{ t('rankingDetail.loading') }}</p>
         <div v-if="aggregateError" role="alert">
           <p>{{ t('rankingRoundPanel.aggregateError') }}</p>
-          <button type="button" class="mm-button" @click="refreshAggregate">
+          <button type="button" class="mm-button" @click="refreshAggregate(true)">
             {{ t('rankingDetail.retry') }}
           </button>
         </div>
@@ -256,6 +288,8 @@ function confirmed() {
         <RankingOwnRating
           v-if="copyInteraction === 'idle'"
           :ranking-id="rankingId"
+          :entry-id="entryId"
+          :auto-status="fullFilm"
           :round-id="round.round_id"
           :target-label="`${entryTitle} · ${label}`"
           :can-rate="canRate"
@@ -264,6 +298,12 @@ function confirmed() {
           @interaction="ownInteraction = $event"
           @reconciliation="emit('reconciliation', $event)"
           @confirmed="confirmed"
+        />
+        <CollectionRoundReviewTable
+          v-if="fullFilm && projection.revealed === true"
+          :scope="scope()"
+          :revision="reviewRevision"
+          @scope-lost="ownScopeLost"
         />
         <RankingRatingCopy
           v-if="copyEnabled && canRate && movieId && !reconcile"

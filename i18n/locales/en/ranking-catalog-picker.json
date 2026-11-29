@@ -25,5 +25,8 @@
   "check": "Check this collection",
   "retrySame": "Retry adding the same movie",
   "notConfirmed": "This page did not confirm the movie. You can explicitly retry adding the same selection.",
-  "recheckError": "Could not verify this collection. Check again before retrying."
+  "recheckError": "Could not verify this collection. Check again before retrying.",
+  "alreadyAdded": "Already in this collection",
+  "viewFilm": "View film",
+  "addAnother": "Add another"
 }

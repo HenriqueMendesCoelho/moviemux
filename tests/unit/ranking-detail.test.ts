@@ -15,6 +15,11 @@ import Issuer from '../../src/modules/ranking/components/RankingInvitationIssuer
 const messages = { en, 'pt-BR': pt };
 const mocks = vi.hoisted(() => ({
   summary: vi.fn(),
+  libraryDetail: vi.fn(),
+  recentRounds: vi.fn(),
+  reviews: vi.fn(),
+  ownStatus: vi.fn(),
+
   recoveries: vi.fn(),
   visibilitySettings: vi.fn(),
   visibilitySave: vi.fn(),
@@ -81,6 +86,12 @@ vi.mock('../../src/modules/ranking/services/RankingVisibilityService', () => ({
   default: { settings: mocks.visibilitySettings, save: mocks.visibilitySave },
 }));
 vi.mock('~/core/stores/UserStore', () => ({ useUserStore: () => mocks.user }));
+vi.mock('../../src/modules/ranking/services/CollectionLibraryService', () => ({
+  default: { detail: mocks.libraryDetail, rounds: mocks.recentRounds },
+}));
+vi.mock('../../src/modules/ranking/services/CollectionRoundReviewsService', () => ({
+  default: { page: mocks.reviews, own: mocks.ownStatus },
+}));
 vi.mock('../../src/modules/ranking/services/RankingCatalogService', async (original) => ({
   ...(await original<any>()),
   default: mocks,
@@ -109,9 +120,9 @@ const round = {
   revealed: false,
 };
 let w: VueWrapper;
-async function render(locale = 'en', attachTo?: HTMLElement) {
+async function render(locale = 'en', attachTo?: HTMLElement, entryId?: string) {
   w = mount(View, {
-    props: { rankingId: id },
+    props: { rankingId: id, ...(entryId ? { entryId } : {}) },
     attachTo,
     global: {
       plugins: [
@@ -179,6 +190,7 @@ beforeEach(() => {
   mocks.ownRating.mockResolvedValue({ round_id: id, score: 0 });
   mocks.roundEnter.mockResolvedValue({ round_id: id, round_number: 1, revealed: false });
   mocks.roundAggregate.mockResolvedValue({ round_id: id, revealed: true, total: 0n, votes: 1n });
+  mocks.ownStatus.mockResolvedValue({ round_id: id, present: false, score: null });
 });
 afterEach(() => w?.unmount());
 test.each(['en', 'pt-BR'])(
@@ -348,7 +360,7 @@ test('issuer scope failure clears stale data before auth refresh and never resto
   expect(w.findComponent(Issuer).exists()).toBe(false);
 });
 
-test('catalog cards retain focus while selecting contextual entry and update selected state', async () => {
+test('catalog selection opens a separate film view and moves focus to the title', async () => {
   const second = { ...entry, entry_id: other, english_title: 'Second title', runtime: 96 };
   mocks.entries.mockResolvedValueOnce({ items: [entry, second], next_cursor: null });
   await render('en', document.body);
@@ -360,7 +372,8 @@ test('catalog cards retain focus while selecting contextual entry and update sel
   (button.element as HTMLElement).focus();
   await button.trigger('click');
   await flushPromises();
-  expect(document.activeElement).toBe(button.element);
+  expect(document.activeElement).toBe(w.get('.mm-detail-panel h2').element);
+  expect(w.get('.mm-detail-catalog').isVisible()).toBe(false);
   expect(button.attributes('aria-pressed')).toBe('true');
   expect(cards[0]!.get('button').attributes('aria-pressed')).toBe('false');
   expect(mocks.rounds).toHaveBeenLastCalledWith(id, other, undefined, expect.any(AbortSignal));
@@ -698,4 +711,134 @@ test('ADD without READ does not open a collection picker or leak its title', asy
   expect(page.findComponent(Picker).exists()).toBe(false);
   expect(mocks.entries).not.toHaveBeenCalled();
   expect(page.text()).not.toContain('Authorized ranking');
+});
+
+test('collection catalog is the default view; settings are separate and film back restores the catalog', async () => {
+  await render('en', document.body);
+  const catalog = w.get('.mm-detail-catalog');
+  expect(catalog.isVisible()).toBe(true);
+  expect(w.get('.mm-collection-settings').isVisible()).toBe(false);
+  expect(w.get('.mm-add-panel').isVisible()).toBe(false);
+  await w
+    .findAll('button')
+    .find((b) => b.text() === 'Settings')!
+    .trigger('click');
+  await flushPromises();
+  expect(w.get('.mm-collection-settings').isVisible()).toBe(true);
+  expect(catalog.isVisible()).toBe(false);
+  await w
+    .findAll('button')
+    .find((b) => b.text() === 'Integrations')!
+    .trigger('click');
+  await flushPromises();
+  expect(w.get('.mm-settings-tabs button[aria-pressed="true"]').text()).toBe('Integrations');
+  await w
+    .findAll('button')
+    .find((b) => b.text() === 'Collection entries')!
+    .trigger('click');
+  await flushPromises();
+  expect(catalog.isVisible()).toBe(true);
+  await w.getComponent(Card).get('button').trigger('click');
+  await flushPromises();
+  expect(catalog.isVisible()).toBe(false);
+  expect(w.get('.mm-detail-panel').isVisible()).toBe(true);
+  await w.get('.mm-back-film').trigger('click');
+  await flushPromises();
+  expect(catalog.isVisible()).toBe(true);
+  expect(w.find('.mm-detail-panel').exists()).toBe(false);
+});
+
+test('direct contextual film page loads metadata and revealed review table without a catalog scan', async () => {
+  mocks.libraryDetail.mockResolvedValue({
+    film: { ...entry, round_count: 1, rating_total: '8', rating_votes: '1', partial: false },
+    repeat_rounds_enabled: false,
+    latest_round: { ...round, revealed: true },
+    description: 'Synthetic synopsis',
+    director: 'Synthetic director',
+    imdb_id: null,
+    portuguese_url_trailer: null,
+    english_url_trailer: null,
+    genres: [],
+  });
+  mocks.rounds.mockResolvedValueOnce({ items: [{ ...round, revealed: true }], next_cursor: null });
+  mocks.roundEnter.mockResolvedValueOnce({ round_id: id, round_number: 1, revealed: true });
+  mocks.reviews.mockResolvedValueOnce({
+    round_id: id,
+    revealed: true,
+    items: [
+      {
+        public_code: other,
+        display_name: 'Synthetic Reviewer',
+        deleted: false,
+        own: true,
+        score: 8,
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: null,
+      },
+    ],
+    total: 1,
+  });
+  await render('en', undefined, id);
+  expect(mocks.entries).not.toHaveBeenCalled();
+  expect(mocks.libraryDetail).toHaveBeenCalledWith(id, id, expect.any(AbortSignal));
+  expect(w.text()).toContain('Synthetic synopsis');
+  expect(w.text()).toContain('Synthetic director');
+  expect(w.get('.mm-rating-table').text()).toContain('Synthetic Reviewer');
+  expect(w.get('.mm-rating-table').text()).toContain('8');
+  expect(w.find('.mm-round-sidebar').exists()).toBe(false);
+  expect(mocks.reviews).toHaveBeenCalledTimes(1);
+});
+test('direct hidden film opens own round controls but never queries the review table', async () => {
+  mocks.libraryDetail.mockResolvedValue({
+    film: { ...entry, round_count: 1, rating_total: '0', rating_votes: '0', partial: true },
+    repeat_rounds_enabled: false,
+    latest_round: round,
+    description: 'Synopsis',
+    director: null,
+    imdb_id: null,
+    portuguese_url_trailer: null,
+    english_url_trailer: null,
+    genres: [],
+  });
+  await render('en', undefined, id);
+  expect(mocks.roundEnter).toHaveBeenCalledTimes(1);
+  expect(mocks.reviews).not.toHaveBeenCalled();
+  expect(mocks.ownStatus).toHaveBeenCalledTimes(1);
+  expect(w.find('.mm-rating-table').exists()).toBe(false);
+});
+
+test('repeat-enabled collection opens newest round and only one round at a time in responsive sidebar', async () => {
+  const newest = {
+    ...round,
+    round_id: other,
+    number: 2,
+    description: 'Second watch',
+    revealed: false,
+  };
+  mocks.libraryDetail.mockResolvedValue({
+    film: { ...entry, round_count: 2, rating_total: '0', rating_votes: '0', partial: true },
+    repeat_rounds_enabled: true,
+    latest_round: newest,
+    description: null,
+    director: null,
+    imdb_id: null,
+    portuguese_url_trailer: null,
+    english_url_trailer: null,
+    genres: [],
+  });
+  mocks.recentRounds.mockResolvedValue({ items: [newest, round], next_cursor: null });
+  mocks.roundEnter.mockResolvedValueOnce({ round_id: other, round_number: 2, revealed: false });
+  await render('en', undefined, id);
+  expect(w.find('.mm-round-sidebar').exists()).toBe(true);
+  expect(w.get('.mm-round-choice[aria-pressed="true"]').text()).toContain('Round 2');
+  expect(w.findAllComponents(Round)).toHaveLength(1);
+  expect(mocks.roundEnter).toHaveBeenCalledWith(
+    { rankingId: id, entryId: id, roundId: other },
+    expect.any(AbortSignal),
+  );
+  mocks.roundEnter.mockResolvedValueOnce({ round_id: id, round_number: 1, revealed: false });
+  await w.findAll('.mm-round-choice')[1]!.trigger('click');
+  await flushPromises();
+  expect(w.get('.mm-round-choice[aria-pressed="true"]').text()).toContain('Round 1');
+  expect(w.findAllComponents(Round)).toHaveLength(1);
 });

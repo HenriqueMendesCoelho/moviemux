@@ -12,5 +12,11 @@
   "check": "Verificar minha nota",
   "saved": "Sua nota foi salva.",
   "loadError": "Não foi possível consultar sua nota.",
-  "intro": "Consulte os filmes e as rodadas desta coleção. Quando tiver permissão, você pode alterar apenas suas próprias notas."
+  "intro": "Consulte os filmes e as rodadas desta coleção. Quando tiver permissão, você pode alterar apenas suas próprias notas.",
+  "remove": "Remover avaliação",
+  "restore": "Restaurar avaliação",
+  "recoveryUntil": "Você pode restaurar a avaliação até {date}. Uma nova avaliação substitui a removida.",
+  "removeWarning": "Sua nota deixará de contar. Você poderá restaurá-la por 24 horas; depois, a remoção será permanente.",
+  "removed": "Avaliação removida.",
+  "restored": "Avaliação restaurada."
 }

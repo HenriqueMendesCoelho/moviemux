@@ -15,7 +15,7 @@ const emit = defineEmits<{
   sessionLost: [];
   interaction: [state: 'idle' | 'draft' | 'pending'];
 }>();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const user = useUserStore();
 const heading = ref<HTMLElement>();
 const dialog = ref<InstanceType<typeof BaseConfirmDialog>>();
@@ -27,6 +27,37 @@ const writing = ref(false);
 const loadError = ref(false);
 const notice = ref<'saved' | 'unknown' | 'invalid' | ''>('');
 const members = ref<OwnerRosterMember[]>([]);
+const search = ref('');
+const visibleMembers = computed(() =>
+  members.value
+    .map((member, index) => ({ member, index }))
+    .filter(({ member, index }) =>
+      label(member, index)
+        .toLocaleLowerCase(locale.value)
+        .includes(search.value.trim().toLocaleLowerCase(locale.value)),
+    ),
+);
+const groups = [
+  {
+    label: 'participation',
+    capabilities: ROSTER_CAPABILITIES.filter((cap) =>
+      ['READ', 'RATE_OWN', 'ADD_ENTRY'].includes(cap),
+    ),
+  },
+  {
+    label: 'removal',
+    capabilities: ROSTER_CAPABILITIES.filter((cap) =>
+      ['REMOVE_OWN_ENTRY', 'REMOVE_ENTRY'].includes(cap),
+    ),
+  },
+  {
+    label: 'management',
+    capabilities: ROSTER_CAPABILITIES.filter((cap) =>
+      ['INVITE_MEMBER', 'MANAGE_MEMBERS'].includes(cap),
+    ),
+  },
+];
+
 const cursor = ref<string | null>(null);
 const draft = ref<{
   memberId: string;
@@ -61,6 +92,7 @@ function clearEditor() {
 }
 function clearProjection() {
   members.value = [];
+  search.value = '';
   cursor.value = null;
   clearEditor();
   dialogEpoch.value++;
@@ -287,8 +319,13 @@ async function save() {
         </button>
       </div>
       <p v-else-if="!members.length && !writing">{{ t('rankingMemberRoster.empty') }}</p>
-      <ul v-if="members.length" class="mm-roster-members">
-        <li v-for="(member, index) in members" :key="member.membership_id">
+      <label v-if="members.length" class="mm-roster-search"
+        >{{ t('rankingMemberRoster.search')
+        }}<input v-model="search" type="search" :disabled="Boolean(draft)"
+      /></label>
+      <p v-if="members.length && !visibleMembers.length">{{ t('rankingMemberRoster.notFound') }}</p>
+      <ul v-if="visibleMembers.length" class="mm-roster-members">
+        <li v-for="{ member, index } in visibleMembers" :key="member.membership_id">
           <h3>{{ label(member, index) }}</h3>
           <p>{{ t('rankingMemberRoster.current') }}: {{ permissions(member.capabilities) }}</p>
           <button
@@ -308,14 +345,21 @@ async function save() {
           <form v-if="draft?.memberId === member.membership_id" @submit.prevent>
             <fieldset :disabled="writing">
               <legend>{{ t('rankingMemberRoster.editTitle', { member: draftLabel }) }}</legend>
-              <label v-for="capability in ROSTER_CAPABILITIES" :key="capability">
-                <input
-                  type="checkbox"
-                  :checked="draft.choices.includes(capability)"
-                  @change="setCapability(capability, ($event.target as HTMLInputElement).checked)"
-                />
-                {{ t(`rankingMemberRoster.capabilities.${capability}`) }}
-              </label>
+              <section
+                v-for="group in groups"
+                :key="group.label"
+                class="mm-roster-permission-group"
+              >
+                <h4>{{ t('rankingMemberRoster.groups.' + group.label) }}</h4>
+                <label v-for="capability in group.capabilities" :key="capability">
+                  <input
+                    type="checkbox"
+                    :checked="draft.choices.includes(capability)"
+                    @change="setCapability(capability, ($event.target as HTMLInputElement).checked)"
+                  />
+                  {{ t(`rankingMemberRoster.capabilities.${capability}`) }}
+                </label>
+              </section>
             </fieldset>
             <p>{{ t('rankingMemberRoster.ownerOnlyHint') }}</p>
             <div class="mm-roster-actions">
@@ -361,6 +405,29 @@ async function save() {
 .mm-member-roster h2,
 .mm-member-roster h3 {
   margin-top: 0;
+}
+.mm-roster-search {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0;
+}
+.mm-roster-search input {
+  width: 100%;
+  height: 44px;
+  background: var(--mm-bg);
+  color: var(--mm-text);
+  border: 1px solid var(--mm-border);
+  border-radius: 10px;
+  padding: 10px;
+}
+.mm-roster-permission-group {
+  padding: 10px 0;
+  border-top: 1px solid var(--mm-border);
+}
+.mm-roster-permission-group h4 {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  color: var(--mm-muted);
 }
 .mm-roster-members {
   list-style: none;

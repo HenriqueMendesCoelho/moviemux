@@ -16,5 +16,14 @@
   "unknown": "The change could not be confirmed. Check the connection status before editing again.",
   "checked": "Connection status checked. An unconfirmed replacement cannot identify which webhook is stored.",
   "readFailed": "Connection status could not be checked.",
-  "check": "Check connection"
+  "check": "Check connection",
+  "diagnostics": "Delivery diagnostics",
+  "diagnosticsHelp": "Read-only delivery state for revealed rounds; no test message is sent.",
+  "checkDiagnostics": "Check delivery",
+  "dispatch": "Dispatch",
+  "enabled": "Enabled",
+  "disabled": "Disabled",
+  "pending": "Pending",
+  "reserved": "Reserved",
+  "exhausted": "Needs attention"
 }

@@ -37,5 +37,12 @@
     "REMOVE_ENTRY": "Remove any film",
     "INVITE_MEMBER": "Invite members",
     "MANAGE_MEMBERS": "Member administration grant"
+  },
+  "search": "Search loaded members",
+  "notFound": "No loaded members match your search.",
+  "groups": {
+    "participation": "Participation",
+    "removal": "Removal",
+    "management": "Management"
   }
 }

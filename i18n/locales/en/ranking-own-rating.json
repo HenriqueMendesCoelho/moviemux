@@ -12,5 +12,11 @@
   "check": "Check my rating",
   "saved": "Your rating was saved.",
   "loadError": "Could not read your rating.",
-  "intro": "Browse this collection’s movies and rounds. You can only change your own ratings where permitted."
+  "intro": "Browse this collection’s movies and rounds. You can only change your own ratings where permitted.",
+  "remove": "Remove rating",
+  "restore": "Restore rating",
+  "recoveryUntil": "You can restore your rating until {date}. Adding a new rating replaces the removed one.",
+  "removeWarning": "Your rating will no longer count. You can restore it for 24 hours; after that the removal becomes permanent.",
+  "removed": "Rating removed.",
+  "restored": "Rating restored."
 }

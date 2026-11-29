@@ -37,5 +37,12 @@
     "REMOVE_ENTRY": "Remover qualquer filme",
     "INVITE_MEMBER": "Convidar pessoas",
     "MANAGE_MEMBERS": "Permissão administrativa de membros"
+  },
+  "search": "Buscar membros carregados",
+  "notFound": "Nenhum membro carregado corresponde à busca.",
+  "groups": {
+    "participation": "Participação",
+    "removal": "Remoção",
+    "management": "Gestão"
   }
 }

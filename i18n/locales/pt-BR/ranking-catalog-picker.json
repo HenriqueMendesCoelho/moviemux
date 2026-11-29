@@ -25,5 +25,8 @@
   "check": "Conferir esta coleção",
   "retrySame": "Tentar adicionar o mesmo filme",
   "notConfirmed": "Esta página não confirmou o filme. Você pode tentar novamente com a mesma seleção.",
-  "recheckError": "Não foi possível conferir a coleção. Confira novamente antes de tentar adicionar."
+  "recheckError": "Não foi possível conferir a coleção. Confira novamente antes de tentar adicionar.",
+  "alreadyAdded": "Já está nesta coleção",
+  "viewFilm": "Ver filme",
+  "addAnother": "Adicionar outro"
 }

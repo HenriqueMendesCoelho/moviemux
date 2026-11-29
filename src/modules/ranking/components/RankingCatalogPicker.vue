@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
 import RankingTmdbPicker from './RankingTmdbPicker.vue';
+import { collectionPoster } from '../utils/collectionPoster';
+const imageBase = String(useRuntimeConfig().public.tmdbImageBase || '');
 import catalog from '../services/RankingCatalogService';
 import picker, {
   CatalogPickerError,
@@ -12,7 +14,12 @@ import picker, {
 } from '../services/RankingCatalogPickerService';
 import type { ImportReceipt } from '../services/RankingTmdbPickerService';
 
-const props = defineProps<{ rankingId: string; canAdd: boolean; providerEnabled: boolean }>();
+const props = defineProps<{
+  rankingId: string;
+  canAdd: boolean;
+  providerEnabled: boolean;
+  autoOpen?: boolean;
+}>();
 const emit = defineEmits<{
   imported: [result: ImportReceipt & { rankingId: string }];
   scopeLost: [status: number];
@@ -113,6 +120,12 @@ watch(
 // If locale/query/gate changed during an in-flight write, retain reconciliation only
 // until it settles, then require a fresh successful internal search.
 watch([providerState, () => props.providerEnabled], expireProvider, { flush: 'sync' });
+onMounted(() => {
+  if (props.autoOpen && allowed.value) void open();
+});
+watch(allowed, (value) => {
+  if (value && props.autoOpen) void open();
+});
 onBeforeUnmount(reset);
 
 async function open() {
@@ -176,7 +189,13 @@ async function search(page = 1) {
   const valid = () => start === epoch && version === searchRevision && !request.signal.aborted;
   try {
     const found = await picker.search(props.rankingId, text, page, localeAtStart, request.signal);
-    if (valid()) requestResult.value = { ...found, query: text, language: localeAtStart };
+    if (valid())
+      requestResult.value = {
+        ...found,
+        items: found.items.map((item) => ({ ...item })),
+        query: text,
+        language: localeAtStart,
+      };
   } catch (error) {
     if (!valid()) return;
     if (!synchronizeDenial(error))
@@ -236,6 +255,11 @@ async function attach(movieId: string, retry = false) {
     if (start !== epoch) return;
     unresolved.value = undefined;
     notice.value = receipt.disposition === 'new' ? 'added' : 'present';
+    const match = requestResult.value?.items.find((item) => item.movie_id === movieId);
+    if (match) {
+      match.already_added = true;
+      match.entry_id = receipt.entryId;
+    }
     emit('imported', { rankingId: rank, ...receipt });
   } catch (error) {
     if (start !== epoch) return;
@@ -373,11 +397,28 @@ async function reconcile() {
         </p>
         <ul v-else class="mm-catalog-results">
           <li v-for="movie in requestResult.items" :key="movie.movie_id">
-            <span>
+            <img
+              v-if="movie.poster_path && collectionPoster(movie.poster_path, imageBase)"
+              class="mm-catalog-poster"
+              :src="collectionPoster(movie.poster_path, imageBase, 'w92')"
+              alt=""
+              loading="lazy"
+            />
+            <span class="mm-catalog-copy">
               <strong>{{ movie.title }}</strong>
               <small v-if="movie.release_date"> ({{ movie.release_date.slice(0, 4) }})</small>
+              <small v-if="movie.already_added" class="mm-catalog-added">{{
+                t('rankingCatalogPicker.alreadyAdded')
+              }}</small>
             </span>
+            <NuxtLink
+              v-if="movie.already_added && movie.entry_id"
+              :to="'/movies/collections/' + rankingId + '/films/' + movie.entry_id"
+              class="mm-button"
+              >{{ t('rankingCatalogPicker.viewFilm') }}</NuxtLink
+            >
             <button
+              v-else
               type="button"
               class="mm-button"
               :aria-label="t('rankingCatalogPicker.addNamed', { title: movie.title })"
@@ -467,6 +508,21 @@ async function reconcile() {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+}
+.mm-catalog-poster {
+  width: 46px;
+  aspect-ratio: 2/3;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.mm-catalog-copy {
+  flex: 1;
+  min-width: 0;
+}
+.mm-catalog-added {
+  display: block;
+  color: var(--mm-link);
+  margin-top: 5px;
 }
 .mm-catalog-actions {
   display: flex;
