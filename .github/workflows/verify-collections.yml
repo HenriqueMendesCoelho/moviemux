@@ -1,0 +1,26 @@
+name: Collection frontend verification
+on: [push]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.13.0'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '12.16.1'
+      - name: Install exact dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Lint and typecheck
+        run: |
+          pnpm lint
+          pnpm typecheck
+      - name: Unit and integration fixtures
+        run: pnpm test
+      - name: Build Nuxt production artifact (no publish)
+        run: pnpm build
