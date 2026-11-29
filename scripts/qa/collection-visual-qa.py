@@ -49,6 +49,8 @@ for locale in labels:
     labels[locale]["rating_save"] = data["save"]
     labels[locale]["account"] = json.loads((ROOT / "i18n" / "locales" / locale / "account.json").read_text())
     labels[locale]["registration"] = json.loads((ROOT / "i18n" / "locales" / locale / "registration-admin.json").read_text())
+    labels[locale]["components"] = json.loads((ROOT / "i18n" / "locales" / locale / "components.json").read_text())
+    labels[locale]["catalog"] = json.loads((ROOT / "i18n" / "locales" / locale / "catalog.json").read_text())
     labels[locale]["manual"] = json.loads((ROOT / "i18n" / "locales" / locale / "manual-catalog.json").read_text())
 
 env = {
@@ -179,6 +181,8 @@ def screenshot(page, locale, theme, width, name):
     results.append({"locale": locale, "theme": theme, "width": width, "page": name, **dims})
     fn = OUT / f"{locale}-{theme}-{width}-{name}.png"
     full_page = name not in ("home", "home-library", "discover-reference") or (name != "home-library" and width in (390, 1440))
+    if name.startswith("fab-"):
+        full_page = False
     page.screenshot(path=str(fn), full_page=full_page, animations="disabled", timeout=10000)
     assert dims["document"] <= width + 2, f"Horizontal overflow: {name}/{locale}/{theme}/{width}: {dims}"
     assert dims["body"] <= width + 2, f"Body overflow: {name}/{locale}/{theme}/{width}: {dims}"
@@ -256,6 +260,88 @@ def exercise_toolbars(page, locale):
     expect(checkbox).to_be_visible()
     assert checkbox.evaluate("el => getComputedStyle(el).appearance") == "none"
     results.append({"flow": "directory/discover/watchlist toolbar interactions", "locale": locale, "passed": True})
+
+def scroll_to_fab(page):
+    trigger = page.locator(".mm-fab-trigger")
+    expect(trigger).not_to_be_visible()
+    page.locator(".mm-load-more").scroll_into_view_if_needed()
+    expect(page.locator(".mm-poster-grid .mm-poster-card")).to_have_count(35, timeout=15000)
+    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+    expect(trigger).to_be_visible()
+    return trigger
+
+
+def exercise_fab(page, locale, theme, width):
+    components = labels[locale]["components"]
+    catalog = labels[locale]["catalog"]
+    # Keep the current loaded home and make visible viewport captures, not a full-page reposition.
+    page.evaluate("window.scrollTo(0, 0)")
+    trigger = scroll_to_fab(page)
+    expect(trigger).to_have_accessible_name(components["quickActions"])
+    expect(trigger).to_have_attribute("aria-expanded", "false")
+    bounds = trigger.bounding_box()
+    assert bounds and bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= width and bounds["y"] + bounds["height"] <= HEIGHTS[width]
+    if width in (390, 1440):
+        screenshot(page, locale, theme, width, "fab-closed")
+    trigger.focus()
+    trigger.press("Enter")
+    expect(trigger).to_have_attribute("aria-expanded", "true")
+    panel = page.locator(".mm-fab-panel")
+    expect(panel).to_be_visible()
+    expect(panel.get_by_role("button", name=components["backTop"])).to_be_visible()
+    expect(panel.get_by_role("link", name=catalog["addMovie"])).to_have_attribute("href", HOME + "/add")
+    expect(panel.get_by_role("link", name=components["collectionSettings"])).to_have_attribute("href", HOME + "/settings")
+    assert panel.evaluate("el => getComputedStyle(el).backgroundColor.startsWith('rgb(')")
+    if width in (390, 1440):
+        screenshot(page, locale, theme, width, "fab-open")
+    trigger.press("Tab")
+    expect(panel.get_by_role("button", name=components["backTop"])).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(panel).not_to_be_visible()
+    expect(trigger).to_be_focused()
+    trigger.click()
+    if width == 390:
+        page.locator("#collection-search").evaluate("el => el.focus({preventScroll:true})")
+        expect(trigger).not_to_be_visible()
+        page.locator("#collection-search").evaluate("el => el.blur()")
+        expect(trigger).to_be_visible()
+        expect(panel).not_to_be_visible()
+        trigger.click()
+    panel.get_by_role("button", name=components["backTop"]).click()
+    expect(trigger).not_to_be_visible()
+    expect(page.locator(".mm-collection-heading h1")).to_be_focused()
+    assert page.evaluate("window.scrollY") < 5
+    results.append({"locale": locale, "theme": theme, "width": width, "flow": "collection-fab-scroll-keyboard", "passed": True})
+
+
+def exercise_fab_permissions(page, locale):
+    variants = [
+        ("33333333-3333-4333-8333-333333333333", False, False),
+        ("44444444-4444-4444-8444-444444444444", True, False),
+        ("55555555-5555-4555-8555-555555555555", False, True),
+        ("66666666-6666-4666-8666-666666666666", True, False),
+    ]
+    for collection, add, settings in variants:
+        path = f"/movies/collections/{collection}"
+        open_page(page, path, ".mm-poster-grid .mm-poster-card")
+        trigger = scroll_to_fab(page)
+        trigger.click()
+        panel = page.locator(".mm-fab-panel")
+        expect(panel).to_be_visible()
+        for suffix, allowed in (("/add", add), ("/settings", settings)):
+            target = panel.locator(f'a[href="{path + suffix}"]')
+            if allowed:
+                expect(target).to_be_visible()
+            else:
+                expect(target).to_have_count(0)
+        expect(panel.get_by_role("button")).to_have_count(1)
+        if add or settings:
+            suffix = "/add" if add else "/settings"
+            panel.locator(f'a[href="{path + suffix}"]').click()
+            expect(page).to_have_url(ORIGIN + path + suffix)
+            expect(page.locator(".mm-fab-trigger")).not_to_be_visible()
+    results.append({"locale": locale, "flow": "collection-fab-permission-variants", "passed": True})
+
 
 def exercise_flow(page, locale):
     open_page(page, "/movies/collections/start", ".mm-poster-card")
@@ -342,6 +428,7 @@ try:
                             try:
                                 exercise_flow(page, locale)
                                 exercise_toolbars(page, locale)
+                                exercise_fab_permissions(page, locale)
                             except Exception as exc:
                                 results.append({"locale": locale, "theme": theme, "width": width, "flow": "preferred/search/detail/rating/back/settings/add", "error": str(exc)})
                                 page.screenshot(path=str(OUT / f"{locale}-{theme}-{width}-flow-failure.png"), full_page=True)
@@ -380,6 +467,7 @@ try:
                                 if name == "home":
                                     page.locator(".mm-poster-grid").evaluate("(grid) => grid.scrollIntoView({block: 'start', behavior: 'instant'})")
                                     screenshot(page, locale, theme, width, "home-library")
+                                    exercise_fab(page, locale, theme, width)
                                 print(f"  captured {name}", flush=True)
                             except Exception as exc:
                                 results.append({"locale": locale, "theme": theme, "width": width, "page": name, "error": str(exc)})

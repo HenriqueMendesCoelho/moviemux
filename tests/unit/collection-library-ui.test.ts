@@ -5,6 +5,7 @@ import { expect, test, vi } from 'vitest';
 import en from '../../i18n/locales/en';
 import Home from '../../src/modules/ranking/views/CollectionHomeView.vue';
 import Card from '../../src/modules/ranking/components/CollectionPosterCard.vue';
+import Fab from '../../src/modules/ranking/components/CollectionFloatingActions.vue';
 import type { LibraryCard } from '../../src/modules/ranking/utils/collectionLibraryContract';
 const mocks = vi.hoisted(() => ({ browse: vi.fn(), summary: vi.fn(), user: null as any }));
 vi.mock('~/core/stores/UserStore', () => ({ useUserStore: () => mocks.user }));
@@ -55,6 +56,11 @@ test('original-style collection home has recent, filters, exact detail route, an
   });
   await flushPromises();
   expect(w.text()).toContain('Cinema');
+  expect(w.getComponent(Fab).props()).toMatchObject({
+    href: '/movies/collections/' + id,
+    canAdd: true,
+    canManage: false,
+  });
   expect(w.find('.mm-recent-strip').exists()).toBe(true);
   expect(w.find('.mm-browse-toolbar-home').exists()).toBe(true);
   expect(w.find('.mm-poster-grid').exists()).toBe(true);
@@ -89,5 +95,6 @@ test('original-style collection home has recent, filters, exact detail route, an
   mocks.user.user.isLoged = false;
   await flushPromises();
   expect(w.find('.mm-poster-grid').exists()).toBe(false);
+  expect(w.findComponent(Fab).exists()).toBe(false);
   w.unmount();
 });

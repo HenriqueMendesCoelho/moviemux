@@ -21,6 +21,8 @@
   "maximize": "Maximize",
   "urlCopied": "URL copied",
   "copyUrlError": "Could not copy the URL.",
+  "quickActions": "Quick actions",
+  "collectionSettings": "Collection settings",
   "pageNavigation": "Page navigation",
   "backTop": "Back to top",
   "loadingMovie": "Loading movie information…",

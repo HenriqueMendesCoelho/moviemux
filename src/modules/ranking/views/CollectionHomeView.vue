@@ -20,6 +20,7 @@ import BaseMultiSelect from '~/core/components/BaseMultiSelect.vue';
 import '~/core/ui/filter-toolbar.css';
 import CollectionPosterCard from '../components/CollectionPosterCard.vue';
 import CollectionSwitcher from '../components/CollectionSwitcher.vue';
+import CollectionFloatingActions from '../components/CollectionFloatingActions.vue';
 import library from '../services/CollectionLibraryService';
 import catalog, { entryTitle } from '../services/RankingCatalogService';
 import type {
@@ -32,7 +33,9 @@ const { t, n, te, locale } = useI18n();
 const user = useUserStore();
 const name = ref<string | null>(null),
   authorized = ref(false),
-  canAdd = ref(false);
+  canAdd = ref(false),
+  canManage = ref(false),
+  quickActionsReady = ref(false);
 const cards = ref<LibraryCard[]>([]),
   recent = ref<LibraryCard[]>([]),
   genreOptions = ref<LibraryGenre[]>([]);
@@ -191,6 +194,8 @@ async function pollVisibleLibrary() {
     }
     name.value = summary.name;
     canAdd.value = summary.capabilities.includes('ADD_ENTRY');
+    canManage.value = summary.can_manage_settings === true;
+    quickActionsReady.value = true;
     void refreshRecent();
     const result = await library.browse(
       props.rankingId,
@@ -215,7 +220,10 @@ async function pollVisibleLibrary() {
       } else updatedNotice.value = true;
     }
   } catch (err) {
-    if (scope === generation && !req.signal.aborted && active) accessLost(err);
+    if (scope === generation && !req.signal.aborted && active) {
+      quickActionsReady.value = false;
+      accessLost(err);
+    }
   } finally {
     if (pollRequest === req) pollRequest = undefined;
   }
@@ -256,6 +264,8 @@ function clear() {
   observer?.disconnect();
   authorized.value = false;
   canAdd.value = false;
+  canManage.value = false;
+  quickActionsReady.value = false;
   name.value = null;
   cards.value = [];
   recent.value = [];
@@ -278,6 +288,8 @@ async function init() {
     if (scope !== generation || req.signal.aborted) return;
     authorized.value = summary.capabilities.includes('READ');
     canAdd.value = authorized.value && summary.capabilities.includes('ADD_ENTRY');
+    canManage.value = authorized.value && summary.can_manage_settings === true;
+    quickActionsReady.value = authorized.value;
     name.value = summary.name;
     if (!authorized.value) {
       error.value = true;
@@ -404,6 +416,8 @@ onActivated(async () => {
       }
       name.value = summary.name;
       canAdd.value = summary.capabilities.includes('ADD_ENTRY');
+      canManage.value = summary.can_manage_settings === true;
+      quickActionsReady.value = true;
       void refreshRecent();
       // Keep retained pages visible while refreshing them in order.
       const nextCards: LibraryCard[] = [];
@@ -429,7 +443,10 @@ onActivated(async () => {
       if (scope === generation && active && request === previousRequest)
         cards.value = [...new Map(nextCards.map((x) => [x.entry_id, x])).values()];
     } catch (err) {
-      if (scope === generation && active && !accessLost(err)) error.value = true;
+      if (scope === generation && active) {
+        quickActionsReady.value = false;
+        if (!accessLost(err)) error.value = true;
+      }
     }
   }
 });
@@ -438,6 +455,7 @@ onBeforeRouteLeave(() => {
 });
 onDeactivated(() => {
   active = false;
+  quickActionsReady.value = false;
   pollRequest?.abort();
   pollRequest = undefined;
   wasDeactivated = true;
@@ -474,7 +492,7 @@ watch(locale, () => {
       t('rankingDetail.back')
     }}</NuxtLink>
     <header class="mm-collection-heading">
-      <h1>
+      <h1 tabindex="-1">
         <CollectionSwitcher
           v-if="authorized"
           :ranking-id="rankingId"
@@ -716,6 +734,13 @@ watch(locale, () => {
       </section>
     </template>
     <p v-else-if="!error" role="status">{{ t('catalog.loading') }}</p>
+    <CollectionFloatingActions
+      v-if="authorized && quickActionsReady"
+      :key="href"
+      :href="href"
+      :can-add="canAdd"
+      :can-manage="canManage"
+    />
   </BaseContainerMain>
 </template>
 <style scoped>
@@ -841,7 +866,7 @@ watch(locale, () => {
 }
 .mm-load-more {
   text-align: center;
-  padding: 24px;
+  padding: 24px 24px calc(104px + env(safe-area-inset-bottom));
 }
 .mm-library-update {
   display: flex;

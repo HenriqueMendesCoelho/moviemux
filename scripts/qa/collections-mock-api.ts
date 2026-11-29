@@ -183,6 +183,32 @@ const qaCollections = [
     can_leave: false,
   },
 ];
+// Detail-only fixtures for independent permission combinations; directory stays unchanged.
+const qaFabCollections = [
+  {
+    ranking_id: '33333333-3333-4333-8333-333333333333',
+    capabilities: ['READ'],
+    can_manage_settings: false,
+  },
+  {
+    ranking_id: '44444444-4444-4444-8444-444444444444',
+    capabilities: ['READ', 'ADD_ENTRY'],
+    can_manage_settings: false,
+  },
+  {
+    ranking_id: '55555555-5555-4555-8555-555555555555',
+    capabilities: ['READ'],
+    can_manage_settings: true,
+  },
+  { ranking_id: '66666666-6666-4666-8666-666666666666', capabilities: ['READ', 'ADD_ENTRY'] },
+].map((proof) => ({
+  name: 'Permissões de demonstração',
+  visibility: 'PRIVATE',
+  admission: 'INVITATION',
+  can_share_open_link: false,
+  can_leave: false,
+  ...proof,
+}));
 const qaCards = movies.map((m, i) => ({
   entry_id: qaId(i + 100),
   movie_id: qaId(i + 300),
@@ -335,7 +361,7 @@ const server = createServer(async (req, res) => {
   else if (path.startsWith('/rankings/') || path.startsWith('/movies/collections/')) {
     const logical = path.replace(/^\/movies\/collections/, '/rankings');
     const parts = logical.split('/').filter(Boolean);
-    const rank = qaCollections.find((x) => x.ranking_id === parts[1]);
+    const rank = [...qaCollections, ...qaFabCollections].find((x) => x.ranking_id === parts[1]);
     if (!rank) {
       res.statusCode = 404;
       data = { code: 'ranking.not_found' };

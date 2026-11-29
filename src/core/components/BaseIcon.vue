@@ -9,6 +9,9 @@ const paths = {
   'chevron-up': 'M6 15l6-6 6 6',
   'chevron-down': 'M6 9l6 6 6-6',
   plus: 'M12 5v14 M5 12h14',
+  'quick-actions': 'M12 3v6 M9 6h6 M5 13v6 M2 16h6 M19 11v10 M14 16h10',
+  settings:
+    'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M19 5l-2 2 M7 17l-2 2',
   grip: 'M9 5h.01 M15 5h.01 M9 12h.01 M15 12h.01 M9 19h.01 M15 19h.01',
   edit: 'm16 3 5 5-12 12-6 1 1-6Z M13 6l5 5',
   lock: 'M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4',
