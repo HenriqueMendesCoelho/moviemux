@@ -149,9 +149,10 @@ def assert_tailwind_layout(page):
     if container.count():
         layout = container.evaluate("""el => {
           const s = getComputedStyle(el);
-          return { maxWidth: s.maxWidth, minWidth: s.minWidth, padding: s.padding };
+          return { maxWidth: s.maxWidth, minWidth: s.minWidth, padding: s.padding, filmDetail: el.classList.contains("mm-film-detail") };
         }""")
-        assert layout["maxWidth"] == "1600px" and layout["minWidth"] == "0px", layout
+        expected_max = "1120px" if layout["filmDetail"] else "1600px"
+        assert layout["maxWidth"] == expected_max and layout["minWidth"] == "0px", layout
     panels = page.locator(".mm-glass-panel:visible")
     if panels.count():
         assert_glass(panels.first)
