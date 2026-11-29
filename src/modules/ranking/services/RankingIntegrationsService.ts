@@ -6,9 +6,15 @@ function endpoint(id: string): string {
   return `/movies/collections/${id.toLowerCase()}/integrations`;
 }
 function configured(data: unknown): boolean {
-  if (!data || typeof data !== 'object' || Object.keys(data).length !== 2 ||
-      !('provider' in data) || data.provider !== 'DISCORD' ||
-      !('configured' in data) || typeof data.configured !== 'boolean')
+  if (
+    !data ||
+    typeof data !== 'object' ||
+    Object.keys(data).length !== 2 ||
+    !('provider' in data) ||
+    data.provider !== 'DISCORD' ||
+    !('configured' in data) ||
+    typeof data.configured !== 'boolean'
+  )
     throw new Error('Invalid integration response');
   return data.configured;
 }
@@ -21,7 +27,8 @@ export default {
   },
   async configure(id: string, webhookUrl: string): Promise<boolean> {
     const { status, data } = await api.put(endpoint(id) + '/discord', { webhookUrl });
-    if (status !== 200 || !configured(data)) throw new Error('Unconfirmed integration configuration');
+    if (status !== 200 || !configured(data))
+      throw new Error('Unconfirmed integration configuration');
     return true;
   },
   async disconnect(id: string): Promise<boolean> {

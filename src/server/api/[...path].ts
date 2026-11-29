@@ -7,7 +7,10 @@ import { protectedBody, turnstileAction } from '../utils/turnstile';
 import { revokeSession } from '../utils/session-registry';
 import { boundedBody } from '../utils/body';
 import { collectionContractPath } from '../utils/collection-contract-path';
-import { collectionIntegrationOperation, invalidCollectionIntegration } from '../utils/collection-integrations';
+import {
+  collectionIntegrationOperation,
+  invalidCollectionIntegration,
+} from '../utils/collection-integrations';
 import {
   ensureRepeatedRoundReadBodyless,
   invalidRepeatedRoundRequest,
@@ -130,7 +133,8 @@ export default defineEventHandler(async (event) => {
       roster ||
       catalogPicker ||
       manualCatalog ||
-      registration || integration) &&
+      registration ||
+      integration) &&
     rawUrl !== undefined &&
     rawUrl.split('?', 1)[0] !== `/api${path}`
   )
@@ -144,7 +148,8 @@ export default defineEventHandler(async (event) => {
     roster ||
     catalogPicker ||
     manualCatalog ||
-    registration || integration
+    registration ||
+    integration
       ? (rawUrl ?? event.url.href)
       : event.url.href;
   const queryAt = querySource.indexOf('?');
@@ -238,8 +243,11 @@ export default defineEventHandler(async (event) => {
     throw createError({ status: 415, message: 'Unsupported request type' });
   let body: string | undefined;
   if (integration) {
-    try { body = await boundedBody(event, integration === 'configure' ? 512 : 0, true); }
-    catch { invalidCollectionIntegration(); }
+    try {
+      body = await boundedBody(event, integration === 'configure' ? 512 : 0, true);
+    } catch {
+      invalidCollectionIntegration();
+    }
   } else if (registration && registrationBodyless(registration)) {
     body = undefined;
   } else if (registration && registration !== 'signup') {

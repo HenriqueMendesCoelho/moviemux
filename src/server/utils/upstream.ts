@@ -1,5 +1,10 @@
 import { createError, useRuntimeConfig } from 'nuxt/server';
-import { collectionIntegrationOperation, collectionIntegrationResponse, collectionIntegrationError, invalidCollectionIntegration } from './collection-integrations';
+import {
+  collectionIntegrationOperation,
+  collectionIntegrationResponse,
+  collectionIntegrationError,
+  invalidCollectionIntegration,
+} from './collection-integrations';
 import {
   invalidLegacyFilmLink,
   legacyFilmResolverPath,
@@ -487,26 +492,26 @@ export async function upstreamRequest(
     const code = integration
       ? collectionIntegrationError(integration, response.status, text)
       : registration
-      ? registrationError(registration, response.status, text)
-      : manualCatalog
-        ? manualCatalogUpstreamError(manualCatalog, response.status, text)
-        : catalogPicker
-          ? rankingCatalogPickerError(catalogPicker, response.status, text)
-          : roster
-            ? memberRosterError(roster, response.status, text)
-            : recovery
-              ? recoveryDirectoryError(recovery, response.status, text)
-              : removal
-                ? entryRemovalError(removal, response.status, text)
-                : copy
-                  ? rankingRatingCopyError(copy, response.status, text)
-                  : visibility
-                    ? rankingVisibilityError(response.status, text)
-                    : repeated
-                      ? repeatedRoundError(repeated, response.status, text)
-                      : operation
-                        ? rankingTmdbError(operation, response.status, text)
-                        : rankingErrorCode(path, options.method, response.status, text);
+        ? registrationError(registration, response.status, text)
+        : manualCatalog
+          ? manualCatalogUpstreamError(manualCatalog, response.status, text)
+          : catalogPicker
+            ? rankingCatalogPickerError(catalogPicker, response.status, text)
+            : roster
+              ? memberRosterError(roster, response.status, text)
+              : recovery
+                ? recoveryDirectoryError(recovery, response.status, text)
+                : removal
+                  ? entryRemovalError(removal, response.status, text)
+                  : copy
+                    ? rankingRatingCopyError(copy, response.status, text)
+                    : visibility
+                      ? rankingVisibilityError(response.status, text)
+                      : repeated
+                        ? repeatedRoundError(repeated, response.status, text)
+                        : operation
+                          ? rankingTmdbError(operation, response.status, text)
+                          : rankingErrorCode(path, options.method, response.status, text);
     throw createError({
       status:
         code || [400, 401, 403, 404, 409, 422, 429].includes(response.status)

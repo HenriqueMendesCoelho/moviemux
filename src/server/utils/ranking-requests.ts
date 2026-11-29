@@ -1,5 +1,8 @@
 import { createError } from 'nuxt/server';
-import { collectionIntegrationBody, collectionIntegrationOperation } from './collection-integrations';
+import {
+  collectionIntegrationBody,
+  collectionIntegrationOperation,
+} from './collection-integrations';
 import { collectionContractPath } from './collection-contract-path';
 import { catalogPickerOperation, rankingCatalogPickerBody } from './ranking-catalog-picker';
 import { rankingTmdbBody, rankingTmdbOperation } from './ranking-tmdb-contract';
