@@ -354,6 +354,7 @@ async function save() {
                 <label v-for="capability in group.capabilities" :key="capability">
                   <input
                     type="checkbox"
+                    class="mm-choice"
                     :checked="draft.choices.includes(capability)"
                     @change="setCapability(capability, ($event.target as HTMLInputElement).checked)"
                   />

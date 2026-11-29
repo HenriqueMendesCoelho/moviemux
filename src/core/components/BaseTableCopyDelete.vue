@@ -2,7 +2,7 @@
   <section class="mm-table-panel">
     <h3>{{ title }}</h3>
     <div class="mm-table-scroll">
-      <table class="mm-table">
+      <table class="mm-table mm-data-table">
         <thead>
           <tr>
             <th

@@ -170,7 +170,7 @@ onBeforeUnmount(clear);
           @change="chooseFilter"
         />
       </div>
-      <table v-if="items.length" class="mm-rating-table">
+      <table v-if="items.length" class="mm-rating-table mm-data-table">
         <thead>
           <tr>
             <th>{{ t('catalog.movie.person') }}</th>
@@ -249,7 +249,8 @@ onBeforeUnmount(clear);
   padding: 24px;
   border: 1px solid var(--mm-border);
   border-radius: 20px;
-  background: var(--mm-surface);
+  background: linear-gradient(150deg, var(--mm-tint), transparent 60%), var(--mm-glass);
+  box-shadow: var(--mm-shadow-panel);
   margin-top: 22px;
 }
 .mm-review-header {
@@ -288,14 +289,14 @@ onBeforeUnmount(clear);
 }
 .mm-rating-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0 8px;
   table-layout: fixed;
 }
 .mm-rating-table th,
 .mm-rating-table td {
   text-align: start;
   padding: 14px 10px;
-  border-bottom: 1px solid var(--mm-border);
   overflow-wrap: anywhere;
 }
 .mm-rating-table th {
@@ -320,8 +321,9 @@ onBeforeUnmount(clear);
   width: 38px;
   height: 38px;
   flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--mm-raised);
+  border-radius: 12px;
+  border: 1px solid var(--mm-border);
+  background: color-mix(in srgb, var(--mm-link) 10%, var(--mm-raised));
   color: var(--mm-link);
   font-size: 0.8rem;
   font-weight: 700;
@@ -335,8 +337,8 @@ onBeforeUnmount(clear);
   display: block;
   margin-top: 3px;
 }
-.mm-own-review {
-  background: var(--mm-raised);
+.mm-own-review .mm-review-avatar {
+  border-color: var(--mm-link);
 }
 .mm-review-name {
   font-weight: 600;
@@ -344,23 +346,29 @@ onBeforeUnmount(clear);
 .mm-person-label {
   display: inline-block;
   margin-inline: 6px;
+  padding: 2px 6px;
+  border: 1px solid var(--mm-link);
+  border-radius: 999px;
   color: var(--mm-link);
-  font-size: 0.72rem;
+  font-size: 0.68rem;
 }
 .mm-review-score {
   font-weight: 800;
   font-size: 1rem;
   display: inline-flex;
-  min-width: 36px;
-  min-height: 32px;
+  min-width: 46px;
+  min-height: 40px;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--mm-border);
   background: var(--mm-raised);
   color: var(--mm-text);
 }
 .mm-review-score.mm-perfect {
   color: var(--mm-link);
+  background: color-mix(in srgb, var(--mm-link) 12%, var(--mm-raised));
+  border-color: var(--mm-link);
 }
 .mm-pagination {
   display: flex;
@@ -433,10 +441,20 @@ onBeforeUnmount(clear);
     border-radius: 12px;
     padding: 10px;
   }
-  .mm-rating-table td {
+  .mm-rating-table.mm-data-table > tbody > tr > td {
     padding: 0;
     border: 0;
+    border-radius: 0;
+    background: transparent;
     min-width: 0;
+    width: auto;
+  }
+  .mm-rating-table tr {
+    background: var(--mm-bg);
+  }
+  .mm-rating-table tr.mm-own-review {
+    border-color: var(--mm-link);
+    background: var(--mm-raised);
   }
   .mm-review-name {
     overflow-wrap: anywhere;

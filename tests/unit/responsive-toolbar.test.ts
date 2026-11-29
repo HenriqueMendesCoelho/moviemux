@@ -8,6 +8,9 @@ test('both browse routes establish a named available-width query scope', () => {
   for (const file of [
     'src/modules/movie-home/components/MovieHomeGridMovies.vue',
     'src/modules/movie-discover/views/MovieDiscoverView.vue',
+    'src/modules/ranking/views/RankingListView.vue',
+    'src/modules/ranking/views/CollectionHomeView.vue',
+    'src/modules/movie-watchlist/views/MovieWatchlistView.vue',
   ]) {
     expect(readFileSync(file, 'utf8')).toContain('mm-browse-scope');
   }
@@ -33,7 +36,9 @@ test('layout transitions use container-relative font units, not window breakpoin
 test('wide tracks distribute free space and reserve intrinsic action widths', () => {
   expect(css).toContain('minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) max-content');
   expect(css).toContain('minmax(0, 1.1fr)');
-  expect(css).toContain('max-content max-content');
+  expect(css).toContain('.mm-browse-toolbar-directory');
+  expect(css).toContain('.mm-browse-toolbar-watchlist');
+  expect(css).toContain('.mm-toolbar-search-control');
   expect(css).not.toMatch(/minmax\([^,]+,\s*\d+(?:\.\d+)?rem\)/);
   expect(css).toContain('grid-template-columns: minmax(0, 1fr)');
   expect(css).toContain('justify-self: end');

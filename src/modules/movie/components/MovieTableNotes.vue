@@ -66,7 +66,11 @@
       <div v-if="notes.length > 1" class="mm-review-controls">
         <label
           >{{ t('catalog.movie.sort') }}
-          <select v-model="sort" :aria-label="t('catalog.movie.sortRatings')">
+          <select
+            class="mm-native-select"
+            v-model="sort"
+            :aria-label="t('catalog.movie.sortRatings')"
+          >
             <option value="name">{{ t('catalog.movie.nameAsc') }}</option>
             <option value="name-desc">{{ t('catalog.movie.nameDesc') }}</option>
             <option value="note" :disabled="!canSortScores">
@@ -79,7 +83,7 @@
         >
         <label v-if="notes.length > 5"
           >{{ t('catalog.movie.perPage') }}
-          <select v-model.number="pageSize">
+          <select class="mm-native-select" v-model.number="pageSize">
             <option :value="5">5</option>
             <option :value="10">10</option>
           </select></label
@@ -103,7 +107,7 @@
           {{ t('catalog.movie.rateMovie') }}
         </button>
       </div>
-      <table v-else-if="notes.length" class="mm-rating-table">
+      <table v-else-if="notes.length" class="mm-rating-table mm-data-table">
         <caption class="mm-sr-only">
           {{
             t('catalog.movie.participantRatings')
@@ -1048,8 +1052,11 @@ async function updateShowNotes(visible: boolean) {
     justify-content: flex-start;
     flex-wrap: wrap;
   }
-  .mm-rating-table td {
-    padding: 0.8rem 0.2rem;
+  .mm-rating-table.mm-data-table > tbody > tr > td {
+    padding: 0.8rem 0.35rem;
+  }
+  .mm-rating-table.mm-data-table > thead > tr > th {
+    padding: 10px 6px;
   }
   .mm-review-avatar {
     display: none;

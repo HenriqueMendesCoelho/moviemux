@@ -66,7 +66,9 @@ function pending<T>() {
 }
 async function create() {
   const wrapper = shallowMount(MovieDiscoverView, {
-    global: { stubs: { BaseContainerMain: { template: '<main><slot /></main>' } } },
+    global: {
+      stubs: { BaseToolbarSearch: false, BaseContainerMain: { template: '<main><slot /></main>' } },
+    },
   });
   wrappers.push(wrapper);
   await flushPromises();

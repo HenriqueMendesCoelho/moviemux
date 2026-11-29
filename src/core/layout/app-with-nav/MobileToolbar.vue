@@ -15,7 +15,8 @@ const style = useStyleStore();
       @click="style.layoutSettings.isSideBarExpanded = !style.layoutSettings.isSideBarExpanded"
     >
       <BaseIcon name="menu" /></button
-    ><span class="mm-muted">{{ t('shell.story') }}</span
+    ><span class="mm-topbar-brand" aria-hidden="true">Movie<span class="mm-accent">Mux</span></span>
+    <span class="mm-muted">{{ t('shell.story') }}</span
     ><NuxtLink :to="{ name: 'movie-discover' }" class="mm-text-button"
       >{{ t('shell.explore') }} <BaseIcon name="arrow"
     /></NuxtLink>

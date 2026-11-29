@@ -23,7 +23,7 @@
       {{ t('components.search') }}</button
     ><label v-if="showSelect" class="mm-field"
       ><span class="mm-sr-only">{{ selectOrderLabel || t('components.sort') }}</span
-      ><select :value="currentOrder" @change="orderChanged">
+      ><select class="mm-native-select" :value="currentOrder" @change="orderChanged">
         <option value="">{{ selectOrderLabel || t('components.sort') }}</option>
         <option v-for="(option, index) in orderOptions" :key="index" :value="value(option)">
           {{ label(option) }}

@@ -1,0 +1,129 @@
+/* Shared table treatment; markup and native controls retain their semantics. */
+table:is(.mm-table, .mm-rating-table).mm-data-table {
+  border-collapse: separate;
+  border-spacing: 0 8px;
+}
+table:is(.mm-table, .mm-rating-table).mm-data-table > thead > tr > th {
+  background: var(--mm-raised);
+  color: var(--mm-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  border: 0;
+  padding: 12px 16px;
+}
+table:is(.mm-table, .mm-rating-table).mm-data-table > thead > tr > th:first-child {
+  border-radius: 10px 0 0 10px;
+}
+table:is(.mm-table, .mm-rating-table).mm-data-table > thead > tr > th:last-child {
+  border-radius: 0 10px 10px 0;
+}
+table:is(.mm-table, .mm-rating-table).mm-data-table > tbody > tr > td {
+  padding: 14px 16px;
+  background: var(--mm-bg);
+  border-block: 1px solid var(--mm-border);
+  vertical-align: middle;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease;
+}
+table:is(.mm-table, .mm-rating-table).mm-data-table > tbody > tr > td:first-child {
+  border-inline-start: 1px solid var(--mm-border);
+  border-radius: 12px 0 0 12px;
+}
+table:is(.mm-table, .mm-rating-table).mm-data-table > tbody > tr > td:last-child {
+  border-inline-end: 1px solid var(--mm-border);
+  border-radius: 0 12px 12px 0;
+}
+table:is(.mm-table, .mm-rating-table).mm-data-table > tbody > tr:focus-within > td,
+table:is(.mm-table, .mm-rating-table).mm-data-table > tbody > tr.mm-own-review > td {
+  background: var(--mm-raised);
+  border-color: var(--mm-link);
+}
+@media (hover: hover) and (pointer: fine) {
+  table:is(.mm-table, .mm-rating-table).mm-data-table > tbody > tr:hover > td {
+    background: var(--mm-raised);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  table:is(.mm-table, .mm-rating-table).mm-data-table > tbody > tr > td {
+    transition: none;
+  }
+}
+/* Native checkboxes: brand treatment, native semantics, explicit forced-color fallback. */
+input[type='checkbox'].mm-choice,
+input[type='radio'].mm-choice {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid var(--mm-muted);
+  border-radius: 6px;
+  background: var(--mm-surface);
+  cursor: pointer;
+}
+input[type='radio'].mm-choice {
+  border-radius: 50%;
+}
+input.mm-choice:checked {
+  background: var(--primary);
+  border-color: var(--mm-link);
+}
+input[type='checkbox'].mm-choice:checked::before {
+  content: '';
+  width: 9px;
+  height: 5px;
+  border: solid #10202b;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+input[type='radio'].mm-choice:checked::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10202b;
+}
+input.mm-choice:focus-visible {
+  outline: 2px solid var(--mm-focus-ring);
+  outline-offset: 3px;
+}
+input.mm-choice:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+@media (forced-colors: active) {
+  input[type='checkbox'].mm-choice,
+  input[type='radio'].mm-choice {
+    appearance: auto;
+  }
+  input.mm-choice:checked::before {
+    content: none;
+  }
+}
+/* Native select remains keyboard accessible and retains disabled-option semantics. */
+select.mm-native-select {
+  appearance: none;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 40px 10px 12px;
+  border: 1px solid var(--mm-border);
+  border-radius: 10px;
+  color: var(--mm-text);
+  background-color: var(--mm-surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238c9ab0' stroke-width='1.8'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+@media (forced-colors: active) {
+  select.mm-native-select {
+    appearance: auto;
+    background-image: none;
+  }
+}

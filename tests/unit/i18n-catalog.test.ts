@@ -44,7 +44,10 @@ function i18n() {
     messages: { 'pt-BR': { catalog: pt }, en: { catalog: en } },
   });
 }
-const stubs = { BaseContainerMain: { template: '<main><slot /></main>' } };
+const stubs = {
+  BaseToolbarSearch: false,
+  BaseContainerMain: { template: '<main><slot /></main>' },
+};
 
 describe('catalog interface localization', () => {
   test('changes discovery labels and existing errors without clearing a search', async () => {

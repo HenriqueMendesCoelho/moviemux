@@ -10,9 +10,12 @@
   gap: 0.75rem;
   padding: 1rem;
   margin: 1rem 0 1.5rem;
-  background: var(--mm-surface);
+  background:
+    linear-gradient(115deg, var(--mm-tint, transparent), transparent 70%),
+    var(--mm-glass, var(--mm-surface));
   border: 1px solid var(--mm-border);
   border-radius: 16px;
+  box-shadow: var(--mm-shadow-panel);
 }
 .mm-browse-toolbar > * {
   min-width: 0;
@@ -32,27 +35,113 @@
 .mm-browse-toolbar > .mm-discover-clear {
   justify-self: end;
 }
+/* Canonical search shell: identical border, label, dimensions and actions in every browse surface. */
+.mm-toolbar-search {
+  position: relative;
+  min-width: 0;
+}
+.mm-toolbar-search-control {
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  border: 1px solid var(--mm-border);
+  border-radius: 10px;
+  background: var(--mm-control-bg, var(--mm-surface));
+}
+.mm-toolbar-search-control:focus-within {
+  outline: 2px solid var(--mm-focus-ring);
+  outline-offset: 2px;
+}
+.mm-browse-toolbar .mm-toolbar-search-control input.mm-toolbar-search-input {
+  min-width: 0;
+  width: 100%;
+  flex: 1;
+  min-height: 42px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.65rem 0 0.65rem 0.8rem;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--mm-text);
+  outline: none;
+  box-shadow: none;
+}
+.mm-toolbar-search-input::-webkit-search-cancel-button {
+  appearance: none;
+}
+.mm-toolbar-search-control .mm-search-clear,
+.mm-toolbar-search-control .mm-search-submit,
+.mm-toolbar-search-control .mm-search-indicator {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mm-muted);
+}
+.mm-toolbar-search-control button {
+  cursor: pointer;
+}
+.mm-toolbar-search-control button:hover:not(:disabled) {
+  background: var(--mm-raised);
+  color: var(--mm-text);
+}
+.mm-toolbar-search-control button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.mm-browse-toolbar > .mm-clear-filters,
+.mm-browse-toolbar > .mm-discover-clear {
+  min-height: 44px;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--mm-muted);
+  white-space: nowrap;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.mm-browse-toolbar > .mm-clear-filters:hover,
+.mm-browse-toolbar > .mm-discover-clear:hover {
+  color: var(--mm-text);
+}
+.mm-browse-toolbar-watchlist .mm-result-count {
+  color: var(--mm-muted);
+  font-size: 0.8rem;
+  align-self: center;
+  justify-self: end;
+  white-space: nowrap;
+}
 /* Safe single-column fallback also works when size queries are unavailable. */
 @container movie-browse (min-width: 22em) {
   .mm-browse-toolbar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .mm-browse-toolbar-directory .mm-search-field,
   .mm-browse-toolbar-home .mm-search-field,
   .mm-browse-toolbar-home .mm-clear-filters,
   .mm-browse-toolbar-discover .mm-autocomplete,
   .mm-browse-toolbar-discover .mm-multiselect {
     grid-column: 1 / -1;
   }
+  .mm-browse-toolbar-watchlist {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
 }
 @container movie-browse (min-width: 44em) {
   .mm-browse-toolbar-discover {
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 0.8fr) max-content;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
   }
   .mm-browse-toolbar-discover .mm-autocomplete {
     grid-column: 1 / span 2;
   }
   .mm-browse-toolbar-discover .mm-sort {
-    grid-column: 3 / span 2;
+    grid-column: 3;
   }
   .mm-browse-toolbar-discover .mm-discover-year {
     grid-column: 1;
@@ -62,6 +151,15 @@
   }
 }
 @container movie-browse (min-width: 46em) {
+  .mm-browse-toolbar-directory {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .mm-browse-toolbar-directory .mm-search-field {
+    grid-column: auto;
+  }
+  .mm-browse-toolbar-watchlist {
+    grid-template-columns: minmax(0, 460px) 1fr;
+  }
   .mm-browse-toolbar-home {
     grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) max-content;
   }
@@ -74,7 +172,7 @@
   .mm-browse-toolbar-discover {
     grid-template-columns:
       minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 0.65fr) minmax(0, 1.1fr)
-      max-content max-content;
+      max-content;
   }
   .mm-browse-toolbar-discover
     > :is(.mm-autocomplete, .mm-sort, .mm-discover-year, .mm-multiselect) {

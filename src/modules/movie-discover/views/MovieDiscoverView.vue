@@ -9,13 +9,25 @@
       class="mm-discover-toolbar mm-browse-toolbar mm-browse-toolbar-discover"
       @submit.prevent="submitSearch"
     >
-      <div class="mm-autocomplete" @focusout="onSearchFocusOut">
-        <label class="mm-toolbar-label" for="discover-search">{{
-          t('catalog.searchCatalog')
-        }}</label
-        ><input
+      <BaseToolbarSearch
+        id="discover-search"
+        class="mm-autocomplete"
+        :label="t('catalog.searchCatalog')"
+        :has-value="!!searchText"
+        :clear-label="t('catalog.clearSearch')"
+        :submit-label="t('catalog.search')"
+        :disabled="loading"
+        @clear="
+          searchText = '';
+          suggestionsOpen = false;
+          submitSearch();
+        "
+        @focusout="onSearchFocusOut"
+      >
+        <input
           id="discover-search"
           v-model="searchText"
+          class="mm-toolbar-search-input"
           type="search"
           autocomplete="off"
           :placeholder="t('catalog.searchTitle')"
@@ -30,29 +42,31 @@
           @keydown.up.prevent="moveSelection(-1)"
           @keydown.esc="suggestionsOpen = false"
         />
-        <ul
-          v-if="suggestionsOpen && suggestions.length"
-          id="movie-suggestions"
-          class="mm-suggestions"
-          role="listbox"
-        >
-          <li
-            v-for="(movie, index) in suggestions"
-            :id="`movie-suggestion-${index}`"
-            :key="movie.id"
-            role="option"
-            :aria-selected="selectedSuggestion === index"
+        <template #suggestions>
+          <ul
+            v-if="suggestionsOpen && suggestions.length"
+            id="movie-suggestions"
+            class="mm-suggestions"
+            role="listbox"
           >
-            <button
-              type="button"
-              :class="{ 'mm-selected': selectedSuggestion === index }"
-              @click="chooseSuggestion(movie.title)"
+            <li
+              v-for="(movie, index) in suggestions"
+              :id="`movie-suggestion-${index}`"
+              :key="movie.id"
+              role="option"
+              :aria-selected="selectedSuggestion === index"
             >
-              {{ movie.title }} <span>{{ movie.release_date?.slice(0, 4) }}</span>
-            </button>
-          </li>
-        </ul>
-      </div>
+              <button
+                type="button"
+                :class="{ 'mm-selected': selectedSuggestion === index }"
+                @click="chooseSuggestion(movie.title)"
+              >
+                {{ movie.title }} <span>{{ movie.release_date?.slice(0, 4) }}</span>
+              </button>
+            </li>
+          </ul>
+        </template>
+      </BaseToolbarSearch>
       <BaseSelect
         v-model="sort"
         class="mm-sort"
@@ -86,9 +100,6 @@
         @change="applyGenres"
         @retry="loadGenres"
       />
-      <button type="submit" class="mm-button mm-button-primary" :disabled="loading">
-        {{ t('catalog.search') }}
-      </button>
       <button type="button" class="mm-discover-clear" @click="resetSearch">
         {{ t('catalog.clearFilters') }}
       </button>
@@ -168,6 +179,7 @@ import type { MovieResultResponseTmdb } from 'src/core/types/movie/MovieType';
 import type { WatchlistType } from 'src/core/types/movie-watchlist/WatchlistType';
 import 'src/core/ui/filter-toolbar.css';
 import BaseSelect from 'src/core/components/BaseSelect.vue';
+import BaseToolbarSearch from '~/core/components/BaseToolbarSearch.vue';
 import BaseMultiSelect from 'src/core/components/BaseMultiSelect.vue';
 import BaseContainerMain from 'src/core/components/BaseContainerMain.vue';
 import BaseDialogFormMovieSummary from 'src/core/components/BaseDialogFormMovieSummary.vue';
@@ -513,7 +525,6 @@ async function addMovieToWatchlist(id: string, movieId: number) {
   position: relative;
   min-width: 0;
 }
-.mm-autocomplete input,
 .mm-discover-year input {
   width: 100%;
   min-width: 0;
@@ -526,9 +537,6 @@ async function addMovieToWatchlist(id: string, movieId: number) {
   font: inherit;
   font-size: 0.85rem;
 }
-.mm-autocomplete input {
-  padding-inline: 0.8rem;
-}
 .mm-discover-year {
   display: flex;
   min-width: 0;
@@ -537,16 +545,6 @@ async function addMovieToWatchlist(id: string, movieId: number) {
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--mm-muted);
-}
-.mm-discover-clear {
-  min-height: 44px;
-  padding: 0.5rem 0.35rem;
-  color: var(--mm-muted);
-  font-size: 0.8rem;
-  white-space: nowrap;
-}
-.mm-discover-clear:hover {
-  color: var(--mm-text);
 }
 .mm-suggestions {
   position: absolute;

@@ -17,6 +17,7 @@
     <label class="mm-checkbox"
       ><input
         type="checkbox"
+        class="mm-choice"
         :checked="modelValue.preferences?.notify"
         :disabled="allReadOnly"
         @change="notifications"

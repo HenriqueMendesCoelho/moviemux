@@ -345,7 +345,8 @@ function confirmed() {
   padding: 18px 20px;
   border: 1px solid var(--mm-border);
   border-radius: 16px;
-  background: var(--mm-surface);
+  background: linear-gradient(135deg, var(--mm-tint), transparent 75%), var(--mm-glass);
+  box-shadow: var(--mm-shadow-panel);
 }
 .mm-round-summary > p {
   margin: 0;

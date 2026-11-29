@@ -14,6 +14,7 @@ import { onBeforeRouteLeave } from 'vue-router';
 import { useUserStore } from '~/core/stores/UserStore';
 import BaseContainerMain from '~/core/components/BaseContainerMain.vue';
 import BaseIcon from '~/core/components/BaseIcon.vue';
+import BaseToolbarSearch from '~/core/components/BaseToolbarSearch.vue';
 import BaseSelect from '~/core/components/BaseSelect.vue';
 import BaseMultiSelect from '~/core/components/BaseMultiSelect.vue';
 import '~/core/ui/filter-toolbar.css';
@@ -584,12 +585,22 @@ watch(locale, () => {
           class="mm-filter-bar mm-browse-toolbar mm-browse-toolbar-home"
           @submit.prevent="submitSearch"
         >
-          <div class="mm-search-field">
-            <label for="collection-search">{{ t('catalog.searchCollection') }}</label>
+          <BaseToolbarSearch
+            id="collection-search"
+            :label="t('catalog.searchCollection')"
+            :has-value="!!title"
+            :clear-label="t('catalog.clearSearch')"
+            :submit-label="t('catalog.searchCollection')"
+            :disabled="loading"
+            @clear="
+              title = '';
+              search();
+            "
+          >
             <input
               id="collection-search"
               v-model="title"
-              :class="{ 'mm-search-has-value': !!title }"
+              class="mm-toolbar-search-input"
               :placeholder="t('catalog.movieTitle')"
               autocomplete="off"
               role="combobox"
@@ -601,48 +612,31 @@ watch(locale, () => {
               @keydown.up.prevent="moveSuggestion(-1)"
               @keydown.esc="suggestionsFocused = false"
             />
-            <button
-              v-if="title"
-              type="button"
-              class="mm-search-clear"
-              :aria-label="t('catalog.clearSearch')"
-              @click="
-                title = '';
-                search();
-              "
-            >
-              <BaseIcon name="close" />
-            </button>
-            <button
-              class="mm-search-submit"
-              :aria-label="t('catalog.searchCollection')"
-              :disabled="loading"
-            >
-              <BaseIcon name="search" />
-            </button>
-            <ul
-              v-if="showSuggestions"
-              id="collection-suggestions"
-              class="mm-suggestions"
-              role="listbox"
-            >
-              <li
-                v-for="(film, index) in suggestions"
-                :key="film.entry_id"
-                role="option"
-                :aria-selected="index === selectedSuggestion"
+            <template #suggestions>
+              <ul
+                v-if="showSuggestions"
+                id="collection-suggestions"
+                class="mm-suggestions"
+                role="listbox"
               >
-                <button
-                  type="button"
-                  :class="{ 'mm-selected': selectedSuggestion === index }"
-                  @mousedown.prevent
-                  @click="chooseSuggestion(film)"
+                <li
+                  v-for="(film, index) in suggestions"
+                  :key="film.entry_id"
+                  role="option"
+                  :aria-selected="index === selectedSuggestion"
                 >
-                  {{ entryTitle(film, locale, t('rankingDetail.untitled')) }}
-                </button>
-              </li>
-            </ul>
-          </div>
+                  <button
+                    type="button"
+                    :class="{ 'mm-selected': selectedSuggestion === index }"
+                    @mousedown.prevent
+                    @click="chooseSuggestion(film)"
+                  >
+                    {{ entryTitle(film, locale, t('rankingDetail.untitled')) }}
+                  </button>
+                </li>
+              </ul>
+            </template>
+          </BaseToolbarSearch>
           <BaseSelect
             v-model="sort"
             :label="t('catalog.sort')"
@@ -891,64 +885,6 @@ watch(locale, () => {
 .mm-suggestions button:hover,
 .mm-suggestions .mm-selected {
   background: var(--grey-mid);
-}
-.mm-search-field {
-  position: relative;
-  min-width: 0;
-}
-.mm-search-field input {
-  width: 100%;
-  min-height: 44px;
-  border: 1px solid var(--mm-border);
-  border-radius: 10px;
-  padding: 0.65rem 48px 0.65rem 0.8rem;
-  background: var(--mm-surface);
-  color: var(--mm-text);
-  font: inherit;
-  font-size: 0.85rem;
-}
-.mm-search-field > label {
-  display: block;
-  margin-bottom: 0.35rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--mm-muted);
-}
-.mm-search-field input.mm-search-has-value {
-  padding-right: 92px;
-}
-.mm-search-clear,
-.mm-search-submit {
-  position: absolute;
-  right: 1px;
-  bottom: 1px;
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--mm-text);
-  cursor: pointer;
-}
-.mm-search-clear {
-  right: 45px;
-  color: var(--mm-muted);
-}
-.mm-search-clear:hover,
-.mm-search-submit:hover {
-  background: var(--grey-mid);
-}
-.mm-clear-filters {
-  min-height: 44px;
-  border: 0;
-  background: transparent;
-  color: var(--mm-muted);
-  white-space: nowrap;
-  font-size: 0.8rem;
-  cursor: pointer;
-  padding: 8px;
 }
 .mm-recent-control {
   height: 44px;

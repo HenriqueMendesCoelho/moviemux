@@ -42,7 +42,7 @@ export default defineNuxtConfig({
     src: fileURLToPath(new URL('./src', import.meta.url)),
     '#auth-server': authServerModule,
   },
-  css: ['~/css/app.scss'],
+  css: ['~/css/app.scss', '~/core/ui/data-surface.css', '~/core/ui/modern-surface.css'],
   components: false,
   devtools: { enabled: false },
   runtimeConfig: {

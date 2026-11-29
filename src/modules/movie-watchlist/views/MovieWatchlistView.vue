@@ -1,5 +1,5 @@
 <template>
-  <BaseContainerMain>
+  <BaseContainerMain class="mm-browse-scope">
     <router-link class="mm-back-link" :to="{ name: 'movie-watchlist-list' }"
       ><BaseIcon name="chevron-left" /> {{ t('library.myLists') }}</router-link
     >
@@ -15,6 +15,7 @@
           <label class="mm-visibility-control"
             ><input
               type="checkbox"
+              class="mm-choice"
               :checked="watchlist?.shareable"
               :disabled="mutationBlocked"
               @change="onShareToggle"
@@ -56,32 +57,37 @@
         :disabled="mutationBlocked"
         :remove-rated="removeRated"
       />
-      <form v-if="!allowDrag" class="mm-filter-bar" @submit.prevent="applySearch">
-        <label class="mm-search-field"
-          ><BaseIcon name="search" /><span class="mm-sr-only">{{ t('library.searchList') }}</span
-          ><input
+      <form
+        v-if="!allowDrag"
+        class="mm-filter-bar mm-browse-toolbar mm-browse-toolbar-watchlist"
+        @submit.prevent="applySearch"
+      >
+        <BaseToolbarSearch
+          id="watchlist-search"
+          :label="t('library.searchList')"
+          :has-value="!!searchText"
+          :clear-label="t('library.clearSearch')"
+          :disabled="loading || saving"
+          @clear="clearSearch"
+        >
+          <input
+            id="watchlist-search"
             ref="searchInput"
             v-model="searchText"
-            class="mm-search-input"
+            class="mm-search-input mm-toolbar-search-input"
             :disabled="loading || saving"
             list="watchlist-titles"
             :placeholder="t('library.searchList')"
-            @input="applySearch" /><datalist id="watchlist-titles">
+            @input="applySearch"
+          />
+          <datalist id="watchlist-titles">
             <option
               v-for="movie in watchlist?.movies_wishlists"
               :key="movie.tmdb_id"
               :value="movie.title || movie.title_english"
-            /></datalist
-        ></label>
-        <button
-          v-if="searchText"
-          class="mm-clear-search"
-          type="button"
-          :aria-label="t('library.clearSearch')"
-          @click="clearSearch"
-        >
-          <BaseIcon name="close" />
-        </button>
+            />
+          </datalist>
+        </BaseToolbarSearch>
         <span class="mm-result-count">{{ t('library.movieCount', filteredMovies.length) }}</span>
       </form> </template
     ><WatchlistLoadingState v-if="loading && !watchlist" detail />
@@ -181,6 +187,7 @@ const legacyBoardAvailable = useLegacyBoardAvailable();
 import { computed, onMounted, onBeforeUnmount, ref, watch, nextTick } from 'vue';
 import type { Swapy } from 'swapy';
 import BaseIcon from 'src/core/components/BaseIcon.vue';
+import BaseToolbarSearch from '~/core/components/BaseToolbarSearch.vue';
 import { useRoute } from 'vue-router';
 import {
   copyWatchlistMovies,
@@ -587,57 +594,6 @@ function cancelReorder() {
   gap: 8px;
   align-items: center;
 }
-.mm-filter-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 20px;
-  position: relative;
-}
-.mm-search-field {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1;
-  max-width: 460px;
-  border: 1px solid var(--mm-border);
-  background: var(--mm-surface);
-  padding: 0 13px;
-  border-radius: 10px;
-  color: var(--mm-muted);
-}
-.mm-search-field:focus-within {
-  outline: 2px solid var(--mm-focus-ring);
-  outline-offset: 2px;
-}
-.mm-filter-bar .mm-search-field input.mm-search-input {
-  min-width: 0;
-  flex: 1;
-  width: 100%;
-  border: 0;
-  background: transparent;
-  border-radius: 0;
-  padding: 12px 0;
-  outline: none;
-  box-shadow: none;
-  font-size: 0.85rem;
-}
-.mm-search-field input:focus {
-  outline: none;
-}
-.mm-clear-search {
-  min-width: 44px;
-  min-height: 44px;
-  display: grid;
-  place-items: center;
-  border-radius: 8px;
-}
-.mm-result-count {
-  margin-left: auto;
-  font-size: 0.8rem;
-  color: var(--mm-muted);
-  white-space: nowrap;
-}
 .mm-poster-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -803,19 +759,6 @@ function cancelReorder() {
     justify-content: flex-end;
     flex-wrap: nowrap;
     gap: 6px;
-  }
-  .mm-result-count {
-    font-size: 0.7rem;
-  }
-  .mm-filter-bar {
-    gap: 7px;
-  }
-  .mm-search-field {
-    gap: 7px;
-    padding-inline: 10px;
-  }
-  .mm-search-field input {
-    font-size: 0.8rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

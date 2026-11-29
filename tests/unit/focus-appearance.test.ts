@@ -113,7 +113,10 @@ describe('compact accessible focus appearance', () => {
 
   it('retains the composite search focus indicator without altering drag selection', () => {
     const file = 'src/modules/movie-watchlist/views/MovieWatchlistView.vue';
-    const search = componentRule(file, '.mm-search-field:focus-within');
+    const search = authoredRule(
+      readFileSync('src/core/ui/filter-toolbar.css', 'utf8'),
+      '.mm-toolbar-search-control:focus-within',
+    );
     expect(search.outline).toBe('2px solid var(--mm-focus-ring)');
     expect(search['outline-offset']).toBe('2px');
     const dragging = componentRule(file, '[data-swapy-highlighted]');

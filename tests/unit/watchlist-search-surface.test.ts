@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { flushPromises, shallowMount, type VueWrapper } from '@vue/test-utils';
-import { compileStyle, parse } from 'vue/compiler-sfc';
 import MovieWatchlistView from 'src/modules/movie-watchlist/views/MovieWatchlistView.vue';
 import type { WatchlistType } from 'src/core/types/movie-watchlist/WatchlistType';
 
@@ -59,6 +58,7 @@ async function setup() {
     attachTo: document.body,
     global: {
       stubs: {
+        BaseToolbarSearch: false,
         BaseContainerMain: { template: '<main><slot /></main>' },
         RouterLink: { template: '<a><slot /></a>' },
       },
@@ -138,29 +138,23 @@ test('retains disabled state while saving and keeps the field out of reorder mod
   expect(wrapper.find('input.mm-search-input').exists()).toBe(true);
 });
 
-test('compiled scoped reset outranks generic inputs and leaves one outer focus boundary', () => {
-  const source = readFileSync('src/modules/movie-watchlist/views/MovieWatchlistView.vue', 'utf8');
-  const css = parse(source).descriptor.styles[0]!.content;
-  const compiled = compileStyle({ source: css, id: 'data-v-search', scoped: true });
-  expect(compiled.errors).toEqual([]);
+test('shared toolbar input reset and composite focus boundary are canonical', () => {
+  const css = readFileSync('src/core/ui/filter-toolbar.css', 'utf8');
   const sheet = new CSSStyleSheet();
-  sheet.replaceSync(compiled.code);
+  sheet.replaceSync(css);
   const rules = Array.from(sheet.cssRules) as CSSStyleRule[];
-  // Three local classes plus Vue's scope attribute outrank the three global :not() attributes.
   const input = rules.find(
     (rule) =>
-      rule.selectorText === '.mm-filter-bar .mm-search-field input.mm-search-input[data-v-search]',
+      rule.selectorText ===
+      '.mm-browse-toolbar .mm-toolbar-search-control input.mm-toolbar-search-input',
   )!;
   expect(input).toBeDefined();
   expect(input.style.border).toBe('0px');
   expect(input.style.background).toBe('transparent');
   expect(input.style.borderRadius).toBe('0px');
   expect(input.style.minWidth).toBe('0');
-  expect(input.style.padding).toBe('12px 0px');
   expect(input.style.boxShadow).toBe('none');
   expect(
-    rules.some((rule) =>
-      rule.selectorText?.includes('.mm-search-field[data-v-search]:focus-within'),
-    ),
+    rules.some((rule) => rule.selectorText === '.mm-toolbar-search-control:focus-within'),
   ).toBe(true);
 });

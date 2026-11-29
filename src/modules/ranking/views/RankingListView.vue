@@ -7,6 +7,7 @@ import { useUserStore } from '~/core/stores/UserStore';
 import BaseContainerMain from '~/core/components/BaseContainerMain.vue';
 import BaseModal from '~/core/components/BaseModal.vue';
 import BaseIcon from '~/core/components/BaseIcon.vue';
+import BaseToolbarSearch from '~/core/components/BaseToolbarSearch.vue';
 import BaseSelect from '~/core/components/BaseSelect.vue';
 import BaseSkeleton from '~/core/components/BaseSkeleton.vue';
 import PreferredCollectionService from '../services/PreferredCollectionService';
@@ -417,7 +418,7 @@ async function create() {
     <p v-if="created" class="mm-ranking-success" role="status">{{ t('rankings.created') }}</p>
     <div class="mm-ranking-columns">
       <section
-        class="mm-ranking-list"
+        class="mm-ranking-list mm-browse-scope"
         :aria-label="t('rankings.yourRankings')"
         :aria-busy="loading"
       >
@@ -449,15 +450,22 @@ async function create() {
             {{ t('rankings.invitations') }}
           </button>
         </div>
-        <div v-if="items.length" class="mm-directory-toolbar">
-          <label class="mm-directory-search"
-            ><span>{{ t('rankings.searchCollections') }}</span
-            ><input
+        <div v-if="items.length" class="mm-browse-toolbar mm-browse-toolbar-directory">
+          <BaseToolbarSearch
+            id="directory-search"
+            :label="t('rankings.searchCollections')"
+            :has-value="!!search"
+            :clear-label="t('catalog.clearSearch')"
+            @clear="search = ''"
+          >
+            <input
+              id="directory-search"
               v-model="search"
-              class="mm-input"
+              class="mm-toolbar-search-input"
               :placeholder="t('rankings.searchCollections')"
               type="search"
-          /></label>
+            />
+          </BaseToolbarSearch>
           <BaseSelect
             v-model="filter"
             :label="t('rankings.filterCollections')"
@@ -627,18 +635,6 @@ async function create() {
   font-size: 0.75rem;
   font-weight: 700;
 }
-.mm-directory-toolbar {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
-  align-items: end;
-  margin: 20px 0;
-}
-.mm-directory-search {
-  display: grid;
-  gap: 6px;
-  font-size: 0.85rem;
-}
 .mm-directory-counts {
   grid-column: 1/-1;
   color: var(--mm-muted);
@@ -674,12 +670,6 @@ async function create() {
     color: var(--mm-bg);
     font-size: 0.75rem;
     font-weight: 700;
-  }
-  .mm-directory-toolbar {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .mm-directory-search {
-    grid-column: 1/-1;
   }
 }
 .mm-ranking-loading {
@@ -768,7 +758,8 @@ async function create() {
   display: flex;
   border: 1px solid var(--mm-border);
   border-radius: 18px;
-  background: var(--mm-surface);
+  background: linear-gradient(145deg, var(--mm-tint), transparent 75%), var(--mm-glass);
+  box-shadow: var(--mm-shadow-panel);
   overflow: hidden;
   min-width: 0;
   transition:
@@ -836,7 +827,7 @@ async function create() {
 .mm-ranking-copy {
   flex: 1 1 auto;
   align-content: start;
-  padding: 18px;
+  padding: 20px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;

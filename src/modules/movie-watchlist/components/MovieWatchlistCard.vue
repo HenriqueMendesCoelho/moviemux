@@ -86,12 +86,26 @@ function poster(path: string) {
   min-width: 0;
   border: 1px solid var(--mm-border);
   border-radius: 16px;
-  background: var(--mm-surface);
+  background: linear-gradient(145deg, var(--mm-tint), transparent 75%), var(--mm-glass);
+  box-shadow: var(--mm-shadow-panel);
   overflow: clip;
-  transition: border-color 0.18s;
+  transition:
+    border-color 0.18s,
+    transform 0.18s;
 }
-.mm-list-card:hover {
-  border-color: var(--mm-accent);
+@media (hover: hover) and (pointer: fine) {
+  .mm-list-card:hover {
+    border-color: var(--mm-tint-border);
+    transform: translateY(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mm-list-card {
+    transition: none;
+  }
+  .mm-list-card:hover {
+    transform: none;
+  }
 }
 .mm-list-preview {
   display: flex;

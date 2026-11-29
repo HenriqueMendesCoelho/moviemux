@@ -179,9 +179,10 @@ const tone = computed(() =>
   width: min(11rem, 48vw);
   max-width: calc(100vw - 32px);
   padding: 9px;
-  border-radius: 9px;
+  border-radius: 12px;
   border: 1px solid var(--mm-border);
-  background: var(--mm-surface);
+  background: var(--mm-glass-raised);
+  backdrop-filter: blur(14px);
   color: var(--mm-text);
   font-weight: 400;
   font-size: 0.76rem;
@@ -202,10 +203,11 @@ const tone = computed(() =>
 .mm-rating,
 .mm-badge {
   white-space: nowrap;
-  background: #111c;
+  background: rgba(9, 16, 23, 0.84);
   color: #fff;
-  padding: 5px 8px;
-  border-radius: 6px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  backdrop-filter: blur(8px);
   font-size: 0.7rem;
 }
 .mm-rating {
