@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
+import { computed } from 'vue';
+import { rankingIdPattern } from '~/modules/ranking/services/RankingService';
 const { t } = useI18n();
 import { useUserStore } from '~/core/stores/UserStore';
 import { isLegacyBoardPage } from '~/core/legacy-board-retirement';
@@ -8,6 +10,12 @@ defineProps<{ showTextsSideBar?: boolean }>();
 const user = useUserStore();
 const route = useRoute();
 const legacyBoardAvailable = useLegacyBoardAvailable();
+const statisticsDestination = computed(() => {
+  const collection = route.path?.split('/')[3] || '';
+  if (rankingIdPattern.test(collection) && route.path?.startsWith('/movies/collections/'))
+    return { name: 'collection-statistics', params: { rankingId: collection } };
+  return { name: 'collection-statistics-start' };
+});
 const links = [
   {
     name: 'collection-start',
@@ -30,6 +38,11 @@ const links = [
     path: 'M8 5h13 M8 12h13 M8 19h13 M3 5h.01 M3 12h.01 M3 19h.01',
   },
   { name: 'movie-charts', label: 'shell.statistics', path: 'M4 20V10 M10 20V4 M16 20v-7 M22 20V7' },
+  {
+    name: 'collection-statistics-start',
+    label: 'shell.statistics',
+    path: 'M4 20V10 M10 20V4 M16 20v-7 M22 20V7',
+  },
   { name: 'add', label: 'shell.addMovie', path: 'M12 5v14 M5 12h14' },
   {
     name: 'adm',
@@ -37,19 +50,26 @@ const links = [
     path: 'M12 3l9 4v6c0 5-9 9-9 9S3 18 3 13V7z M9 12l2 2 4-4',
     admin: true,
   },
-].filter((link) => legacyBoardAvailable || !isLegacyBoardPage(link.name));
+].filter(
+  (link) =>
+    (legacyBoardAvailable || !isLegacyBoardPage(link.name)) &&
+    (!legacyBoardAvailable || link.name !== 'collection-statistics-start'),
+);
 </script>
 <template>
   <nav :aria-label="t('shell.navigation')">
     <template v-for="link in links" :key="link.name"
       ><NuxtLink
         v-if="!link.admin || user.isAdmin"
-        :to="{ name: link.name }"
+        :to="
+          link.name === 'collection-statistics-start' ? statisticsDestination : { name: link.name }
+        "
         class="mm-nav-link"
         :class="{
           'router-link-active':
             link.name === 'collection-start' &&
-            (route.path === '/movies/collections' || route.path?.startsWith('/movies/collections/')),
+            (route.path === '/movies/collections' ||
+              route.path?.startsWith('/movies/collections/')),
         }"
         ><svg
           width="20"

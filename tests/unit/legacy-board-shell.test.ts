@@ -35,7 +35,7 @@ test.each([
           ...(!active ? ['home'] : []),
           'movie-discover',
           'movie-watchlist-list',
-          ...(!active ? ['movie-charts', 'add'] : []),
+          ...(!active ? ['movie-charts', 'add'] : ['collection-statistics-start']),
           ...(admin ? ['adm'] : []),
         ]);
         expect(wrapper.get('[data-route="collection-start"]').text()).toBe(labels[0]);
@@ -45,3 +45,27 @@ test.each([
     }
   },
 );
+
+test('statistics uses the active collection instead of the global directory', () => {
+  const collection = '11111111-1111-4111-8111-111111111111';
+  vi.stubGlobal('useRoute', () => ({
+    path: `/movies/collections/${collection}/films/22222222-2222-4222-8222-222222222222`,
+  }));
+  vi.stubGlobal('useRuntimeConfig', () => ({ public: { legacyFilmHandoffEnabled: true } }));
+  const wrapper = mount(BoardLinks, {
+    global: {
+      plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })],
+      stubs: {
+        NuxtLink: {
+          props: ['to'],
+          template: '<a :data-route="to.name" :data-collection="to.params?.rankingId"><slot /></a>',
+        },
+      },
+    },
+  });
+  expect(wrapper.get('[data-route="collection-statistics"]').attributes('data-collection')).toBe(
+    collection,
+  );
+  wrapper.unmount();
+  vi.stubGlobal('useRoute', () => ({ path: '/movies/collections' }));
+});

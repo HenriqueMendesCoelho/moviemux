@@ -34,6 +34,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
       'collection-settings',
       'collection-add',
       'collection-statistics',
+      'collection-statistics-start',
       'collection-edit',
     ].includes(String(to.name));
     const from = scoped ? collectionSignInReturnPath(to.path) || COLLECTIONS_PATH : to.fullPath;
