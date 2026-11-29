@@ -50,8 +50,8 @@ async function load() {
     const preference = preferred.read().catch(() => null);
     let cursor: string | undefined;
     const seen = new Set<string>();
-    for (let page = 0; page < 16; page++) {
-      const result = await ranking.list(cursor, req.signal);
+    for (let page = 0; page < 4; page++) {
+      const result = await ranking.list(cursor, req.signal, 100);
       if (scope !== generation || req.signal.aborted) return;
       items.value = [
         ...new Map(

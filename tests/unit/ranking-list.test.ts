@@ -170,7 +170,7 @@ test('verified inbox join resets the ranking cursor, supersedes stale pagination
   await flushPromises();
   expect(staleSignal.aborted).toBe(true);
   expect(mocks.list).toHaveBeenCalledTimes(3);
-  expect(mocks.list).toHaveBeenLastCalledWith(undefined, expect.any(AbortSignal));
+  expect(mocks.list).toHaveBeenLastCalledWith(undefined, expect.any(AbortSignal), 100);
   expect(w.text()).toContain('Fresh ranking');
   expect(w.text()).not.toContain(en.more);
   expect((w.get('#ranking-name').element as HTMLInputElement).value).toBe('Keep this draft');
@@ -258,4 +258,31 @@ test('the collection cover and card body share one link; preference is a separat
   await flushPromises();
   expect(mocks.preferenceClear).toHaveBeenCalledOnce();
   expect(star.attributes('aria-pressed')).toBe('false');
+});
+
+test('directory completes bounded pages before sorting and pinning the favorite', async () => {
+  const next = '77777777-7777-4777-8777-777777777777';
+  const rows = Array.from({ length: 100 }, (_, i) => ({
+    ...item,
+    ranking_id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+    name: `Collection ${i + 1}`,
+    owned: true,
+    archived: false,
+  }));
+  const last = {
+    ...item,
+    ranking_id: next,
+    name: 'Favorite from next page',
+    owned: true,
+    archived: false,
+  };
+  mocks.list.mockResolvedValueOnce({ items: rows, next_cursor: rows.at(-1)!.ranking_id });
+  mocks.list.mockResolvedValueOnce({ items: [last], next_cursor: null });
+  mocks.preferenceRead.mockResolvedValue(next);
+  const w = await render();
+  await flushPromises();
+  expect(mocks.list).toHaveBeenCalledTimes(2);
+  expect(w.get('.mm-ranking-card .mm-ranking-name').text()).toBe(last.name);
+  await w.get('input[type="search"]').setValue('Favorite from next page');
+  expect(w.findAll('.mm-ranking-card')).toHaveLength(1);
 });

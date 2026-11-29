@@ -84,6 +84,7 @@ async function readPendingInvites() {
 
 const fetchingDirectory = ref(false);
 let directoryEpoch = 0;
+const DIRECTORY_PAGE_SIZE = 100;
 function sortPreferenceKey() {
   return 'moviemux:collection-directory-sort:' + user.user.id;
 }
@@ -112,7 +113,7 @@ async function loadRemaining() {
   try {
     for (
       let i = 0;
-      i < 16 &&
+      i < 4 &&
       cursor.value &&
       !loadError.value &&
       started === epoch &&
@@ -232,7 +233,7 @@ async function load(more = false, replace = false, createdRanking?: RankingSumma
   loading.value = true;
   loadError.value = false;
   try {
-    const page = await RankingService.list(after, controller.signal);
+    const page = await RankingService.list(after, controller.signal, DIRECTORY_PAGE_SIZE);
     if (started !== epoch || request !== listEpoch) return;
     const previous = more ? items.value : createdRanking ? [createdRanking] : [];
     items.value = [
@@ -243,11 +244,29 @@ async function load(more = false, replace = false, createdRanking?: RankingSumma
   } catch {
     if (started === epoch && request === listEpoch) loadError.value = true;
   } finally {
-    if (started === epoch && request === listEpoch) loading.value = false;
+    if (started === epoch && request === listEpoch) {
+      loading.value = false;
+      const preferencesNeedMore = Boolean(
+        preferred.value && !items.value.some((item) => item.ranking_id === preferred.value),
+      );
+      if (
+        !more &&
+        cursor.value &&
+        !loadError.value &&
+        !fetchingDirectory.value &&
+        (items.value.length >= DIRECTORY_PAGE_SIZE ||
+          preferencesNeedMore ||
+          Boolean(search.value.trim()) ||
+          filter.value !== 'ALL')
+      )
+        void loadRemaining();
+    }
   }
 }
 function refreshAfterJoin() {
   if (!user.user.isLoged) return;
+  directoryEpoch++;
+  fetchingDirectory.value = false;
   items.value = [];
   cursor.value = null;
   void load(false, true);
@@ -318,6 +337,8 @@ async function create() {
     });
     if (started !== epoch) return;
     const refreshInFlight = loading.value;
+    directoryEpoch++;
+    fetchingDirectory.value = false;
     listEpoch++;
     controller?.abort();
     loading.value = false;

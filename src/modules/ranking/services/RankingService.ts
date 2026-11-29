@@ -69,10 +69,12 @@ export function rankingSummary(value: unknown): RankingSummary {
   };
 }
 export default {
-  async list(after?: string, signal?: AbortSignal): Promise<RankingPage> {
+  async list(after?: string, signal?: AbortSignal, limit = 20): Promise<RankingPage> {
     if (after && !rankingIdPattern.test(after)) throw new Error('Invalid ranking cursor');
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100)
+      throw new Error('Invalid ranking page size');
     const { data } = await api.get('/movies/collections', {
-      params: { limit: 20, ...(after ? { after } : {}) },
+      params: { limit, ...(after ? { after } : {}) },
       signal,
     });
     if (
