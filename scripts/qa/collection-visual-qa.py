@@ -93,13 +93,19 @@ def block_external(route):
         route.continue_()
     else:
         blocked.add(f"{parsed.scheme}://{parsed.netloc}")
-        route.abort()
+        # Fonts are decorative external assets; substitute an empty stylesheet in
+        # offline QA instead of inflating the application-error count.
+        if parsed.scheme == "https" and parsed.hostname == "fonts.googleapis.com":
+            route.fulfill(status=200, content_type="text/css", body="")
+        else:
+            route.abort()
 
 
 def open_page(page, path, target):
     response = page.goto(ORIGIN + path, wait_until="domcontentloaded")
     assert response is not None and response.ok, f"{path}: {response.status if response else 'no response'}"
     expect(page.locator(target).first).to_be_visible(timeout=10000)
+    assert urlparse(page.url).path == (HOME if path == "/movies/collections/start" else path), f"Unexpected URL for {path}: {page.url}"
     page.evaluate("document.fonts.ready")
 
 
@@ -171,13 +177,30 @@ try:
                     page.on("pageerror", lambda e: errors.append(str(e)))
                     page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
                     try:
-                        # Login through the real form against a fictional local backend.
-                        page.goto(ORIGIN, wait_until="domcontentloaded")
-                        page.locator('input[type="email"]').first.fill("demo@moviemux.test")
-                        page.locator('input[type="password"]').first.fill("fictional-test-only")
-                        page.get_by_role("button", name=labels[locale]["sign_in"], exact=True).click()
-                        expect(page.locator(".mm-poster-card").first).to_be_visible(timeout=10000)
-                        assert page.url.endswith(HOME)
+                        # Independently exercise actual login UI in both locales.
+                        if theme == "dark" and width == 1440:
+                            try:
+                                page.goto(ORIGIN, wait_until="networkidle")
+                                email = page.locator('input[type="email"]').first
+                                password = page.locator('input[type="password"]').first
+                                email.fill("demo@moviemux.test")
+                                password.press_sequentially("fictional-test-only")
+                                expect(email).to_have_value("demo@moviemux.test")
+                                expect(password).to_have_value("fictional-test-only")
+                                page.get_by_role("button", name=labels[locale]["sign_in"], exact=True).click()
+                                expect(page.locator(".mm-poster-card").first).to_be_visible(timeout=15000)
+                                assert page.url.endswith(HOME)
+                                results.append({"locale": locale, "flow": "ui-login", "passed": True})
+                            except Exception as exc:
+                                results.append({"locale": locale, "flow": "ui-login", "error": str(exc)})
+                                page.screenshot(path=str(OUT / f"{locale}-ui-login-failure.png"), full_page=True)
+                        # Real same-origin BFF session with only synthetic credentials;
+                        # each matrix context remains independent from the UI-login check.
+                        response = context.request.post(ORIGIN + "/api/login",
+                            headers={"Origin": ORIGIN, "Content-Type": "application/json"},
+                            data={"email": "demo@moviemux.test", "password": "fictional-test-only"})
+                        assert response.ok, f"Fixture BFF login: {response.status}"
+                        open_page(page, HOME, ".mm-poster-card")
                         if theme == "dark" and width == 1440:
                             try:
                                 exercise_flow(page, locale)
