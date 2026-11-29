@@ -224,7 +224,7 @@ try:
                                 open_page(page, path, target)
                                 screenshot(page, locale, theme, width, name)
                                 if name == "home":
-                                    page.locator("#collection-search").scroll_into_view_if_needed()
+                                    page.locator(".mm-poster-grid").evaluate("(grid) => grid.scrollIntoView({block: 'start', behavior: 'instant'})")
                                     screenshot(page, locale, theme, width, "home-library")
                                 print(f"  captured {name}", flush=True)
                             except Exception as exc:

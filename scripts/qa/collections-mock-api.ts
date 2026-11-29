@@ -238,6 +238,13 @@ const server = createServer(async (req, res) => {
     const key = `${path}${url.search}`;
     staticRequests.set(key, (staticRequests.get(key) || 0) + 1);
   }
+  if (/^\/t\/p\/(?:w\d+|original)\/backdrop\.png$/.test(path)) {
+    res.setHeader('Content-Type', 'image/svg+xml');
+    res.end(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720"><defs><linearGradient id="sky" x2="1" y2="1"><stop stop-color="#547fb0"/><stop offset="1" stop-color="#111524"/></linearGradient></defs><rect width="1280" height="720" fill="url(#sky)"/><circle cx="970" cy="200" r="125" fill="#eee2b5" opacity=".6"/><path d="M0 650L450 280 675 575 950 425 1280 650V720H0Z" fill="#101d35"/><path d="M0 720L160 480 700 670 1130 410 1280 620V720Z" fill="#080e1c"/></svg>',
+    );
+    return;
+  }
   if (/\/poster\/\d+$/.test(path) || /\/t\/p\/(?:w\d+|original)\/film\d+\.png$/.test(path)) {
     const index =
       Number(/film(\d+)\.png$/.exec(path)?.[1] || path.split('/').at(-1)) % titles.length;
@@ -584,7 +591,7 @@ const server = createServer(async (req, res) => {
     const m = movies.find((m) => path.includes(String(m.tmdb_id))) || movies[0]!;
     data = {
       ...m,
-      backdrop_path: '/film0.png',
+      backdrop_path: '/backdrop.png',
       url_image_portuguese: m.url_image,
       url_image_english: m.url_image,
       genres: m.genres.map((g) => g!.name),
