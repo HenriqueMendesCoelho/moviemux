@@ -106,13 +106,16 @@ def open_page(page, path, target):
 def screenshot(page, locale, theme, width, name):
     dims = page.evaluate(
         """() => ({ viewport: innerWidth, document: document.documentElement.scrollWidth,
-                      body: document.body.scrollWidth, title: document.title })"""
+                      body: document.body.scrollWidth, title: document.title,
+                      actualLocale: document.documentElement.lang, actualTheme: document.documentElement.dataset.theme })"""
     )
     results.append({"locale": locale, "theme": theme, "width": width, "page": name, **dims})
     fn = OUT / f"{locale}-{theme}-{width}-{name}.png"
     page.screenshot(path=str(fn), full_page=True, animations="disabled")
     assert dims["document"] <= width + 2, f"Horizontal overflow: {name}/{locale}/{theme}/{width}: {dims}"
     assert dims["body"] <= width + 2, f"Body overflow: {name}/{locale}/{theme}/{width}: {dims}"
+    assert dims["actualLocale"] == locale, f"Unexpected locale: {dims}"
+    assert dims["actualTheme"] == theme, f"Unexpected theme: {dims}"
 
 
 def exercise_flow(page, locale):
@@ -172,10 +175,18 @@ try:
                         expect(page.locator(".mm-poster-card").first).to_be_visible(timeout=15000)
                         assert page.url.endswith(HOME)
                         if theme == "dark" and width == 1440:
-                            exercise_flow(page, locale)
+                            try:
+                                exercise_flow(page, locale)
+                            except Exception as exc:
+                                results.append({"locale": locale, "theme": theme, "width": width, "flow": "preferred/search/detail/rating/back/settings/add", "error": str(exc)})
+                                page.screenshot(path=str(OUT / f"{locale}-{theme}-{width}-flow-failure.png"), full_page=True)
                         for name, path, target in SCREEN_TARGETS:
-                            open_page(page, path, target)
-                            screenshot(page, locale, theme, width, name)
+                            try:
+                                open_page(page, path, target)
+                                screenshot(page, locale, theme, width, name)
+                            except Exception as exc:
+                                results.append({"locale": locale, "theme": theme, "width": width, "page": name, "error": str(exc)})
+                                page.screenshot(path=str(OUT / f"{locale}-{theme}-{width}-{name}-failure.png"), full_page=True)
                     except Exception as exc:
                         results.append({"locale": locale, "theme": theme, "width": width, "error": str(exc)})
                         page.screenshot(path=str(OUT / f"{locale}-{theme}-{width}-failure.png"), full_page=True)

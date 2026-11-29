@@ -8,6 +8,9 @@ on:
       - .github/workflows/collection-visual-qa.yml
       - scripts/qa/collection-visual-qa.py
       - scripts/qa/collections-mock-api.ts
+      - src/**
+      - i18n/**
+      - nuxt.config.ts
 permissions:
   contents: read
 jobs:
