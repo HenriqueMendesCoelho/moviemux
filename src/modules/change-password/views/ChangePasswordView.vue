@@ -1,7 +1,7 @@
 <template>
   <main class="mm-reset-page">
     <router-link to="/" class="mm-brand">MOVIEMUX</router-link>
-    <form class="mm-card mm-form" @submit.prevent="redefinePassword">
+    <form class="mm-card mm-form mm-glass-panel" @submit.prevent="redefinePassword">
       <header>
         <p class="mm-eyebrow">{{ t('account.recover') }}</p>
         <h1>{{ t('account.newPasswordTitle') }}</h1>
@@ -115,9 +115,6 @@ async function redefinePassword() {
 }
 .mm-card {
   padding: clamp(1rem, 3.5vw, 2.25rem);
-  background:
-    linear-gradient(145deg, var(--mm-tint, transparent), transparent 45%),
-    var(--mm-glass, var(--mm-surface));
   border: 1px solid var(--mm-tint-border, var(--mm-border));
   border-radius: var(--mm-radius, 18px);
   box-shadow: var(--mm-shadow-float, none);

@@ -1306,7 +1306,7 @@ async function refreshAggregate() {
             {{ t('library.refresh') }}
           </button>
         </div>
-        <div v-if="aggregate" class="mm-film-average">
+        <div v-if="aggregate" class="mm-film-average mm-glass-panel">
           <p v-if="aggregate.partial">{{ t('rankingDetail.partial') }}</p>
           <p v-if="aggregate.votes === 0n">
             {{ t(aggregate.partial ? 'rankingDetail.unratedPartial' : 'rankingDetail.unrated') }}
@@ -1526,7 +1526,6 @@ async function refreshAggregate() {
 }
 .mm-film-average {
   border: 1px solid var(--mm-border);
-  background: var(--mm-surface);
   padding: 18px 20px;
   border-radius: 16px;
   margin: 18px 0;

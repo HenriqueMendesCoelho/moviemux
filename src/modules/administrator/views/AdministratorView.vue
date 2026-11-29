@@ -18,7 +18,7 @@
         {{ item.label }}
       </button>
     </nav>
-    <section ref="panel" tabindex="-1" class="mm-card mm-admin-panel">
+    <section ref="panel" tabindex="-1" class="mm-card mm-admin-panel mm-glass-panel">
       <AdministratorUserTab v-if="tab === 'users'" /><AdministratorListUserTab
         v-else-if="tab === 'listUsers'"
       /><AdministratorInviteUserTab v-else-if="tab === 'invite'" />
@@ -85,7 +85,6 @@ watch(tab, async () => {
   padding: clamp(1rem, 2.5vw, 2rem);
   min-width: 0;
   border-radius: var(--mm-radius, 18px);
-  background: var(--mm-glass, var(--mm-surface));
   box-shadow: var(--mm-shadow-panel, none);
 }
 .mm-tabs {

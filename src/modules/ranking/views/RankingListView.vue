@@ -487,7 +487,7 @@ async function create() {
           <li
             v-for="ranking in visibleItems"
             :key="ranking.ranking_id"
-            class="mm-ranking-card"
+            class="mm-ranking-card mm-glass-panel"
             :class="{ 'mm-archived': ranking.archived }"
           >
             <NuxtLink
@@ -758,7 +758,6 @@ async function create() {
   display: flex;
   border: 1px solid var(--mm-border);
   border-radius: 18px;
-  background: linear-gradient(145deg, var(--mm-tint), transparent 75%), var(--mm-glass);
   box-shadow: var(--mm-shadow-panel);
   overflow: hidden;
   min-width: 0;

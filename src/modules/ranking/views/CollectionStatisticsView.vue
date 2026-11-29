@@ -142,7 +142,7 @@ onBeforeUnmount(() => {
     <StatisticsLoadingState v-if="loading && !data" part="summary" />
     <template v-if="data">
       <div class="mm-stats-grid">
-        <article v-for="card in cards" :key="card.label" class="mm-stat-card">
+        <article v-for="card in cards" :key="card.label" class="mm-stat-card mm-glass-panel">
           <span class="mm-stat-label">{{ t(card.label) }}</span>
           <strong
             >{{ card.value
@@ -157,7 +157,7 @@ onBeforeUnmount(() => {
       </div>
       <div class="mm-stats-charts">
         <div class="mm-stats-column">
-          <section class="mm-stat-card">
+          <section class="mm-stat-card mm-glass-panel">
             <ClientOnly>
               <MovieSixMonthsAgoChart :charts-data="charts" />
               <template #fallback
@@ -166,7 +166,7 @@ onBeforeUnmount(() => {
               ></template>
             </ClientOnly>
           </section>
-          <section v-if="personal" class="mm-stat-card mm-personal">
+          <section v-if="personal" class="mm-stat-card mm-glass-panel mm-personal">
             <h2>{{ t('collectionStatistics.personalTitle') }}</h2>
             <p class="mm-muted">{{ t('collectionStatistics.personalCaption') }}</p>
             <h3>{{ t('library.averageRating') }}</h3>
@@ -207,14 +207,16 @@ onBeforeUnmount(() => {
             </dl>
           </section>
         </div>
-        <section class="mm-stat-card"><MovieByGenderChart :charts-data="charts" /></section>
+        <section class="mm-stat-card mm-glass-panel">
+          <MovieByGenderChart :charts-data="charts" />
+        </section>
       </div>
     </template>
     <div v-else-if="loading" class="mm-stats-charts">
       <div class="mm-stats-column">
         <StatisticsLoadingState part="monthly" />
         <section
-          class="mm-stat-card mm-personal-skeleton"
+          class="mm-stat-card mm-glass-panel mm-personal-skeleton"
           :aria-label="t('library.loadingPersonal')"
         >
           <BaseSkeleton width="50%" height="1.2rem" />
@@ -270,7 +272,6 @@ onBeforeUnmount(() => {
 .mm-stat-card {
   min-width: 0;
   border: 1px solid var(--mm-border);
-  background: var(--mm-surface);
   border-radius: 18px;
   padding: 20px;
 }

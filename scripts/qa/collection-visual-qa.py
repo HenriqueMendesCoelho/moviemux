@@ -109,6 +109,57 @@ def block_external(route):
             route.abort()
 
 
+def assert_glass(locator):
+    paint = locator.evaluate("""el => {
+      const layer = getComputedStyle(el, '::before');
+      const foreground = getComputedStyle(el);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      const ctx = canvas.getContext('2d');
+      const alpha = color => {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        return ctx.getImageData(0, 0, 1, 1).data[3] / 255;
+      };
+      return {
+        supported: CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)'),
+        alpha: alpha(layer.backgroundColor),
+        foregroundAlpha: alpha(foreground.backgroundColor),
+        standard: layer.getPropertyValue('backdrop-filter'),
+        prefixed: layer.getPropertyValue('-webkit-backdrop-filter'),
+        foregroundFilter: foreground.backdropFilter,
+        foregroundPrefixed: foreground.getPropertyValue('-webkit-backdrop-filter'),
+        pointer: layer.pointerEvents,
+        image: layer.backgroundImage
+      };
+    }""")
+    assert paint["image"] != "none" and paint["pointer"] == "none", paint
+    assert paint["foregroundAlpha"] < 0.05, f"Opaque foreground prevents glass: {paint}"
+    assert paint["foregroundFilter"] in ("none", "") and paint["foregroundPrefixed"] in ("none", ""), paint
+    if paint["supported"]:
+        assert 0.35 < paint["alpha"] < 0.66, f"Insufficient real translucency: {paint}"
+        assert "blur(" in paint["standard"] or "blur(" in paint["prefixed"], paint
+    else:
+        assert paint["alpha"] > 0.95, f"Missing opaque fallback: {paint}"
+
+
+def assert_tailwind_layout(page):
+    container = page.locator(".mm-container.tw\\:min-w-0").first
+    if container.count():
+        layout = container.evaluate("""el => {
+          const s = getComputedStyle(el);
+          return { maxWidth: s.maxWidth, minWidth: s.minWidth, padding: s.padding };
+        }""")
+        assert layout["maxWidth"] == "1600px" and layout["minWidth"] == "0px", layout
+    panels = page.locator(".mm-glass-panel:visible")
+    if panels.count():
+        assert_glass(panels.first)
+    ambient = page.evaluate("""() => getComputedStyle(document.body).backgroundImage""")
+    assert ambient.count("radial-gradient") >= 3, f"Missing stronger ambient gradients: {ambient}"
+
+
+
 def open_page(page, path, target):
     response = page.goto(ORIGIN + path, wait_until="domcontentloaded")
     assert response is not None and response.ok, f"{path}: {response.status if response else 'no response'}"
@@ -128,12 +179,14 @@ def open_page(page, path, target):
         expect(toolbar.locator(".mm-toolbar-search-control input")).to_be_visible()
         expect(toolbar.locator(".mm-toolbar-label")).to_be_visible()
         dimensions = toolbar.evaluate("""el => ({
+          display: getComputedStyle(el).display,
           border: getComputedStyle(el).borderRadius,
           padding: getComputedStyle(el).padding,
           bg: getComputedStyle(el).backgroundColor,
           searchBorder: getComputedStyle(el.querySelector('.mm-toolbar-search-control')).borderRadius
         })""")
-        assert dimensions["border"] == "16px" and dimensions["searchBorder"] == "10px", dimensions
+        assert dimensions["border"] == "16px" and dimensions["searchBorder"] == "10px" and dimensions["display"] == "grid" and dimensions["padding"] == "16px", dimensions
+        assert_glass(toolbar)
     if path.endswith("/statistics"):
         expect(page.locator(".apexcharts-bar-series").first).to_be_visible()
         expect(page.locator(".mm-genre-bars li").first).to_be_visible()
@@ -157,13 +210,16 @@ def open_page(page, path, target):
         if nav["supported"]:
             assert "blur(" in nav["standard"] or "blur(" in nav["prefixed"], f"Missing supported decorative blur: {nav}"
         assert nav["foreground"] in ("none", ""), f"Navigation foreground unexpectedly filtered: {nav}"
+        assert_glass(page.locator(".mm-topbar"))
         if page.viewport_size["width"] > 760:
             expect(page.locator(".mm-sidebar .mm-brand .mm-accent")).to_have_text("Mux")
             expect(page.locator(".mm-sidebar .mm-nav-link svg").first).to_be_visible()
             expect(page.locator(".mm-sidebar .mm-user")).to_be_visible()
+            assert_glass(page.locator(".mm-sidebar"))
         else:
             expect(page.locator(".mm-topbar-brand")).to_contain_text("MovieMux")
             expect(page.locator(".mm-mobile-menu")).to_be_visible()
+    assert_tailwind_layout(page)
     page.evaluate("document.fonts.ready")
     # Wait for visible first-view images to resolve or show the application fallback.
     page.evaluate("""() => Promise.all([...document.images].filter(img => {
@@ -173,6 +229,8 @@ def open_page(page, path, target):
 
 
 def screenshot(page, locale, theme, width, name):
+    if name in ("login", "registration", "forgot-password", "password-reset"):
+        assert_tailwind_layout(page)
     dims = page.evaluate(
         """() => ({ viewport: innerWidth, document: document.documentElement.scrollWidth,
                       body: document.body.scrollWidth, title: document.title,
@@ -279,6 +337,7 @@ def exercise_fab(page, locale, theme, width):
     trigger = scroll_to_fab(page)
     expect(trigger).to_have_accessible_name(components["quickActions"])
     expect(trigger).to_have_attribute("aria-expanded", "false")
+    assert trigger.evaluate("el => getComputedStyle(el.closest('.mm-collection-fab')).position === 'fixed' && getComputedStyle(el.closest('.mm-collection-fab')).display === 'flex'")
     bounds = trigger.bounding_box()
     assert bounds and bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= width and bounds["y"] + bounds["height"] <= HEIGHTS[width]
     if width in (390, 1440):

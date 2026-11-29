@@ -22,7 +22,7 @@
         {{ t('account.security') }}
       </button>
     </nav>
-    <section ref="panel" tabindex="-1" class="mm-card mm-profile-panel">
+    <section ref="panel" tabindex="-1" class="mm-card mm-profile-panel mm-glass-panel">
       <template v-if="tab === 'myData'">
         <PanelProfile />
         <RankingInvitationAddress class="mm-profile-invitation-address" />
@@ -84,7 +84,6 @@ watch(tab, async () => {
 .mm-profile-panel {
   margin-top: 1.5rem;
   padding: clamp(1rem, 2.5vw, 2rem);
-  background: var(--mm-glass, var(--mm-surface));
   border-radius: var(--mm-radius, 18px);
   box-shadow: var(--mm-shadow-panel, none);
   min-width: 0;

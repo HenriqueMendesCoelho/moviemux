@@ -7,9 +7,6 @@
 .mm-browse-toolbar {
   @apply tw:grid tw:items-end tw:gap-3 tw:p-4 tw:mt-4 tw:mb-6;
   grid-template-columns: minmax(0, 1fr);
-  background:
-    linear-gradient(115deg, var(--mm-tint, transparent), transparent 70%),
-    var(--mm-glass, var(--mm-surface));
   border: 1px solid var(--mm-border);
   @apply tw:rounded-2xl tw:shadow-mm-panel;
 }

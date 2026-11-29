@@ -122,7 +122,7 @@ watch(
 onBeforeUnmount(clear);
 </script>
 <template>
-  <section class="mm-reviews" :aria-busy="loading">
+  <section class="mm-reviews mm-glass-panel" :aria-busy="loading">
     <header class="mm-review-header">
       <div class="mm-review-heading">
         <h2>
@@ -249,7 +249,6 @@ onBeforeUnmount(clear);
   padding: 24px;
   border: 1px solid var(--mm-border);
   border-radius: 20px;
-  background: linear-gradient(150deg, var(--mm-tint), transparent 60%), var(--mm-glass);
   box-shadow: var(--mm-shadow-panel);
   margin-top: 22px;
 }

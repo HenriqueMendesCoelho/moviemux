@@ -10,7 +10,11 @@ test('frosted navigation is a background layer; sidebar and topbar foreground ar
     /\.mm-topbar,\s*:root\[data-theme='light'\] \.mm-topbar\s*\{([^}]+)\}/,
   )?.[1];
   const background = stylesheet.match(/\.mm-topbar::before\s*\{([^}]+)\}/)?.[1];
-  expect(sidebar).toContain('var(--mm-glass)');
+  const sidebarBackground = stylesheet.match(/\.mm-sidebar::before\s*\{([^}]+)\}/)?.[1];
+  expect(sidebar).toContain('isolation: isolate');
+  expect(sidebarBackground).toContain('var(--mm-glass)');
+  expect(sidebarBackground).toContain('pointer-events: none');
+  expect(sidebarBackground).toMatch(/-webkit-backdrop-filter:[^;]+;\s*backdrop-filter:[^;]+;/);
   expect(sidebar).not.toContain('backdrop-filter');
   expect(topbar).toContain('isolation: isolate');
   expect(topbar).not.toContain('backdrop-filter');

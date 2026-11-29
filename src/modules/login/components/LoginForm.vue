@@ -1,5 +1,10 @@
 <template>
-  <section ref="panel" tabindex="-1" class="mm-auth-card mm-card" :aria-busy="loading">
+  <section
+    ref="panel"
+    tabindex="-1"
+    class="mm-auth-card mm-card mm-glass-panel"
+    :aria-busy="loading"
+  >
     <LoginTab
       v-if="tab === 'login'"
       :create-account="createAccount"
@@ -109,9 +114,6 @@ watch(tab, async () => {
   min-width: 0;
   border: 1px solid var(--mm-tint-border, var(--mm-border));
   border-radius: calc(var(--mm-radius, 18px) + 4px);
-  background:
-    linear-gradient(145deg, var(--mm-tint, transparent), transparent 45%),
-    var(--mm-glass, var(--mm-surface));
   box-shadow: var(--mm-shadow-float, none);
   padding: clamp(1.15rem, 3vw, 2.25rem);
 }
