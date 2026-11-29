@@ -194,6 +194,12 @@ test('keeps all effects decorative, behind content, constrained and statically a
   );
   expect(login.styles[0]!.content).toContain('isolation: isolate');
   expect(login.styles[0]!.content).toContain(
-    'grid-template-columns: minmax(0, 1fr) minmax(340px, 440px)',
+    'grid-template-columns: minmax(0, 1fr) minmax(340px, 470px)',
   );
+  expect(login.styles[0]!.content).toContain('@media (max-width: 900px)');
+  expect(login.styles[0]!.content).toContain('grid-template-columns: minmax(0, 1fr);');
+  expect(login.styles[0]!.content).not.toMatch(/h1\s*\{[^}]*display:\s*none/);
+  expect(
+    compileStyle({ source: login.styles[0]!.content, id: 'login-layout', scoped: true }).errors,
+  ).toEqual([]);
 });

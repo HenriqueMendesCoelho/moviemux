@@ -405,7 +405,10 @@ async function copyCode() {
   display: grid;
   gap: 0.8rem;
   min-width: 0;
-  padding-block: 1rem;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  background: var(--mm-control-bg, var(--mm-raised));
+  border: 1px solid var(--mm-border);
+  border-radius: var(--mm-radius, 18px);
 }
 .registration-requests {
   display: grid;
@@ -420,8 +423,9 @@ async function copyCode() {
   align-items: center;
   flex-wrap: wrap;
   border: 1px solid var(--mm-border);
-  border-radius: 0.75rem;
-  padding: 0.8rem;
+  border-radius: var(--mm-control-radius, 12px);
+  padding: 1rem;
+  background: var(--mm-glass, var(--mm-surface));
   min-width: 0;
 }
 .registration-request-info {
@@ -434,9 +438,19 @@ async function copyCode() {
 .registration-receipt {
   display: grid;
   align-items: start;
+  background: var(--mm-tint, var(--mm-raised));
+  border-color: var(--mm-tint-border, var(--mm-border));
 }
 .registration-receipt input {
   min-width: 0;
   width: 100%;
+}
+.registration-admin-section > h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.registration-admin-section > p {
+  margin: 0;
+  line-height: 1.55;
 }
 </style>

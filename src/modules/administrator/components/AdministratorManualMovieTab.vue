@@ -387,19 +387,33 @@ onBeforeRouteLeave(async () => {
   padding: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  margin-block: 16px;
+  gap: 1rem;
+  margin-block: 1rem 1.5rem;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  background: var(--mm-control-bg, var(--mm-raised));
+  border: 1px solid var(--mm-border);
+  border-radius: var(--mm-radius, 18px);
 }
 .mm-manual-fields label {
   display: grid;
-  gap: 6px;
+  gap: 0.45rem;
   min-width: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--mm-muted);
 }
 .mm-manual-fields input,
 .mm-manual-fields textarea {
   width: 100%;
   min-width: 0;
   max-width: 100%;
+  min-height: 44px;
+  font: inherit;
+  color: var(--mm-text);
+}
+.mm-manual-catalog > p {
+  color: var(--mm-muted);
+  line-height: 1.6;
 }
 .mm-manual-wide {
   grid-column: 1 / -1;

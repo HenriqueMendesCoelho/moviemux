@@ -102,8 +102,9 @@ async function redefinePassword() {
 </script>
 <style scoped>
 .mm-reset-page {
-  width: min(100% - 2rem, 640px);
-  margin: 4rem auto;
+  width: min(100% - 2rem, 520px);
+  margin: clamp(1rem, 6vw, 4rem) auto;
+  min-width: 0;
 }
 .mm-brand {
   display: block;
@@ -113,6 +114,31 @@ async function redefinePassword() {
   color: inherit;
 }
 .mm-card {
-  padding: 2rem;
+  padding: clamp(1rem, 3.5vw, 2.25rem);
+  background:
+    linear-gradient(145deg, var(--mm-tint, transparent), transparent 45%),
+    var(--mm-glass, var(--mm-surface));
+  border: 1px solid var(--mm-tint-border, var(--mm-border));
+  border-radius: var(--mm-radius, 18px);
+  box-shadow: var(--mm-shadow-float, none);
+}
+.mm-card h1 {
+  font-size: clamp(1.55rem, 3vw, 2.25rem);
+  letter-spacing: -0.035em;
+  margin: 0.45rem 0;
+}
+.mm-card .mm-actions {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.mm-card .mm-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+@media (max-width: 480px) {
+  .mm-card .mm-actions > .mm-btn {
+    flex: 1 1 100%;
+  }
 }
 </style>

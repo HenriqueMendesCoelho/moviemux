@@ -105,17 +105,25 @@ watch(tab, async () => {
 <style scoped>
 .mm-auth-card {
   width: 100%;
-  max-width: 440px;
-  padding: clamp(1.25rem, 2.5vw, 2rem);
+  max-width: 470px;
+  min-width: 0;
+  border: 1px solid var(--mm-tint-border, var(--mm-border));
+  border-radius: calc(var(--mm-radius, 18px) + 4px);
+  background:
+    linear-gradient(145deg, var(--mm-tint, transparent), transparent 45%),
+    var(--mm-glass, var(--mm-surface));
+  box-shadow: var(--mm-shadow-float, none);
+  padding: clamp(1.15rem, 3vw, 2.25rem);
 }
 .mm-auth-card :deep(.mm-form) {
-  gap: 0.9rem;
+  gap: 1rem;
 }
 .mm-auth-card :deep(.mm-form > header) {
   margin-bottom: 0.35rem;
 }
 .mm-auth-card :deep(.mm-form > header h2) {
-  font-size: clamp(1.35rem, 2vw, 1.65rem);
+  font-size: clamp(1.45rem, 2.2vw, 1.85rem);
+  letter-spacing: -0.035em;
   margin: 0.5rem 0;
 }
 .mm-auth-card :deep(.mm-form > header p) {
@@ -123,7 +131,7 @@ watch(tab, async () => {
   line-height: 1.55;
 }
 .mm-auth-card :deep(.mm-form > header .mm-eyebrow) {
-  font-size: 0.62rem;
+  font-size: 0.68rem;
   letter-spacing: 0.15em;
 }
 .mm-auth-card :deep(.mm-field) {

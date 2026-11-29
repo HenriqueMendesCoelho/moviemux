@@ -198,15 +198,16 @@ async function getChartsData() {
 .mm-stat-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin: 16px 0 20px;
+  gap: 0.85rem;
+  margin: 1.5rem 0;
 }
 .mm-stat-card,
 .mm-chart-card {
-  padding: 18px;
+  padding: clamp(1rem, 2.2vw, 1.6rem);
   border: 1px solid var(--mm-border);
-  background: var(--mm-surface);
-  border-radius: 18px;
+  background: var(--mm-glass, var(--mm-surface));
+  border-radius: var(--mm-radius, 18px);
+  box-shadow: var(--mm-shadow-panel, none);
   min-width: 0;
 }
 .mm-stat-card > span {
@@ -216,7 +217,9 @@ async function getChartsData() {
 .mm-stat-card strong {
   display: block;
   margin-top: 8px;
-  font-size: 1.6rem;
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 .mm-stat-card small {
@@ -233,7 +236,7 @@ async function getChartsData() {
 .mm-average-track span {
   display: block;
   height: 100%;
-  background: #00f6ff;
+  background: linear-gradient(90deg, var(--mm-link), #53dce9);
 }
 .mm-dashboard-heading {
   display: flex;
@@ -242,7 +245,8 @@ async function getChartsData() {
   gap: 12px;
 }
 .mm-dashboard-heading h1 {
-  font-size: 1.8rem;
+  font-size: clamp(1.8rem, 3vw, 2.45rem);
+  letter-spacing: -0.04em;
   margin: 0;
 }
 .mm-dashboard-caption {
@@ -254,12 +258,12 @@ async function getChartsData() {
 .mm-chart-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
+  gap: 1rem;
   align-items: start;
 }
 .mm-chart-column {
   display: grid;
-  gap: 24px;
+  gap: 1rem;
   min-width: 0;
 }
 @media (max-width: 850px) {
@@ -277,6 +281,10 @@ async function getChartsData() {
   }
 }
 @media (max-width: 500px) {
+  .mm-dashboard-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
   .mm-stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

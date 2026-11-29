@@ -15,7 +15,7 @@
     /></label>
     <p v-if="error" class="mm-error" role="alert">{{ error }}</p>
     <div class="mm-table-wrap">
-      <table class="mm-table">
+      <table class="mm-table mm-data-table">
         <caption class="mm-sr-only">
           {{
             t('account.availableInvites')
@@ -151,5 +151,43 @@ async function copy(code: string) {
 .mm-invite-code {
   overflow-wrap: anywhere;
   max-width: 35rem;
+}
+
+.mm-invite-code {
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, monospace;
+  font-size: 0.875rem;
+}
+@media (max-width: 700px) {
+  .mm-table-wrap {
+    max-height: none;
+    overflow: visible;
+  }
+  .mm-table thead {
+    display: none;
+  }
+  .mm-table,
+  .mm-table tbody {
+    display: block;
+  }
+  .mm-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.85rem;
+    background: var(--mm-control-bg, var(--mm-raised));
+    border: 1px solid var(--mm-border);
+    border-radius: var(--mm-control-radius, 12px);
+    margin-bottom: 0.6rem;
+  }
+  .mm-table.mm-data-table > tbody > tr > td {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .mm-table td .mm-actions {
+    flex-wrap: wrap;
+  }
 }
 </style>

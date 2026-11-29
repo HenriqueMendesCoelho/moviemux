@@ -1,18 +1,25 @@
 <template>
-  <section class="mm-form" :aria-busy="busy">
+  <section class="mm-form mm-browse-scope" :aria-busy="busy">
     <h2>{{ t('account.allUsers') }}</h2>
-    <div class="mm-actions">
-      <label class="mm-field"
-        >{{ t('account.filter')
-        }}<input
-          v-model.trim="filter"
-          type="search"
-          :placeholder="t('account.nameOrEmail')" /></label
-      ><button class="mm-btn" :disabled="busy" @click="load">{{ t('account.refresh') }}</button>
+    <div class="mm-browse-toolbar mm-admin-search">
+      <div class="mm-toolbar-search">
+        <label class="mm-toolbar-label" :for="searchId">{{ t('account.filter') }}</label>
+        <div class="mm-toolbar-search-control">
+          <input
+            :id="searchId"
+            class="mm-toolbar-search-input"
+            v-model.trim="filter"
+            type="search"
+            :placeholder="t('account.nameOrEmail')"
+          />
+          <span aria-hidden="true" class="mm-search-indicator"><BaseIcon name="search" /></span>
+        </div>
+      </div>
+      <button class="mm-btn" :disabled="busy" @click="load">{{ t('account.refresh') }}</button>
     </div>
     <p v-if="error" role="alert" class="mm-error">{{ error }}</p>
     <div class="mm-table-wrap">
-      <table class="mm-table">
+      <table class="mm-table mm-data-table">
         <caption class="mm-sr-only">
           {{
             t('account.registeredUsers')
@@ -32,7 +39,9 @@
               <strong>{{ user.name }}</strong
               ><span>{{ user.email }}</span>
             </td>
-            <td :data-label="t('account.roles')">{{ user.roles.join(', ') }}</td>
+            <td :data-label="t('account.roles')">
+              <span v-for="role in user.roles" :key="role" class="mm-admin-role">{{ role }}</span>
+            </td>
             <td>
               <BaseDisclosure class="mm-user-dates">
                 <template #summary>{{ t('account.viewDates') }}</template>
@@ -84,7 +93,8 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 const { t, locale } = useI18n();
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, useId, watch } from 'vue';
+import BaseIcon from '~/core/components/BaseIcon.vue';
 import BaseDisclosure from 'src/core/components/BaseDisclosure.vue';
 import type User from 'src/core/domain/user/User';
 import UserService from 'src/core/services/UserService';
@@ -95,6 +105,7 @@ const busy = ref(false);
 const errorMessage = ref<() => string>(() => '');
 const error = computed(() => errorMessage.value());
 const filter = ref('');
+const searchId = useId();
 const store = useUserStore();
 const visibleUsers = computed(() =>
   users.value.filter((user) =>
@@ -217,10 +228,12 @@ async function remove(user: User) {
     padding: 14px 0;
     border-bottom: 1px solid var(--mm-border);
   }
-  .mm-table td {
+  .mm-table.mm-data-table > tbody > tr > td {
     display: block;
     padding: 6px 0;
     border: 0;
+    border-radius: 0;
+    background: transparent;
   }
   .mm-table td[data-label]::before {
     content: attr(data-label) ': ';
@@ -229,5 +242,32 @@ async function remove(user: User) {
 }
 .mm-pagination {
   flex-wrap: wrap;
+}
+
+.mm-admin-search {
+  margin: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.85rem;
+}
+.mm-admin-search .mm-field {
+  min-width: 0;
+  margin: 0;
+}
+.mm-admin-role {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.55rem;
+  margin: 0.125rem;
+  background: var(--mm-tint, var(--mm-raised));
+  border: 1px solid var(--mm-tint-border, var(--mm-border));
+  border-radius: 999px;
+  color: var(--mm-link);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+@container movie-browse (min-width: 31em) {
+  .mm-admin-search {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
 }
 </style>

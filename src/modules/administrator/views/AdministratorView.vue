@@ -5,7 +5,7 @@
       <h1>{{ t('account.administration') }}</h1>
       <p class="mm-muted">{{ t('account.adminIntro') }}</p>
     </header>
-    <nav class="mm-tabs" :aria-label="t('account.administration')">
+    <nav class="mm-tabs mm-administration-tabs" :aria-label="t('account.administration')">
       <button
         v-for="item in tabs"
         :key="item.id"
@@ -82,12 +82,57 @@ watch(tab, async () => {
 <style scoped>
 .mm-admin-panel {
   margin-top: 1.5rem;
-  padding: clamp(1rem, 2vw, 1.5rem);
+  padding: clamp(1rem, 2.5vw, 2rem);
+  min-width: 0;
+  border-radius: var(--mm-radius, 18px);
+  background: var(--mm-glass, var(--mm-surface));
+  box-shadow: var(--mm-shadow-panel, none);
 }
 .mm-tabs {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-top: 1rem;
+  margin-top: 1.5rem;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.35rem;
+  border: 1px solid var(--mm-border);
+  border-radius: var(--mm-control-radius, 12px);
+  background: var(--mm-glass, var(--mm-surface));
+}
+.mm-administration-tabs .mm-btn {
+  border-color: transparent;
+  background: transparent;
+  color: var(--mm-muted);
+  min-width: 0;
+  white-space: normal;
+}
+.mm-administration-tabs .mm-btn[aria-pressed='true'] {
+  border-color: var(--mm-tint-border, var(--mm-border));
+  background: var(--mm-tint, var(--mm-raised));
+  color: var(--mm-link);
+}
+.mm-admin-panel :deep(.mm-form > h2),
+.mm-admin-panel :deep(.mm-manual-catalog > h2) {
+  font-size: clamp(1.3rem, 2vw, 1.65rem);
+  letter-spacing: -0.025em;
+  margin: 0;
+}
+.mm-admin-panel :deep(.mm-user-stats > div) {
+  padding: 1rem;
+  background: var(--mm-tint, var(--mm-raised));
+  border: 1px solid var(--mm-border);
+  border-radius: var(--mm-control-radius, 12px);
+}
+.mm-admin-panel :deep(.mm-user-stats dd) {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 670px) {
+  .mm-administration-tabs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+    width: 100%;
+  }
 }
 </style>

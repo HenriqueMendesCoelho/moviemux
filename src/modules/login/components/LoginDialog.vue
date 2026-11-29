@@ -50,3 +50,21 @@ function sync() {
 watch(() => props.modelValue, sync);
 onMounted(sync);
 </script>
+
+<style scoped>
+.mm-dialog {
+  padding: clamp(1rem, 2.4vw, 1.5rem);
+  max-width: min(100% - 2rem, 520px);
+  border-radius: var(--mm-radius, 18px);
+  background: var(--mm-glass, var(--mm-surface));
+  box-shadow: var(--mm-shadow-float, none);
+}
+.mm-dialog > .mm-muted {
+  margin: 0 0 0.75rem;
+  line-height: 1.6;
+}
+.mm-dialog > .mm-link {
+  min-height: 44px;
+  margin-top: 0.5rem;
+}
+</style>

@@ -5,7 +5,7 @@
       <h1>{{ t('account.myProfile') }}</h1>
       <p class="mm-muted">{{ t('account.profileSubtitle') }}</p>
     </header>
-    <nav class="mm-tabs" :aria-label="t('account.profileSettings')">
+    <nav class="mm-tabs mm-account-tabs" :aria-label="t('account.profileSettings')">
       <button
         class="mm-btn"
         :class="{ 'mm-btn-primary': tab === 'myData' }"
@@ -52,15 +52,70 @@ watch(tab, async () => {
 </script>
 <style scoped>
 .mm-tabs {
-  display: flex;
+  display: inline-flex;
   gap: 0.5rem;
-  margin-top: 1rem;
+  margin-top: 1.5rem;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.35rem;
+  border: 1px solid var(--mm-border);
+  border-radius: var(--mm-control-radius, 12px);
+  background: var(--mm-glass, var(--mm-surface));
+  flex-wrap: wrap;
+}
+.mm-account-tabs .mm-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--mm-muted);
+  min-width: 0;
+}
+.mm-account-tabs .mm-btn[aria-pressed='true'] {
+  border-color: var(--mm-tint-border, var(--mm-border));
+  background: var(--mm-tint, var(--mm-raised));
+  color: var(--mm-link);
+}
+@media (max-width: 500px) {
+  .mm-account-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
 }
 .mm-profile-panel {
   margin-top: 1.5rem;
-  padding: clamp(1rem, 2vw, 1.5rem);
+  padding: clamp(1rem, 2.5vw, 2rem);
+  background: var(--mm-glass, var(--mm-surface));
+  border-radius: var(--mm-radius, 18px);
+  box-shadow: var(--mm-shadow-panel, none);
+  min-width: 0;
 }
 .mm-profile-invitation-address {
-  margin-top: 1.5rem;
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--mm-border);
+}
+.mm-profile-panel :deep(.mm-form > h2) {
+  font-size: clamp(1.25rem, 2vw, 1.6rem);
+  letter-spacing: -0.025em;
+  margin: 0;
+}
+.mm-profile-panel :deep(.mm-user-stats) {
+  gap: 0.75rem;
+}
+.mm-profile-panel :deep(.mm-user-stats > div) {
+  padding: 1rem;
+  background: var(--mm-tint, var(--mm-raised));
+  border: 1px solid var(--mm-border);
+  border-radius: var(--mm-control-radius, 12px);
+}
+.mm-profile-panel :deep(.mm-user-stats dd) {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.mm-profile-panel :deep(.mm-checkbox) {
+  width: fit-content;
+  padding: 0.4rem 0.7rem;
+  border-radius: var(--mm-control-radius, 12px);
+  background: var(--mm-tint, var(--mm-raised));
 }
 </style>

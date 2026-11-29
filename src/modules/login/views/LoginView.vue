@@ -111,9 +111,10 @@ onMounted(async () => {
   background:
     radial-gradient(
       ellipse at 15% 20%,
-      color-mix(in srgb, var(--mm-accent, #00f6ff) 14%, transparent),
+      var(--mm-ambient-teal, color-mix(in srgb, var(--mm-accent, #00f6ff) 12%, transparent)),
       transparent 55%
     ),
+    radial-gradient(ellipse at 92% 12%, var(--mm-ambient-blue, transparent), transparent 48%),
     var(--mm-bg);
 }
 .mm-welcome-content,
@@ -123,11 +124,11 @@ onMounted(async () => {
 }
 .mm-welcome-content {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(340px, 440px);
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 470px);
   align-items: center;
   gap: clamp(2rem, 5vw, 5rem);
   width: 100%;
-  max-width: 1120px;
+  max-width: 1180px;
   margin-inline: auto;
 }
 .mm-brand {
@@ -135,20 +136,20 @@ onMounted(async () => {
   letter-spacing: 0.2em;
   font-weight: 900;
   font-size: 1.4rem;
-  margin-bottom: 1.75rem;
+  margin-bottom: 1.5rem;
   color: inherit;
   text-decoration: none;
 }
 .mm-brand img {
   display: block;
-  width: clamp(90px, 10vw, 120px);
+  width: clamp(76px, 9vw, 106px);
   height: auto;
-  border-radius: 50%;
+  border-radius: 28%;
   box-shadow: 0 12px 36px color-mix(in srgb, var(--mm-accent, #00f6ff) 15%, transparent);
 }
 .mm-welcome-story h1 {
-  font-size: clamp(2.4rem, 4.2vw, 4.4rem);
-  line-height: 1.04;
+  font-size: clamp(2.45rem, 4.5vw, 4.5rem);
+  line-height: 1.08;
   letter-spacing: -0.055em;
   margin: 1.2rem 0;
 }
@@ -157,7 +158,8 @@ onMounted(async () => {
 }
 .mm-welcome-story > p {
   max-width: 32rem;
-  line-height: 1.8;
+  line-height: 1.7;
+  color: var(--mm-muted);
 }
 .mm-welcome-story small {
   color: var(--mm-muted);
@@ -170,12 +172,16 @@ onMounted(async () => {
 }
 .mm-welcome-tags span {
   border: 1px solid var(--mm-border);
-  padding: 0.6rem 1rem;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: var(--mm-glass, var(--mm-surface));
+  color: var(--mm-link);
   border-radius: 2rem;
 }
 .mm-login-spotlight {
   width: 100%;
-  max-width: 440px;
+  max-width: 470px;
 }
 .mm-welcome-form {
   display: flex;
@@ -183,27 +189,29 @@ onMounted(async () => {
 }
 .mm-welcome-footer {
   width: 100%;
-  max-width: 1120px;
+  max-width: 1180px;
   margin: 1.75rem auto 0;
   display: grid;
-  gap: 1rem;
+  gap: 0.8rem;
   font-size: 0.8rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--mm-border);
   color: var(--mm-muted);
 }
 .mm-welcome-footer img {
   width: 90px;
 }
-@media (max-width: 800px) {
+@media (max-width: 900px) {
   .mm-welcome {
     justify-content: flex-start;
   }
   .mm-welcome-content {
     grid-template-columns: minmax(0, 1fr);
     gap: 1.25rem;
-    max-width: 440px;
+    max-width: 470px;
   }
   .mm-welcome-footer {
-    max-width: 440px;
+    max-width: 470px;
   }
   .mm-brand {
     margin-bottom: 0;
@@ -214,16 +222,21 @@ onMounted(async () => {
   .mm-welcome-story {
     text-align: center;
   }
-  .mm-welcome-story > p,
-  .mm-welcome-story h1 {
+  .mm-welcome-story > p:not(.mm-eyebrow) {
     display: none;
   }
   .mm-welcome-story small,
   .mm-welcome-tags {
     display: none;
   }
+  .mm-welcome-story .mm-eyebrow {
+    margin: 0.75rem 0 0;
+  }
   .mm-welcome-story h1 {
-    font-size: 3rem;
+    font-size: clamp(1.6rem, 5vw, 2rem);
+    letter-spacing: -0.035em;
+    margin: 0.45rem 0 0;
+    line-height: 1.15;
   }
 }
 </style>

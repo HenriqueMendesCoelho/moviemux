@@ -1,11 +1,22 @@
 <template>
-  <section class="mm-form" :aria-busy="busy">
+  <section class="mm-form mm-browse-scope" :aria-busy="busy">
     <h2>{{ t('account.manageUser') }}</h2>
-    <form class="mm-actions" @submit.prevent="searchUser">
-      <label class="mm-field"
-        >{{ t('account.userEmail')
-        }}<input v-model.trim="email" type="email" :disabled="busy" required /></label
-      ><button class="mm-btn mm-btn-primary" :disabled="busy">
+    <form class="mm-browse-toolbar mm-admin-search" @submit.prevent="searchUser">
+      <div class="mm-toolbar-search">
+        <label class="mm-toolbar-label" :for="searchId">{{ t('account.userEmail') }}</label>
+        <div class="mm-toolbar-search-control">
+          <input
+            :id="searchId"
+            class="mm-toolbar-search-input"
+            v-model.trim="email"
+            type="email"
+            :disabled="busy"
+            required
+          />
+          <span aria-hidden="true" class="mm-search-indicator"><BaseIcon name="search" /></span>
+        </div>
+      </div>
+      <button class="mm-btn mm-btn-primary" :disabled="busy">
         {{ busy ? t('account.wait') : t('account.findUser') }}
       </button>
     </form>
@@ -40,7 +51,8 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 const { t } = useI18n();
-import { computed, ref, watch } from 'vue';
+import { computed, ref, useId, watch } from 'vue';
+import BaseIcon from '~/core/components/BaseIcon.vue';
 import User from 'src/core/domain/user/User';
 import BaseUserInfoPanel from 'src/core/components/BaseUserInfoPanel.vue';
 import UserService from 'src/core/services/UserService';
@@ -48,6 +60,7 @@ import { useUserStore } from 'src/core/stores/UserStore';
 import { showSuccess } from 'src/core/utils/NotificationUtils';
 const store = useUserStore();
 const email = ref('');
+const searchId = useId();
 const user = ref(new User());
 const busy = ref(false);
 const errorMessage = ref<() => string>(() => '');
@@ -108,3 +121,20 @@ async function changeRole(action: 'promote' | 'demote' | 'block' | 'delete') {
   }
 }
 </script>
+
+<style scoped>
+.mm-admin-search {
+  margin: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.85rem;
+}
+.mm-admin-search .mm-field {
+  min-width: 0;
+  margin: 0;
+}
+@container movie-browse (min-width: 31em) {
+  .mm-admin-search {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+}
+</style>
