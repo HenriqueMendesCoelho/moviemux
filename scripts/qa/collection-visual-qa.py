@@ -358,6 +358,12 @@ try:
                                     if name == "film":
                                         reviews.locator(".mm-select-trigger").first.click()
                                         expect(reviews.get_by_role("listbox")).to_be_visible()
+                                        overlay = reviews.get_by_role("listbox").evaluate(r"""el => {
+                                          const style = getComputedStyle(el);
+                                          const color = style.backgroundColor;
+                                          return { color, opaque: /^rgb\(/.test(color) || /^rgba\([^)]*,\s*1\)$/.test(color) };
+                                        }""")
+                                        assert overlay["opaque"], f"Dropdown background allows text bleed: {overlay}"
                                         reviews.screenshot(path=str(OUT / f"{locale}-{theme}-{width}-{name}-table-sort.png"), animations="disabled")
                                         reviews.locator(".mm-select-trigger").first.press("Escape")
                                         expect(reviews.get_by_role("listbox")).not_to_be_visible()

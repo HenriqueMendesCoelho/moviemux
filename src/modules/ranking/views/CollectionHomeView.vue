@@ -866,7 +866,7 @@ watch(locale, () => {
   list-style: none;
   margin: 0;
   padding: 8px;
-  background: var(--grey-dark2);
+  background: var(--mm-overlay-bg, var(--grey-dark2));
   border: 1px solid var(--grey-mid2);
   border-radius: 12px;
   max-height: 280px;

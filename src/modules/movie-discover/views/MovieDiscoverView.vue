@@ -555,7 +555,7 @@ async function addMovieToWatchlist(id: string, movieId: number) {
   max-height: min(350px, 45dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(--mm-surface);
+  background: var(--mm-overlay-bg, var(--mm-surface));
   border: 1px solid var(--mm-border);
   border-radius: 12px;
   padding: 0.5rem;

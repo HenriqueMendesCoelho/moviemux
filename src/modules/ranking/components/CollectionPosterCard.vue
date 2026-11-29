@@ -181,8 +181,7 @@ const tone = computed(() =>
   padding: 9px;
   border-radius: 12px;
   border: 1px solid var(--mm-border);
-  background: var(--mm-glass-raised);
-  backdrop-filter: blur(14px);
+  background: var(--mm-overlay-bg, var(--mm-surface));
   color: var(--mm-text);
   font-weight: 400;
   font-size: 0.76rem;
