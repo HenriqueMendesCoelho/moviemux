@@ -16,11 +16,15 @@ export function legacyCollectionDestination(pathname: string): string | undefine
   return publicId ? `${PUBLIC_COLLECTIONS_PATH}/${publicId.toLowerCase()}` : undefined;
 }
 
-const canonicalPrivate = new RegExp(`^${COLLECTIONS_PATH}/(${uuid})(/join)?/?$`);
+const canonicalPrivate = new RegExp(
+  `^${COLLECTIONS_PATH}/(${uuid})(/(?:join|settings|add|statistics|edit/${uuid}|films/${uuid}))?/?$`,
+);
 
 export function collectionSignInReturnPath(pathname: string): string | undefined {
   if (pathname === COLLECTIONS_PATH || pathname === COLLECTIONS_PATH + '/') return COLLECTIONS_PATH;
+  if (pathname === COLLECTIONS_PATH + '/start') return pathname;
   const match = canonicalPrivate.exec(pathname);
-  if (match?.[1]) return `${COLLECTIONS_PATH}/${match[1].toLowerCase()}${match[2] || ''}`;
+  if (match?.[1])
+    return `${COLLECTIONS_PATH}/${match[1].toLowerCase()}${match[2]?.toLowerCase() || ''}`;
   return legacyCollectionDestination(pathname);
 }

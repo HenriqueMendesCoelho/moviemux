@@ -23,7 +23,7 @@ onMounted(() => style.initializeTheme());
   <NuxtLayout
     ><NuxtPage
       :key="neutral ? 'anonymous-collection' : user.user.generation || 'anonymous'"
-      :keepalive="{ include: ['MovieMuxHomePage'], max: 1 }"
+      :keepalive="{ include: ['MovieMuxHomePage', 'MovieMuxCollectionHomePage'], max: 6 }"
   /></NuxtLayout>
   <AppFeedback v-if="!neutral" />
 </template>

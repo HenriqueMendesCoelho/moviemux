@@ -80,14 +80,14 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetch);
 });
 
-test('uses only the queryless authorized lookup and produces the canonical collection-only 307', async () => {
+test('uses only the queryless authorized lookup and produces the canonical contextual film 307', async () => {
   fetch.mockResolvedValueOnce(Response.json(activeMapping));
   const req = request(`${oldPath}?next=//somewhere.invalid&to=${entryId}#old-film`);
   await req.invoke();
   expect(req.res.statusCode).toBe(307);
   expect(req.response.get('cache-control')).toBe('no-store, private');
   expect(req.response.get('referrer-policy')).toBe('no-referrer');
-  expect(req.response.get('location')).toBe(`/movies/collections/${rankingId}#`);
+  expect(req.response.get('location')).toBe(`/movies/collections/${rankingId}/films/${entryId}#`);
   expect(req.response.get('set-cookie')).toContain('SameSite=Lax');
   expect(req.response.get('set-cookie')).toContain('moviemux-history-moved=moved;');
   expect(fetch).toHaveBeenCalledExactlyOnceWith(

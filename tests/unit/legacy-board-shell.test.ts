@@ -8,6 +8,7 @@ import { useRuntimeConfig } from './nuxt-stubs';
 
 const auth = vi.hoisted(() => ({ isAdmin: false }));
 vi.mock('~/core/stores/UserStore', () => ({ useUserStore: () => auth }));
+vi.stubGlobal('useRoute', () => ({ path: '/movies/collections' }));
 afterEach(() => vi.stubGlobal('useRuntimeConfig', useRuntimeConfig));
 
 test.each([
@@ -30,14 +31,14 @@ test.each([
         });
         const names = wrapper.findAll('a').map((node) => node.attributes('data-route'));
         expect(names).toEqual([
-          'rankings',
+          'collection-start',
           ...(!active ? ['home'] : []),
           'movie-discover',
           'movie-watchlist-list',
           ...(!active ? ['movie-charts', 'add'] : []),
           ...(admin ? ['adm'] : []),
         ]);
-        expect(wrapper.get('[data-route="rankings"]').text()).toBe(labels[0]);
+        expect(wrapper.get('[data-route="collection-start"]').text()).toBe(labels[0]);
         expect(wrapper.get('[data-route="movie-discover"]').text()).toBe(labels[1]);
         wrapper.unmount();
       }

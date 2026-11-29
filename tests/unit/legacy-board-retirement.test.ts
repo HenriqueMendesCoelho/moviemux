@@ -17,7 +17,7 @@ test.each([
 ])('retirement recognizes only the existing board page %s', (path, name) => {
   expect(isLegacyBoardPath(path)).toBe(true);
   expect(isLegacyBoardPage(name)).toBe(true);
-  expect(safeReturnPath(path + '?ignored=value#ignored', false)).toBe(COLLECTIONS_PATH);
+  expect(safeReturnPath(path + '?ignored=value#ignored', false)).toBe(COLLECTIONS_PATH + '/start');
   expect(safeReturnPath(path + '?kept=value#kept')).toBe(path + '?kept=value#kept');
 });
 
@@ -39,10 +39,10 @@ test.each([
 
 test('post-cutover login keeps Discover/watchlists/ADM and canonical safe invite-link returns', () => {
   expect(signedInMovieLanding(true)).toBe('/home');
-  expect(signedInMovieLanding(false)).toBe(COLLECTIONS_PATH);
+  expect(signedInMovieLanding(false)).toBe(COLLECTIONS_PATH + '/start');
   expect(safeReturnPath(undefined)).toBe('/home');
-  expect(safeReturnPath(undefined, false)).toBe(COLLECTIONS_PATH);
-  expect(safeReturnPath('//outside.example', false)).toBe(COLLECTIONS_PATH);
+  expect(safeReturnPath(undefined, false)).toBe(COLLECTIONS_PATH + '/start');
+  expect(safeReturnPath('//outside.example', false)).toBe(COLLECTIONS_PATH + '/start');
   expect(safeReturnPath('/movie/discover?movie=123', false)).toBe('/movie/discover?movie=123');
   expect(safeReturnPath(`/movie/watchlist/${id}`, false)).toBe(`/movie/watchlist/${id}`);
   expect(safeReturnPath(`/movie/${id}`, false)).toBe(`/movie/${id}`);

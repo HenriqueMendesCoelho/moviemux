@@ -262,5 +262,10 @@
     "unknownDate": "Date unavailable",
     "runtimeText": "{hours}h {minutes}min",
     "runtimeHours": "{hours}h"
-  }
+  },
+  "previousRecent": "Previous recent movies",
+  "nextRecent": "Next recent movies",
+  "collectionNoMatches": "No movies match these filters.",
+  "compactView": "Compact view",
+  "comfortableView": "Comfortable view"
 }

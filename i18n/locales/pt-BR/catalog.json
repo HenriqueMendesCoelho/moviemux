@@ -262,5 +262,10 @@
     "unknownDate": "Data não informada",
     "runtimeText": "{hours}h {minutes}min",
     "runtimeHours": "{hours}h"
-  }
+  },
+  "previousRecent": "Filmes recentes anteriores",
+  "nextRecent": "Próximos filmes recentes",
+  "collectionNoMatches": "Nenhum filme corresponde a estes filtros.",
+  "compactView": "Visualização compacta",
+  "comfortableView": "Visualização confortável"
 }

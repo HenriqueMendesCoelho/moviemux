@@ -6,10 +6,11 @@ import { isLegacyBoardPage } from '~/core/legacy-board-retirement';
 import { useLegacyBoardAvailable } from '~/core/useLegacyBoardAvailable';
 defineProps<{ showTextsSideBar?: boolean }>();
 const user = useUserStore();
+const route = useRoute();
 const legacyBoardAvailable = useLegacyBoardAvailable();
 const links = [
   {
-    name: 'rankings',
+    name: 'collection-start',
     label: 'rankings.title',
     path: 'M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 15h7v6h-7z',
   },
@@ -41,7 +42,15 @@ const links = [
 <template>
   <nav :aria-label="t('shell.navigation')">
     <template v-for="link in links" :key="link.name"
-      ><NuxtLink v-if="!link.admin || user.isAdmin" :to="{ name: link.name }" class="mm-nav-link"
+      ><NuxtLink
+        v-if="!link.admin || user.isAdmin"
+        :to="{ name: link.name }"
+        class="mm-nav-link"
+        :class="{
+          'router-link-active':
+            link.name === 'collection-start' &&
+            (route.path === '/movies/collections' || route.path?.startsWith('/movies/collections/')),
+        }"
         ><svg
           width="20"
           height="20"

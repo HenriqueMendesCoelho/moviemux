@@ -25,7 +25,17 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (roles.includes('UNSECURE')) return;
   if (!store.user.isLoged || store.user.expirationToken * 1000 <= Date.now()) {
     store.user.isLoged = false;
-    const scoped = ['rankings', 'ranking-detail', 'ranking-join'].includes(String(to.name));
+    const scoped = [
+      'rankings',
+      'collection-start',
+      'ranking-detail',
+      'ranking-join',
+      'collection-film',
+      'collection-settings',
+      'collection-add',
+      'collection-statistics',
+      'collection-edit',
+    ].includes(String(to.name));
     const from = scoped ? collectionSignInReturnPath(to.path) || COLLECTIONS_PATH : to.fullPath;
     return navigateTo({ name: 'login', query: { from } });
   }

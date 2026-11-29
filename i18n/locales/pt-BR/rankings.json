@@ -41,5 +41,34 @@
   "leaveDraft": "O nome não salvo da coleção será descartado.",
   "leavePending": "A solicitação ainda pode ser concluída. Sair não cancela a criação. Confira suas coleções antes de enviar novamente.",
   "leave": "Sair do formulário",
-  "stay": "Continuar aqui"
+  "stay": "Continuar aqui",
+  "invitations": "Convites",
+  "setFavorite": "Definir como coleção preferida",
+  "removeFavorite": "Remover preferência da coleção",
+  "preferenceError": "Não foi possível salvar sua preferência. Tente novamente.",
+  "searchCollections": "Buscar coleções",
+  "filterCollections": "Filtrar",
+  "sortCollections": "Ordenar por",
+  "noMatchingCollections": "Nenhuma coleção carregada corresponde aos filtros.",
+  "ownerRole": "Proprietário",
+  "memberRole": "Membro",
+  "favoriteLabel": "Preferida",
+  "movieCount": "{count} filmes",
+  "memberCount": "{count} membros",
+  "directoryFilter": {
+    "ALL": "Todas",
+    "OWNED": "Minhas",
+    "MEMBER": "Participo",
+    "PUBLIC": "Públicas",
+    "PRIVATE": "Privadas",
+    "ARCHIVED": "Arquivadas"
+  },
+  "directorySort": {
+    "ACTIVITY": "Última atividade",
+    "NAME": "Nome",
+    "CREATED": "Data de criação"
+  },
+  "switchCollection": "Trocar coleção",
+  "pendingInvites": "Convites pendentes: {count}",
+  "archivedQuotaHint": "Coleções arquivadas são somente leitura e continuam contando para seu limite de coleções."
 }

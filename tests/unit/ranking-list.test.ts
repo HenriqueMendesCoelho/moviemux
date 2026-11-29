@@ -7,6 +7,9 @@ import pt from '../../i18n/locales/pt-BR/rankings.json';
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   create: vi.fn(),
+  preferenceRead: vi.fn(),
+  preferenceSet: vi.fn(),
+  preferenceClear: vi.fn(),
   user: null as any,
   leave: null as any,
 }));
@@ -20,6 +23,9 @@ vi.mock('~/core/stores/UserStore', () => ({ useUserStore: () => mocks.user }));
 vi.mock('../../src/modules/ranking/services/RankingService', async (original) => ({
   ...(await original<any>()),
   default: mocks,
+}));
+vi.mock('../../src/modules/ranking/services/PreferredCollectionService', () => ({
+  default: { read: mocks.preferenceRead, set: mocks.preferenceSet, clear: mocks.preferenceClear },
 }));
 import BaseSelect from '../../src/core/components/BaseSelect.vue';
 import Inbox from '../../src/modules/ranking/components/RankingInvitationInbox.vue';
@@ -64,6 +70,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.user = reactive({ user: { generation: 'a', isLoged: true } });
   mocks.list.mockResolvedValue({ items: [], next_cursor: null });
+  mocks.preferenceRead.mockResolvedValue(null);
+  mocks.preferenceSet.mockResolvedValue(id);
+  mocks.preferenceClear.mockResolvedValue(undefined);
 });
 afterEach(() => wrapper?.unmount());
 test.each(['en', 'pt-BR'])(
@@ -72,10 +81,10 @@ test.each(['en', 'pt-BR'])(
     const w = await render(locale);
     expect(w.text()).toContain(locale === 'en' ? en.empty : pt.empty);
     mocks.create.mockResolvedValue(item);
-    await w.get('input').setValue('Cinema');
+    await w.get('#ranking-name').setValue('Cinema');
     await w.get('form').trigger('submit');
     await flushPromises();
-    expect(w.get(`a[href="/movies/collections/${id}"]`).text()).toBe('Cinema');
+    expect(w.get(`a[href="/movies/collections/${id}"] .mm-ranking-name`).text()).toBe('Cinema');
     expect(w.text()).toContain(locale === 'en' ? en.created : pt.created);
   },
 );
@@ -83,7 +92,7 @@ test('duplicate submits cannot create two rankings', async () => {
   const pending = deferred();
   mocks.create.mockReturnValue(pending.promise);
   const w = await render();
-  await w.get('input').setValue('Cinema');
+  await w.get('#ranking-name').setValue('Cinema');
   await w.get('form').trigger('submit');
   await w.get('form').trigger('submit');
   expect(mocks.create).toHaveBeenCalledTimes(1);
@@ -102,14 +111,14 @@ test('stale account response cannot display another account rankings', async () 
 });
 test('quota error preserves form and unknown result prevents blind retry', async () => {
   const w = await render();
-  await w.get('input').setValue('Cinema');
+  await w.get('#ranking-name').setValue('Cinema');
   mocks.create.mockRejectedValueOnce({
     response: { status: 409, data: { data: { code: 'ranking.creation_limit_reached' } } },
   });
   await w.get('form').trigger('submit');
   await flushPromises();
   expect(w.text()).toContain(en.errors.limitReached);
-  expect((w.get('input').element as HTMLInputElement).value).toBe('Cinema');
+  expect((w.get('#ranking-name').element as HTMLInputElement).value).toBe('Cinema');
   mocks.create.mockRejectedValueOnce(new Error('network'));
   await w.get('form').trigger('submit');
   await flushPromises();
@@ -129,12 +138,12 @@ test('session expiry clears rankings even when generation has not changed', asyn
 
 test('cancelled navigation preserves draft; confirming resolves the guarded navigation', async () => {
   const w = await render();
-  await w.get('input').setValue('Unsent name');
+  await w.get('#ranking-name').setValue('Unsent name');
   const decision = mocks.leave();
   await flushPromises();
   w.findComponent({ name: 'BaseConfirmDialog' }).vm.$emit('cancel');
   expect(await decision).toBe(false);
-  expect((w.get('input').element as HTMLInputElement).value).toBe('Unsent name');
+  expect((w.get('#ranking-name').element as HTMLInputElement).value).toBe('Unsent name');
   const next = mocks.leave();
   await flushPromises();
   w.findComponent({ name: 'BaseConfirmDialog' }).vm.$emit('ok');
@@ -147,7 +156,7 @@ test('verified inbox join resets the ranking cursor, supersedes stale pagination
   mocks.list.mockResolvedValueOnce({ items: [item], next_cursor: id });
   mocks.list.mockReturnValueOnce(page.promise);
   const w = await render();
-  await w.get('input').setValue('Keep this draft');
+  await w.get('#ranking-name').setValue('Keep this draft');
   await w
     .findAll('button')
     .find((b) => b.text() === en.more)!
@@ -164,7 +173,7 @@ test('verified inbox join resets the ranking cursor, supersedes stale pagination
   expect(mocks.list).toHaveBeenLastCalledWith(undefined, expect.any(AbortSignal));
   expect(w.text()).toContain('Fresh ranking');
   expect(w.text()).not.toContain(en.more);
-  expect((w.get('input').element as HTMLInputElement).value).toBe('Keep this draft');
+  expect((w.get('#ranking-name').element as HTMLInputElement).value).toBe('Keep this draft');
   page.resolve({ items: [{ ...item, name: 'Stale page' }], next_cursor: id });
   await flushPromises();
   expect(w.text()).not.toContain('Stale page');
@@ -183,7 +192,7 @@ test.each(['en', 'pt-BR'])(
       next_cursor: null,
     });
     const w = await render(locale);
-    expect(w.get(`a[href="/movies/collections/${id}"]`).text()).toBe('Cinema');
+    expect(w.get(`a[href="/movies/collections/${id}"] .mm-ranking-name`).text()).toBe('Cinema');
     expect(w.text()).toContain(labels.admission.APPROVAL);
     const selector = w
       .findAllComponents(BaseSelect)
@@ -193,13 +202,13 @@ test.each(['en', 'pt-BR'])(
       { value: 'OPEN', label: labels.admission.OPEN },
     ]);
     if (!selector) throw new Error('Missing admission control');
-    await w.get('input').setValue('Keep this draft');
+    await w.get('#ranking-name').setValue('Keep this draft');
     selector.vm.$emit('update:modelValue', 'APPROVAL');
     await w.get('form').trigger('submit');
     await flushPromises();
     expect(mocks.create).not.toHaveBeenCalled();
     expect(w.text()).toContain(labels.errors.admissionUnavailable);
-    expect((w.get('input').element as HTMLInputElement).value).toBe('Keep this draft');
+    expect((w.get('#ranking-name').element as HTMLInputElement).value).toBe('Keep this draft');
     selector.vm.$emit('update:modelValue', 'OPEN');
     mocks.create.mockResolvedValue({ ...item, admission: 'OPEN' });
     await w.get('form').trigger('submit');
@@ -212,18 +221,41 @@ test.each(['en', 'pt-BR'])(
   },
 );
 
+test.each(['en', 'pt-BR'])(
+  'membership quota is visible only after rejection (%s)',
+  async (locale) => {
+    const w = await render(locale);
+    const messages = locale === 'en' ? en : pt;
+    expect(w.text()).not.toContain(messages.errors.membershipLimitReached);
+    await w.get('#ranking-name').setValue('Cinema');
+    mocks.create.mockRejectedValueOnce({
+      response: { status: 409, data: { data: { code: 'ranking.membership_limit_reached' } } },
+    });
+    await w.get('form').trigger('submit');
+    await flushPromises();
+    expect(w.text()).toContain(messages.errors.membershipLimitReached);
+    expect((w.get('#ranking-name').element as HTMLInputElement).value).toBe('Cinema');
+    expect(w.text()).not.toContain(messages.errors.uncertain);
+  },
+);
 
-test.each(['en', 'pt-BR'])('membership quota is visible only after rejection (%s)', async (locale) => {
-  const w = await render(locale);
-  const messages = locale === 'en' ? en : pt;
-  expect(w.text()).not.toContain(messages.errors.membershipLimitReached);
-  await w.get('input').setValue('Cinema');
-  mocks.create.mockRejectedValueOnce({
-    response: { status: 409, data: { data: { code: 'ranking.membership_limit_reached' } } },
-  });
-  await w.get('form').trigger('submit');
+test('the collection cover and card body share one link; preference is a separate action', async () => {
+  mocks.list.mockResolvedValue({ items: [item], next_cursor: null });
+  const w = await render();
+  const card = w.get('.mm-ranking-card');
+  const link = card.get('a');
+  expect(link.attributes('href')).toBe(`/movies/collections/${id}`);
+  expect(link.find('.collection-cover').exists()).toBe(true);
+  expect(link.find('.mm-ranking-copy').exists()).toBe(true);
+  expect(link.find('button').exists()).toBe(false);
+  const star = card.get('button.mm-collection-favorite');
+  expect(star.attributes('aria-pressed')).toBe('false');
+  await star.trigger('click');
   await flushPromises();
-  expect(w.text()).toContain(messages.errors.membershipLimitReached);
-  expect((w.get('input').element as HTMLInputElement).value).toBe('Cinema');
-  expect(w.text()).not.toContain(messages.errors.uncertain);
+  expect(mocks.preferenceSet).toHaveBeenCalledWith(id);
+  expect(star.attributes('aria-pressed')).toBe('true');
+  await star.trigger('click');
+  await flushPromises();
+  expect(mocks.preferenceClear).toHaveBeenCalledOnce();
+  expect(star.attributes('aria-pressed')).toBe('false');
 });

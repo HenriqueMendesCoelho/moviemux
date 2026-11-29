@@ -41,5 +41,34 @@
   "leaveDraft": "Your unsaved collection name will be discarded.",
   "leavePending": "The request may still complete. Leaving does not cancel creation. Check your collections before submitting again.",
   "leave": "Leave form",
-  "stay": "Stay here"
+  "stay": "Stay here",
+  "invitations": "Invitations",
+  "setFavorite": "Set as preferred collection",
+  "removeFavorite": "Remove collection preference",
+  "preferenceError": "Could not save your preference. Try again.",
+  "searchCollections": "Search collections",
+  "filterCollections": "Filter",
+  "sortCollections": "Sort by",
+  "noMatchingCollections": "No loaded collections match these filters.",
+  "ownerRole": "Owner",
+  "memberRole": "Member",
+  "favoriteLabel": "Favorite",
+  "movieCount": "{count} movies",
+  "memberCount": "{count} members",
+  "directoryFilter": {
+    "ALL": "All",
+    "OWNED": "Owned",
+    "MEMBER": "Member of",
+    "PUBLIC": "Public",
+    "PRIVATE": "Private",
+    "ARCHIVED": "Archived"
+  },
+  "directorySort": {
+    "ACTIVITY": "Latest activity",
+    "NAME": "Name",
+    "CREATED": "Creation date"
+  },
+  "switchCollection": "Switch collection",
+  "pendingInvites": "Pending invitations: {count}",
+  "archivedQuotaHint": "Archived collections are read-only and still count toward your collection quota."
 }

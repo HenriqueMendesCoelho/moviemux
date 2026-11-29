@@ -18,5 +18,5 @@ export function isLegacyBoardPath(pathname: string): boolean {
 }
 
 export function signedInMovieLanding(legacyBoardAvailable: boolean): string {
-  return legacyBoardAvailable ? '/home' : COLLECTIONS_PATH;
+  return legacyBoardAvailable ? '/home' : COLLECTIONS_PATH + '/start';
 }
