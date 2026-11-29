@@ -214,7 +214,7 @@ def capture_account_tabs(page, locale, theme, width, name):
     account = labels[locale]["account"]
     if name == "profile":
         page.get_by_role("button", name=account["security"], exact=True).click()
-        expect(page.locator('input[autocomplete="current-password"]')).to_be_visible()
+        expect(page.locator(".mm-profile-panel").get_by_label(account["currentPassword"], exact=True)).to_be_visible()
         screenshot(page, locale, theme, width, "profile-security")
     elif name == "admin":
         page.get_by_role("button", name=account["allUsers"], exact=True).click()

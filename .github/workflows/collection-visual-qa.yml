@@ -48,35 +48,91 @@ jobs:
             qa-artifacts/collections/*.log
           if-no-files-found: warn
           retention-days: 7
-      - name: Upload Portuguese dark screenshots
+      - name: Upload Portuguese dark mobile screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: collection-visual-pt-BR-dark
-          path: qa-artifacts/collections/pt-BR-dark-*.png
+          name: collection-visual-pt-BR-dark-mobile
+          path: |
+            qa-artifacts/collections/pt-BR-dark-360-*.png
+            qa-artifacts/collections/pt-BR-dark-390-*.png
+            qa-artifacts/collections/pt-BR-dark-768-*.png
           if-no-files-found: warn
           retention-days: 7
-      - name: Upload Portuguese light screenshots
+      - name: Upload Portuguese dark desktop screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: collection-visual-pt-BR-light
-          path: qa-artifacts/collections/pt-BR-light-*.png
+          name: collection-visual-pt-BR-dark-desktop
+          path: |
+            qa-artifacts/collections/pt-BR-dark-1024-*.png
+            qa-artifacts/collections/pt-BR-dark-1440-*.png
+            qa-artifacts/collections/pt-BR-dark-1920-*.png
           if-no-files-found: warn
           retention-days: 7
-      - name: Upload English dark screenshots
+      - name: Upload Portuguese light mobile screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: collection-visual-en-dark
-          path: qa-artifacts/collections/en-dark-*.png
+          name: collection-visual-pt-BR-light-mobile
+          path: |
+            qa-artifacts/collections/pt-BR-light-360-*.png
+            qa-artifacts/collections/pt-BR-light-390-*.png
+            qa-artifacts/collections/pt-BR-light-768-*.png
           if-no-files-found: warn
           retention-days: 7
-      - name: Upload English light screenshots
+      - name: Upload Portuguese light desktop screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: collection-visual-en-light
-          path: qa-artifacts/collections/en-light-*.png
+          name: collection-visual-pt-BR-light-desktop
+          path: |
+            qa-artifacts/collections/pt-BR-light-1024-*.png
+            qa-artifacts/collections/pt-BR-light-1440-*.png
+            qa-artifacts/collections/pt-BR-light-1920-*.png
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload English dark mobile screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collection-visual-en-dark-mobile
+          path: |
+            qa-artifacts/collections/en-dark-360-*.png
+            qa-artifacts/collections/en-dark-390-*.png
+            qa-artifacts/collections/en-dark-768-*.png
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload English dark desktop screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collection-visual-en-dark-desktop
+          path: |
+            qa-artifacts/collections/en-dark-1024-*.png
+            qa-artifacts/collections/en-dark-1440-*.png
+            qa-artifacts/collections/en-dark-1920-*.png
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload English light mobile screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collection-visual-en-light-mobile
+          path: |
+            qa-artifacts/collections/en-light-360-*.png
+            qa-artifacts/collections/en-light-390-*.png
+            qa-artifacts/collections/en-light-768-*.png
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload English light desktop screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collection-visual-en-light-desktop
+          path: |
+            qa-artifacts/collections/en-light-1024-*.png
+            qa-artifacts/collections/en-light-1440-*.png
+            qa-artifacts/collections/en-light-1920-*.png
           if-no-files-found: warn
           retention-days: 7
