@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router';
 import { useRuntimeConfig } from '#imports';
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
 import BaseContainerMain from '~/core/components/BaseContainerMain.vue';
+import BaseIcon from '~/core/components/BaseIcon.vue';
 import RankingMemberRoster from '../components/RankingMemberRoster.vue';
 import RankingEntryRecovery from '../components/RankingEntryRecovery.vue';
 import RankingEntryCard from '../components/RankingEntryCard.vue';
@@ -38,6 +39,32 @@ const cursor = ref<string | null>(null);
 const loading = ref(false);
 const error = ref('');
 const selected = ref<RankingEntry | null>(null);
+const pane = ref<'catalog' | 'settings' | 'add'>('catalog');
+const settingsTab = ref<'general' | 'members' | 'integrations' | 'recovery'>('general');
+const filmHeading = ref<HTMLElement>();
+const catalogRegion = ref<HTMLElement>();
+
+async function switchPane(next: typeof pane.value) {
+  if (pane.value === next && !selected.value) return;
+  const started = epoch;
+  if (!(await allowInterruption()) || started !== epoch) return;
+  const previous = selected.value?.entry_id;
+  clearDetail();
+  pane.value = next;
+  if (next === 'catalog' && previous) {
+    await nextTick();
+    catalogRegion.value
+      ?.querySelector<HTMLElement>(`[data-entry-id="${previous}"] button`)
+      ?.focus();
+  }
+  if (next === 'settings') settingsTab.value = 'general';
+}
+async function switchSettings(next: typeof settingsTab.value) {
+  if (settingsTab.value === next) return;
+  if (!(await allowInterruption())) return;
+  settingsTab.value = next;
+}
+
 const rounds = ref<RankingRound[]>([]);
 const roundCursor = ref<number | null>(null);
 const detailLoading = ref(false);
@@ -397,6 +424,8 @@ async function load(more = false, replace = false) {
 }
 function reset() {
   epoch++;
+  pane.value = 'catalog';
+  settingsTab.value = 'general';
   visibilityState.value = 'idle';
   clearRepeatOwner();
   controller?.abort();
@@ -437,7 +466,11 @@ async function selectEntry(entry: RankingEntry, retry = false) {
   const started = epoch,
     current = selection;
   if (!(await allowInterruption(true)) || started !== epoch || current !== selection) return;
-  await open(entry);
+  pane.value = 'catalog';
+  const opened = open(entry);
+  await nextTick();
+  filmHeading.value?.focus();
+  await opened;
 }
 async function open(entry: RankingEntry, more = false, refresh = false) {
   if (more && detailLoading.value) return;
@@ -503,6 +536,8 @@ async function open(entry: RankingEntry, more = false, refresh = false) {
 }
 function invalidateScope() {
   epoch++;
+  pane.value = 'catalog';
+  settingsTab.value = 'general';
   visibilityState.value = 'idle';
   clearRepeatOwner();
   controller?.abort();
@@ -633,24 +668,54 @@ async function refreshAggregate() {
     <NuxtLink to="/movies/collections" class="mm-detail-back">{{
       t('rankingDetail.back')
     }}</NuxtLink>
-    <header>
-      <h1>
-        {{
-          rankingName === undefined
-            ? t('rankingDetail.title')
-            : rankingName || t('rankings.unnamed')
-        }}
-      </h1>
-      <p>{{ t('rankingOwnRating.intro') }}</p>
-      <p v-if="approvalAdmission">
-        <strong>{{ t('rankings.admission.APPROVAL') }}</strong
-        >: {{ t('rankings.approvalRequestsUnavailable') }}
-      </p>
-      <div v-if="canShareOpenLink && user.user.isLoged && !loading">
-        <button type="button" class="mm-button" :disabled="copyingOpenLink" @click="copyOpenLink">
-          {{ t('rankingDetail.copyOpenLink') }}
+    <header v-show="!selected" class="mm-collection-header">
+      <div class="mm-collection-title">
+        <span class="mm-eyebrow">{{ t('catalog.collection') }}</span>
+        <h1>
+          {{
+            rankingName === undefined
+              ? t('rankingDetail.title')
+              : rankingName || t('rankings.unnamed')
+          }}
+        </h1>
+      </div>
+      <div class="mm-collection-actions">
+        <button
+          v-if="canAdd && user.user.isLoged"
+          class="mm-button mm-button-primary"
+          type="button"
+          @click="switchPane('add')"
+        >
+          <BaseIcon name="plus" /> {{ t('catalog.addMovie') }}
         </button>
-        <p v-if="openLinkNotice" role="status">{{ t(`rankingDetail.${openLinkNotice}`) }}</p>
+        <button
+          v-if="rankingName !== undefined && user.user.isLoged"
+          type="button"
+          class="mm-button"
+          @click="switchPane('settings')"
+        >
+          {{ t('rankingDetail.settings') }}
+        </button>
+        <button
+          v-if="pane !== 'catalog'"
+          type="button"
+          class="mm-button"
+          @click="switchPane('catalog')"
+        >
+          {{ t('rankingDetail.catalog') }}
+        </button>
+      </div>
+      <div v-show="pane === 'settings'" class="mm-collection-notices">
+        <p v-if="approvalAdmission">
+          <strong>{{ t('rankings.admission.APPROVAL') }}</strong
+          >: {{ t('rankings.approvalRequestsUnavailable') }}
+        </p>
+        <div v-if="canShareOpenLink && user.user.isLoged && !loading">
+          <button type="button" class="mm-button" :disabled="copyingOpenLink" @click="copyOpenLink">
+            {{ t('rankingDetail.copyOpenLink') }}
+          </button>
+          <p v-if="openLinkNotice" role="status">{{ t(`rankingDetail.${openLinkNotice}`) }}</p>
+        </div>
       </div>
     </header>
     <p v-if="loading && !entries.length" role="status">{{ t('rankingDetail.loading') }}</p>
@@ -660,78 +725,115 @@ async function refreshAggregate() {
         {{ t('rankingDetail.retry') }}
       </button>
     </div>
-    <p v-else-if="!loading && !entries.length">{{ t('rankingDetail.empty') }}</p>
-    <p v-if="invitationUnavailable" role="alert">{{ t('rankingInvitationIssuer.unavailable') }}</p>
-    <RankingInvitationIssuer
-      v-if="canInvite && user.user.isLoged"
-      class="mm-detail-issuer"
-      :ranking-id="rankingId"
-      :can-invite="canInvite"
-      @access-lost="lostInvitationAccess"
-    />
-    <RankingMemberRoster
-      v-if="rankingName !== undefined && user.user.isLoged"
-      :ranking-id="rankingId"
-      :block-write="
-        recoveryState !== 'idle' ||
-        pickerInteraction !== 'idle' ||
-        repeatSettingsState !== 'idle' ||
-        visibilityState !== 'idle' ||
-        newRoundState !== 'idle' ||
-        interactions.size > 0
-      "
-      @interaction="rosterState = $event"
-      @session-lost="lostProtectedSession"
-    />
-    <RankingVisibilitySettings
-      v-if="rankingName !== undefined && user.user.isLoged"
-      :ranking-id="rankingId"
-      :block-write="
-        rosterState !== 'idle' ||
-        recoveryState !== 'idle' ||
-        hasRepeatRequest() ||
-        hasRatingRequest() ||
-        pickerInteraction === 'pending'
-      "
-      @scope-lost="lostRepeatOwner"
-      @interaction="visibilityState = $event"
-    />
-    <RankingIntegrationsSettings
-      v-if="rankingName !== undefined && user.user.isLoged"
-      :ranking-id="rankingId"
-    />
-    <RankingRepeatedRoundsSettings
-      v-if="rankingName !== undefined && user.user.isLoged"
-      :ranking-id="rankingId"
-      :revision="repeatPolicyRevision"
-      :block-write="
-        rosterState !== 'idle' ||
-        recoveryState !== 'idle' ||
-        newRoundState !== 'idle' ||
-        visibilityState !== 'idle' ||
-        hasRatingRequest() ||
-        pickerInteraction === 'pending'
-      "
-      @settings="rememberRepeatSettings"
-      @scope-lost="lostRepeatOwner"
-      @interaction="repeatSettingsState = $event"
-    />
-    <p v-if="pickerNotice" role="alert">{{ t(`rankingTmdbPicker.${pickerNotice}`) }}</p>
-    <RankingCatalogPicker
-      v-if="canAdd && user.user.isLoged"
-      :key="pickerEpoch"
-      class="mm-detail-picker"
-      :ranking-id="rankingId"
-      :can-add="canAdd"
-      :provider-enabled="pickerEnabled"
-      @imported="refreshAfterImport"
-      @scope-lost="lostPickerAccess"
-      @interaction="markPickerInteraction"
-    />
+    <p v-else-if="!loading && !entries.length && pane === 'catalog'">
+      {{ t('rankingDetail.empty') }}
+    </p>
+    <div v-show="pane === 'settings' && !selected" class="mm-collection-settings">
+      <nav class="mm-settings-tabs" :aria-label="t('rankingDetail.settings')">
+        <button
+          v-for="tab in ['general', 'members', 'integrations', 'recovery'] as const"
+          :key="tab"
+          class="mm-button"
+          type="button"
+          :aria-pressed="settingsTab === tab"
+          @click="switchSettings(tab)"
+        >
+          {{ t('rankingDetail.tab_' + tab) }}
+        </button>
+      </nav>
+      <section v-show="settingsTab === 'members'" class="mm-settings-section">
+        <p v-if="invitationUnavailable" role="alert">
+          {{ t('rankingInvitationIssuer.unavailable') }}
+        </p>
+        <RankingInvitationIssuer
+          v-if="canInvite && user.user.isLoged"
+          class="mm-detail-issuer"
+          :ranking-id="rankingId"
+          :can-invite="canInvite"
+          @access-lost="lostInvitationAccess"
+        />
+        <RankingMemberRoster
+          v-if="rankingName !== undefined && user.user.isLoged"
+          :ranking-id="rankingId"
+          :block-write="
+            recoveryState !== 'idle' ||
+            pickerInteraction !== 'idle' ||
+            repeatSettingsState !== 'idle' ||
+            visibilityState !== 'idle' ||
+            newRoundState !== 'idle' ||
+            interactions.size > 0
+          "
+          @interaction="rosterState = $event"
+          @session-lost="lostProtectedSession"
+        />
+      </section>
+      <section v-show="settingsTab === 'general'" class="mm-settings-section">
+        <RankingVisibilitySettings
+          v-if="rankingName !== undefined && user.user.isLoged"
+          :ranking-id="rankingId"
+          :block-write="
+            rosterState !== 'idle' ||
+            recoveryState !== 'idle' ||
+            hasRepeatRequest() ||
+            hasRatingRequest() ||
+            pickerInteraction === 'pending'
+          "
+          @scope-lost="lostRepeatOwner"
+          @interaction="visibilityState = $event"
+        />
+      </section>
+      <section v-show="settingsTab === 'integrations'" class="mm-settings-section">
+        <RankingIntegrationsSettings
+          v-if="rankingName !== undefined && user.user.isLoged"
+          :ranking-id="rankingId"
+        />
+      </section>
+      <section v-show="settingsTab === 'general'" class="mm-settings-section">
+        <RankingRepeatedRoundsSettings
+          v-if="rankingName !== undefined && user.user.isLoged"
+          :ranking-id="rankingId"
+          :revision="repeatPolicyRevision"
+          :block-write="
+            rosterState !== 'idle' ||
+            recoveryState !== 'idle' ||
+            newRoundState !== 'idle' ||
+            visibilityState !== 'idle' ||
+            hasRatingRequest() ||
+            pickerInteraction === 'pending'
+          "
+          @settings="rememberRepeatSettings"
+          @scope-lost="lostRepeatOwner"
+          @interaction="repeatSettingsState = $event"
+        />
+      </section>
+    </div>
+    <section v-show="pane === 'add' && !selected" class="mm-add-panel">
+      <h2>{{ t('catalog.addMovie') }}</h2>
+      <p v-if="pickerNotice" role="alert">{{ t(`rankingTmdbPicker.${pickerNotice}`) }}</p>
+      <RankingCatalogPicker
+        v-if="canAdd && user.user.isLoged"
+        :key="pickerEpoch"
+        class="mm-detail-picker"
+        :ranking-id="rankingId"
+        :can-add="canAdd"
+        :provider-enabled="pickerEnabled"
+        @imported="refreshAfterImport"
+        @scope-lost="lostPickerAccess"
+        @interaction="markPickerInteraction"
+      />
+    </section>
     <div class="mm-detail-layout">
-      <section :aria-label="t('rankingDetail.catalog')" :aria-busy="loading">
+      <section
+        v-show="pane === 'catalog' && !selected"
+        ref="catalogRegion"
+        :aria-label="t('rankingDetail.catalog')"
+        :aria-busy="loading"
+      >
+        <header class="mm-section-header">
+          <h2>{{ t('catalog.allMovies') }}</h2>
+        </header>
         <ul class="mm-detail-catalog">
-          <li v-for="entry in entries" :key="entry.entry_id">
+          <li v-for="entry in entries" :key="entry.entry_id" :data-entry-id="entry.entry_id">
             <RankingEntryCard
               :entry="entry"
               :selected="selected?.entry_id === entry.entry_id"
@@ -739,9 +841,18 @@ async function refreshAggregate() {
             />
           </li>
         </ul>
-        <button v-if="cursor" class="mm-button" :disabled="loading" @click="load(true)">
-          {{ t('rankingDetail.more') }}
-        </button>
+        <div v-if="cursor" class="mm-collection-more">
+          <button class="mm-button" :disabled="loading" @click="load(true)">
+            {{ t('rankingDetail.more') }}
+          </button>
+        </div>
+      </section>
+      <section
+        v-show="
+          (pane === 'settings' && settingsTab === 'recovery') || (pane === 'catalog' && !!selected)
+        "
+        class="mm-recovery-panel"
+      >
         <RankingEntryRecovery
           v-if="recoveryGrant.includes('REMOVE_') && user.user.isLoged"
           :key="recoveryGrant"
@@ -776,7 +887,20 @@ async function refreshAggregate() {
         :aria-busy="detailLoading"
         :aria-label="t('rankingDetail.rounds')"
       >
-        <h2>{{ entryTitle(selected, locale, t('rankingDetail.untitled')) }}</h2>
+        <button type="button" class="mm-button mm-back-film" @click="switchPane('catalog')">
+          {{ t('rankingDetail.backToFilms') }}
+        </button>
+        <div class="mm-film-heading">
+          <div class="mm-film-poster">
+            <RankingEntryCard :entry="selected" :selected="false" poster-only />
+          </div>
+          <div class="mm-film-title">
+            <span class="mm-eyebrow">{{ rankingName || t('rankings.unnamed') }}</span>
+            <h2 ref="filmHeading" tabindex="-1">
+              {{ entryTitle(selected, locale, t('rankingDetail.untitled')) }}
+            </h2>
+          </div>
+        </div>
         <p v-if="detailLoading" role="status">{{ t('rankingDetail.loading') }}</p>
         <div v-if="detailError" role="alert">
           <p>{{ t(`rankingDetail.${detailError}`) }}</p>
@@ -866,8 +990,8 @@ async function refreshAggregate() {
 }
 .mm-detail-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
   align-items: start;
 }
 .mm-detail-catalog,
@@ -877,6 +1001,100 @@ async function refreshAggregate() {
   margin: 0;
   display: grid;
   gap: 12px;
+}
+.mm-detail-catalog {
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 28px 20px;
+}
+.mm-collection-more {
+  display: flex;
+  justify-content: center;
+  padding: 24px 0;
+}
+.mm-collection-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  margin: 12px 0 30px;
+  flex-wrap: wrap;
+}
+.mm-collection-title h1 {
+  margin: 6px 0 0;
+  font-size: clamp(1.75rem, 4vw, 2.65rem);
+}
+.mm-collection-actions,
+.mm-settings-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.mm-collection-notices {
+  flex-basis: 100%;
+}
+.mm-collection-settings,
+.mm-add-panel {
+  margin: 0 auto 30px;
+  width: min(100%, 56rem);
+}
+.mm-settings-tabs {
+  padding: 0 0 24px;
+  border-bottom: 1px solid var(--mm-border);
+  margin-bottom: 24px;
+}
+.mm-settings-tabs button[aria-pressed='true'] {
+  color: var(--mm-link);
+  border-color: var(--mm-link);
+}
+.mm-settings-section {
+  display: grid;
+  gap: 22px;
+  margin-bottom: 22px;
+}
+.mm-recovery-panel {
+  order: 2;
+}
+.mm-detail-panel {
+  order: 1;
+}
+.mm-back-film {
+  margin-bottom: 24px;
+}
+.mm-film-heading {
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 4vw, 40px);
+  margin-bottom: 28px;
+}
+.mm-film-poster {
+  width: clamp(105px, 24vw, 200px);
+  flex-shrink: 0;
+}
+.mm-film-poster :deep(.mm-entry-copy) {
+  display: none;
+}
+.mm-film-title {
+  min-width: 0;
+}
+.mm-film-title h2 {
+  margin: 8px 0 0;
+  font-size: clamp(1.65rem, 4vw, 3rem);
+}
+@media (max-width: 600px) {
+  .mm-detail-catalog {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 12px;
+  }
+  .mm-collection-header {
+    align-items: flex-start;
+  }
+  .mm-collection-actions {
+    width: 100%;
+  }
+  .mm-film-heading {
+    align-items: flex-start;
+  }
 }
 .mm-detail-exact {
   color: var(--mm-muted);
@@ -889,9 +1107,7 @@ async function refreshAggregate() {
   background: var(--mm-surface);
   overflow-wrap: anywhere;
 }
-.mm-detail-panel h2 {
-  margin-top: 0;
-}
+
 .mm-detail-rounds li {
   border-top: 1px solid var(--mm-border);
   padding-top: 12px;

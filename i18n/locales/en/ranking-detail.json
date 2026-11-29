@@ -32,5 +32,11 @@
   "openLinkCopied": "Join link copied.",
   "openLinkCopyError": "Could not copy the join link. Try again.",
   "legacyLinkUnavailable": "This link is unavailable.",
-  "legacyHistoryMoved": "Your previous history is now in Collections."
+  "legacyHistoryMoved": "Your previous history is now in Collections.",
+  "settings": "Settings",
+  "tab_general": "General",
+  "tab_members": "Members and invites",
+  "tab_integrations": "Integrations",
+  "tab_recovery": "Removed movies",
+  "backToFilms": "Back to movies"
 }

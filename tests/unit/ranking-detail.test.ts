@@ -348,7 +348,7 @@ test('issuer scope failure clears stale data before auth refresh and never resto
   expect(w.findComponent(Issuer).exists()).toBe(false);
 });
 
-test('catalog cards retain focus while selecting contextual entry and update selected state', async () => {
+test('catalog selection opens a separate film view and moves focus to the title', async () => {
   const second = { ...entry, entry_id: other, english_title: 'Second title', runtime: 96 };
   mocks.entries.mockResolvedValueOnce({ items: [entry, second], next_cursor: null });
   await render('en', document.body);
@@ -360,7 +360,8 @@ test('catalog cards retain focus while selecting contextual entry and update sel
   (button.element as HTMLElement).focus();
   await button.trigger('click');
   await flushPromises();
-  expect(document.activeElement).toBe(button.element);
+  expect(document.activeElement).toBe(w.get('.mm-detail-panel h2').element);
+  expect(w.get('.mm-detail-catalog').isVisible()).toBe(false);
   expect(button.attributes('aria-pressed')).toBe('true');
   expect(cards[0]!.get('button').attributes('aria-pressed')).toBe('false');
   expect(mocks.rounds).toHaveBeenLastCalledWith(id, other, undefined, expect.any(AbortSignal));
@@ -698,4 +699,39 @@ test('ADD without READ does not open a collection picker or leak its title', asy
   expect(page.findComponent(Picker).exists()).toBe(false);
   expect(mocks.entries).not.toHaveBeenCalled();
   expect(page.text()).not.toContain('Authorized ranking');
+});
+
+test('collection catalog is the default view; settings are separate and film back restores the catalog', async () => {
+  await render('en', document.body);
+  const catalog = w.get('.mm-detail-catalog');
+  expect(catalog.isVisible()).toBe(true);
+  expect(w.get('.mm-collection-settings').isVisible()).toBe(false);
+  expect(w.get('.mm-add-panel').isVisible()).toBe(false);
+  await w
+    .findAll('button')
+    .find((b) => b.text() === 'Settings')!
+    .trigger('click');
+  await flushPromises();
+  expect(w.get('.mm-collection-settings').isVisible()).toBe(true);
+  expect(catalog.isVisible()).toBe(false);
+  await w
+    .findAll('button')
+    .find((b) => b.text() === 'Integrations')!
+    .trigger('click');
+  await flushPromises();
+  expect(w.get('.mm-settings-tabs button[aria-pressed="true"]').text()).toBe('Integrations');
+  await w
+    .findAll('button')
+    .find((b) => b.text() === 'Collection entries')!
+    .trigger('click');
+  await flushPromises();
+  expect(catalog.isVisible()).toBe(true);
+  await w.getComponent(Card).get('button').trigger('click');
+  await flushPromises();
+  expect(catalog.isVisible()).toBe(false);
+  expect(w.get('.mm-detail-panel').isVisible()).toBe(true);
+  await w.get('.mm-back-film').trigger('click');
+  await flushPromises();
+  expect(catalog.isVisible()).toBe(true);
+  expect(w.find('.mm-detail-panel').exists()).toBe(false);
 });

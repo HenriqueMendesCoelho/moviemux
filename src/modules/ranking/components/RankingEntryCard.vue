@@ -6,7 +6,7 @@ import BaseSkeleton from '~/core/components/BaseSkeleton.vue';
 import { tmdbImageUrl, tmdbPosterSrcset } from '~/modules/movie/utils/MovieStateUtils';
 import { entryTitle, type RankingEntry } from '../services/RankingCatalogService';
 
-const props = defineProps<{ entry: RankingEntry; selected: boolean }>();
+const props = defineProps<{ entry: RankingEntry; selected: boolean; posterOnly?: boolean }>();
 const emit = defineEmits<{ select: [] }>();
 const { locale, t } = useI18n();
 const titleId = useId(),
@@ -76,13 +76,16 @@ const runtime = computed(() => {
 });
 </script>
 <template>
-  <button
+  <component
+    :is="posterOnly ? 'div' : 'button'"
     class="mm-ranking-entry-card"
-    type="button"
-    :aria-pressed="selected"
-    :aria-labelledby="titleId"
-    :aria-describedby="year || runtime ? metaId : undefined"
-    @click="emit('select')"
+    :type="posterOnly ? undefined : 'button'"
+    :aria-pressed="posterOnly ? undefined : selected"
+    :aria-labelledby="posterOnly ? undefined : titleId"
+    :aria-describedby="!posterOnly && (year || runtime) ? metaId : undefined"
+    :aria-hidden="posterOnly ? true : undefined"
+    :class="{ 'mm-entry-hero': posterOnly }"
+    @click="!posterOnly && emit('select')"
   >
     <span class="mm-entry-poster" aria-hidden="true">
       <img
@@ -90,9 +93,9 @@ const runtime = computed(() => {
         :key="poster"
         :src="poster"
         :srcset="srcset"
-        sizes="52px"
-        width="52"
-        height="78"
+        sizes="(max-width: 600px) 45vw, (max-width: 1000px) 24vw, 190px"
+        width="185"
+        height="278"
         alt=""
         loading="lazy"
         decoding="async"
@@ -110,7 +113,7 @@ const runtime = computed(() => {
         >🎬</span
       >
     </span>
-    <span class="mm-entry-copy">
+    <span v-if="!posterOnly" class="mm-entry-copy">
       <strong :id="titleId">{{ title }}</strong>
       <span v-if="year || runtime" :id="metaId" class="mm-entry-meta">
         <span v-if="year">{{ year }}</span>
@@ -118,28 +121,30 @@ const runtime = computed(() => {
         <span v-if="runtime">{{ runtime }}</span>
       </span>
     </span>
-  </button>
+  </component>
 </template>
 <style scoped>
 .mm-ranking-entry-card {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
-  align-items: center;
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
   width: 100%;
   min-width: 0;
-  min-height: 98px;
-  padding: 9px 12px;
-  border: 1px solid var(--mm-border);
-  border-radius: 16px;
-  background: var(--mm-surface);
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
   color: var(--mm-text);
   cursor: pointer;
   text-align: start;
 }
 .mm-ranking-entry-card[aria-pressed='true'] {
-  border-color: #00f6ff;
-  box-shadow: inset 3px 0 #00f6ff;
+  outline: 2px solid var(--mm-accent);
+  outline-offset: 4px;
+}
+.mm-entry-hero {
+  cursor: default;
 }
 .mm-ranking-entry-card:focus-visible {
   outline: 2px solid var(--mm-focus-ring);
@@ -148,10 +153,10 @@ const runtime = computed(() => {
 .mm-entry-poster {
   position: relative;
   display: block;
-  width: 52px;
-  height: 78px;
+  width: 100%;
+  aspect-ratio: 2 / 3;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: 14px;
   background: var(--mm-raised);
 }
 .mm-entry-poster img {
@@ -159,6 +164,7 @@ const runtime = computed(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 180ms ease;
 }
 .mm-entry-poster-loading {
   position: absolute;
@@ -169,9 +175,26 @@ const runtime = computed(() => {
   height: 100%;
   place-items: center;
 }
+.mm-ranking-entry-card:hover .mm-entry-poster img {
+  transform: scale(1.04);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mm-entry-poster img {
+    transition: none;
+  }
+}
 .mm-entry-copy {
   min-width: 0;
   overflow-wrap: anywhere;
+  padding: 0 2px 4px;
+}
+.mm-entry-copy strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.95rem;
+  line-height: 1.4;
 }
 .mm-entry-meta {
   display: flex;
@@ -179,5 +202,6 @@ const runtime = computed(() => {
   gap: 0 7px;
   color: var(--mm-muted);
   margin-top: 4px;
+  font-size: 0.8rem;
 }
 </style>
