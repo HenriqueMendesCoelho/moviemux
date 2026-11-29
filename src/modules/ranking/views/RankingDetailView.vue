@@ -13,6 +13,7 @@ import RankingInvitationIssuer from '../components/RankingInvitationIssuer.vue';
 import RankingCatalogPicker from '../components/RankingCatalogPicker.vue';
 import type { ImportReceipt } from '../services/RankingTmdbPickerService';
 import RankingVisibilitySettings from '../components/RankingVisibilitySettings.vue';
+import RankingIntegrationsSettings from '../components/RankingIntegrationsSettings.vue';
 import RankingRepeatedRoundsSettings from '../components/RankingRepeatedRoundsSettings.vue';
 import RankingNewRoundForm from '../components/RankingNewRoundForm.vue';
 import type { CreatedRound, RoundCreationIntent } from '../services/RankingRepeatedRoundService';
@@ -694,6 +695,10 @@ async function refreshAggregate() {
       "
       @scope-lost="lostRepeatOwner"
       @interaction="visibilityState = $event"
+    />
+    <RankingIntegrationsSettings
+      v-if="rankingName !== undefined && user.user.isLoged"
+      :ranking-id="rankingId"
     />
     <RankingRepeatedRoundsSettings
       v-if="rankingName !== undefined && user.user.isLoged"

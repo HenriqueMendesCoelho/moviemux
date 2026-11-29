@@ -1,0 +1,20 @@
+{
+  "title": "Integrações",
+  "hint": "Envie as atualizações desta coleção ao seu canal do Discord. Quem estiver no canal poderá ver notas reveladas. Notas ocultas continuam ocultas. Substituir o webhook afeta mensagens futuras.",
+  "connected": "Discord conectado",
+  "disconnected": "Discord não conectado",
+  "webhook": "URL do webhook do Discord",
+  "connect": "Conectar Discord",
+  "replace": "Substituir webhook",
+  "disconnect": "Desconectar Discord",
+  "disconnectHint": "As atualizações futuras serão interrompidas. Mensagens já publicadas no Discord não serão apagadas.",
+  "saved": "Integração com Discord salva.",
+  "disconnectedNotice": "Integração com Discord desconectada.",
+  "invalid": "Digite uma URL válida de webhook do Discord.",
+  "archived": "Coleções arquivadas são somente leitura.",
+  "unavailable": "A configuração da integração está indisponível. Entre em contato com o administrador da instância.",
+  "unknown": "Não foi possível confirmar a alteração. Verifique a conexão antes de editar novamente.",
+  "checked": "Status da conexão verificado. Uma substituição não confirmada não permite identificar qual webhook está salvo.",
+  "readFailed": "Não foi possível verificar a conexão.",
+  "check": "Verificar conexão"
+}

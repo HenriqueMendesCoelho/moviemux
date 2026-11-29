@@ -22,7 +22,9 @@ import rankingMemberRoster from './en/ranking-member-roster.json';
 import rankingEntryRecovery from './en/ranking-entry-recovery.json';
 import rankingVisibility from './en/ranking-visibility.json';
 import rankingRatingCopy from './en/ranking-rating-copy.json';
+import rankingIntegrations from './en/ranking-integrations.json';
 export default {
+  rankingIntegrations,
   rankingRatingCopy,
   manualCatalog,
   rankingCatalogPicker,

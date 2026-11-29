@@ -1,0 +1,20 @@
+{
+  "title": "Integrations",
+  "hint": "Send updates from this collection to its Discord channel. Anyone in that channel may see revealed ratings. Hidden ratings stay hidden. Replacing the webhook affects future messages.",
+  "connected": "Discord connected",
+  "disconnected": "Discord not connected",
+  "webhook": "Discord webhook URL",
+  "connect": "Connect Discord",
+  "replace": "Replace webhook",
+  "disconnect": "Disconnect Discord",
+  "disconnectHint": "Future updates will stop. Previously posted Discord messages will not be erased.",
+  "saved": "Discord integration saved.",
+  "disconnectedNotice": "Discord integration disconnected.",
+  "invalid": "Enter a valid Discord webhook URL.",
+  "archived": "Archived collections are read-only.",
+  "unavailable": "Integration configuration is unavailable. Contact the instance administrator.",
+  "unknown": "The change could not be confirmed. Check the connection status before editing again.",
+  "checked": "Connection status checked. An unconfirmed replacement cannot identify which webhook is stored.",
+  "readFailed": "Connection status could not be checked.",
+  "check": "Check connection"
+}
