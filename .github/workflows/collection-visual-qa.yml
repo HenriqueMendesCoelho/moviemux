@@ -38,11 +38,45 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Capture and exercise isolated collection pages
         run: python scripts/qa/collection-visual-qa.py
-      - name: Upload evidence even on failure
+      - name: Upload QA report and server logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: collection-visual-qa
-          path: qa-artifacts/collections/
+          name: collection-visual-report
+          path: |
+            qa-artifacts/collections/report.json
+            qa-artifacts/collections/*.log
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload Portuguese dark screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collection-visual-pt-BR-dark
+          path: qa-artifacts/collections/pt-BR-dark-*.png
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload Portuguese light screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collection-visual-pt-BR-light
+          path: qa-artifacts/collections/pt-BR-light-*.png
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload English dark screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collection-visual-en-dark
+          path: qa-artifacts/collections/en-dark-*.png
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload English light screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collection-visual-en-light
+          path: qa-artifacts/collections/en-light-*.png
           if-no-files-found: warn
           retention-days: 7

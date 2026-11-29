@@ -99,7 +99,7 @@ def block_external(route):
 def open_page(page, path, target):
     response = page.goto(ORIGIN + path, wait_until="domcontentloaded")
     assert response is not None and response.ok, f"{path}: {response.status if response else 'no response'}"
-    expect(page.locator(target).first).to_be_visible(timeout=15000)
+    expect(page.locator(target).first).to_be_visible(timeout=10000)
     page.evaluate("document.fonts.ready")
 
 
@@ -111,7 +111,8 @@ def screenshot(page, locale, theme, width, name):
     )
     results.append({"locale": locale, "theme": theme, "width": width, "page": name, **dims})
     fn = OUT / f"{locale}-{theme}-{width}-{name}.png"
-    page.screenshot(path=str(fn), full_page=True, animations="disabled")
+    full_page = name not in ("home", "discover-reference") or width in (390, 1440)
+    page.screenshot(path=str(fn), full_page=full_page, animations="disabled", timeout=10000)
     assert dims["document"] <= width + 2, f"Horizontal overflow: {name}/{locale}/{theme}/{width}: {dims}"
     assert dims["body"] <= width + 2, f"Body overflow: {name}/{locale}/{theme}/{width}: {dims}"
     assert dims["actualLocale"] == locale, f"Unexpected locale: {dims}"
@@ -130,7 +131,7 @@ def exercise_flow(page, locale):
     first = page.locator(".mm-poster-grid .mm-poster-card a").first
     film_href = first.get_attribute("href")
     first.click()
-    expect(page.locator(".mm-own-rating")).to_be_visible(timeout=15000)
+    expect(page.locator(".mm-own-rating")).to_be_visible(timeout=10000)
     page.get_by_role("button", name=labels[locale]["rating_edit"], exact=True).click()
     page.locator(".mm-score-option").filter(has_text="9").click()
     page.get_by_role("button", name=labels[locale]["rating_save"], exact=True).click()
@@ -163,6 +164,9 @@ try:
                         {"name": "theme", "value": theme, "url": ORIGIN},
                     ])
                     page = context.new_page()
+                    page.set_default_timeout(12000)
+                    page.set_default_navigation_timeout(18000)
+                    print(f"QA {locale}/{theme}/{width}", flush=True)
                     start_errors = len(errors)
                     page.on("pageerror", lambda e: errors.append(str(e)))
                     page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
@@ -172,7 +176,7 @@ try:
                         page.locator('input[type="email"]').first.fill("demo@moviemux.test")
                         page.locator('input[type="password"]').first.fill("fictional-test-only")
                         page.get_by_role("button", name=labels[locale]["sign_in"], exact=True).click()
-                        expect(page.locator(".mm-poster-card").first).to_be_visible(timeout=15000)
+                        expect(page.locator(".mm-poster-card").first).to_be_visible(timeout=10000)
                         assert page.url.endswith(HOME)
                         if theme == "dark" and width == 1440:
                             try:
@@ -184,6 +188,7 @@ try:
                             try:
                                 open_page(page, path, target)
                                 screenshot(page, locale, theme, width, name)
+                                print(f"  captured {name}", flush=True)
                             except Exception as exc:
                                 results.append({"locale": locale, "theme": theme, "width": width, "page": name, "error": str(exc)})
                                 page.screenshot(path=str(OUT / f"{locale}-{theme}-{width}-{name}-failure.png"), full_page=True)
