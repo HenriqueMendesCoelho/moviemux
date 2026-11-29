@@ -7,6 +7,7 @@ import { protectedBody, turnstileAction } from '../utils/turnstile';
 import { revokeSession } from '../utils/session-registry';
 import { boundedBody } from '../utils/body';
 import { collectionContractPath } from '../utils/collection-contract-path';
+import { collectionIntegrationOperation, invalidCollectionIntegration } from '../utils/collection-integrations';
 import {
   ensureRepeatedRoundReadBodyless,
   invalidRepeatedRoundRequest,
@@ -73,6 +74,7 @@ export default defineEventHandler(async (event) => {
   const catalogPicker = catalogPickerOperation(logical, method);
   const manualCatalog = manualCatalogOperation(path, method);
   const registration = registrationOperation(path, method);
+  const integration = collectionIntegrationOperation(logical, method);
   // Nitro's portable event also proxies its underlying H3 node context.
   const native = (event as typeof event & Partial<Pick<H3Event, 'node'>>).node;
   const rawUrl = native?.req.originalUrl ?? native?.req.url;
@@ -128,7 +130,7 @@ export default defineEventHandler(async (event) => {
       roster ||
       catalogPicker ||
       manualCatalog ||
-      registration) &&
+      registration || integration) &&
     rawUrl !== undefined &&
     rawUrl.split('?', 1)[0] !== `/api${path}`
   )
@@ -142,7 +144,7 @@ export default defineEventHandler(async (event) => {
     roster ||
     catalogPicker ||
     manualCatalog ||
-    registration
+    registration || integration
       ? (rawUrl ?? event.url.href)
       : event.url.href;
   const queryAt = querySource.indexOf('?');
@@ -235,7 +237,10 @@ export default defineEventHandler(async (event) => {
   )
     throw createError({ status: 415, message: 'Unsupported request type' });
   let body: string | undefined;
-  if (registration && registrationBodyless(registration)) {
+  if (integration) {
+    try { body = await boundedBody(event, integration === 'configure' ? 512 : 0, true); }
+    catch { invalidCollectionIntegration(); }
+  } else if (registration && registrationBodyless(registration)) {
     body = undefined;
   } else if (registration && registration !== 'signup') {
     try {
@@ -302,7 +307,7 @@ export default defineEventHandler(async (event) => {
       contentType,
       token: session?.secure.accessToken,
     });
-    if (registration?.startsWith('admin-') && !isActiveSession(session))
+    if ((integration || registration?.startsWith('admin-')) && !isActiveSession(session))
       throw createError({ status: 401, message: 'Session expired' });
     setResponseStatus(event, result.status);
     if (result.rawJson !== undefined) {

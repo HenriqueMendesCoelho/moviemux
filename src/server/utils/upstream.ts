@@ -1,4 +1,5 @@
 import { createError, useRuntimeConfig } from 'nuxt/server';
+import { collectionIntegrationOperation, collectionIntegrationResponse, collectionIntegrationError, invalidCollectionIntegration } from './collection-integrations';
 import {
   invalidLegacyFilmLink,
   legacyFilmResolverPath,
@@ -139,6 +140,7 @@ export function allowedApiPath(path: string, method: string): boolean {
   path = collectionContractPath(path);
   if (path.includes('..') || path.includes('\\') || /%(?:2f|5c|2e|25)/i.test(path)) return false;
   return (
+    Boolean(collectionIntegrationOperation(path, method)) ||
     Boolean(registrationOperation(path, method)) ||
     Boolean(manualCatalogOperation(path, method)) ||
     legacyFilmResolverPath(path, method) ||
@@ -171,6 +173,10 @@ export function assertRankingReadQuery(
   rawQuery?: string,
 ): void {
   pathname = collectionContractPath(pathname);
+  if (collectionIntegrationOperation(pathname, method)) {
+    if (query.size || hasQueryDelimiter) invalidCollectionIntegration();
+    return;
+  }
   if (legacyFilmResolverPath(pathname, method)) {
     if (hasQueryDelimiter || query.size) invalidLegacyFilmLink();
     return;
@@ -474,10 +480,13 @@ export async function upstreamRequest(
   const roster = memberRosterOperation(pathname, options.method);
   const recovery = recoveryDirectoryOperation(pathname, options.method);
   const removal = entryRemovalOperation(path, options.method);
+  const integration = collectionIntegrationOperation(pathname, options.method);
   if (!response.ok) {
     // Only a verified code may cross the boundary, never upstream messages or other fields.
     const operation = rankingTmdbOperation(path, options.method);
-    const code = registration
+    const code = integration
+      ? collectionIntegrationError(integration, response.status, text)
+      : registration
       ? registrationError(registration, response.status, text)
       : manualCatalog
         ? manualCatalogUpstreamError(manualCatalog, response.status, text)
@@ -512,6 +521,7 @@ export async function upstreamRequest(
             : 'API request failed',
     });
   }
+  if (integration) return collectionIntegrationResponse(integration, response.status, text);
   if (registration && registration !== 'signup')
     return registrationResponse(registration, response.status, text, options.body, path);
   if (manualCatalog) return manualCatalogUpstreamResponse(manualCatalog, response.status, text);

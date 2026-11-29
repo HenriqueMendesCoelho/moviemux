@@ -1,4 +1,5 @@
 import { createError } from 'nuxt/server';
+import { collectionIntegrationBody, collectionIntegrationOperation } from './collection-integrations';
 import { collectionContractPath } from './collection-contract-path';
 import { catalogPickerOperation, rankingCatalogPickerBody } from './ranking-catalog-picker';
 import { rankingTmdbBody, rankingTmdbOperation } from './ranking-tmdb-contract';
@@ -19,6 +20,8 @@ export function rankingRequestBody(
   contentType: string | undefined,
 ): string | undefined {
   path = collectionContractPath(path);
+  const integration = collectionIntegrationOperation(path, method);
+  if (integration) return collectionIntegrationBody(integration, body, contentType);
   const roster = memberRosterOperation(path, method);
   if (roster) return memberRosterBody(roster, body, contentType);
   const removal = entryRemovalOperation(path, method);
