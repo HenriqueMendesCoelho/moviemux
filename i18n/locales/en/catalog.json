@@ -267,5 +267,6 @@
   "nextRecent": "Next recent movies",
   "collectionNoMatches": "No movies match these filters.",
   "compactView": "Compact view",
-  "comfortableView": "Comfortable view"
+  "comfortableView": "Comfortable view",
+  "collectionChanged": "The collection changed while you were browsing. Refresh to sync the list."
 }

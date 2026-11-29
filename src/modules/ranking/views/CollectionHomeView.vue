@@ -162,6 +162,64 @@ watch(title, (value) => {
   }, 300);
 });
 let observer: IntersectionObserver | undefined;
+let pollTimer: ReturnType<typeof setInterval> | undefined;
+let pollRequest: AbortController | undefined;
+const updatedNotice = ref(false);
+async function pollVisibleLibrary() {
+  if (
+    !active ||
+    !authorized.value ||
+    loading.value ||
+    pollRequest ||
+    !user.user.isLoged ||
+    document.visibilityState !== 'visible'
+  )
+    return;
+  const scope = generation,
+    previousRequest = request;
+  const req = new AbortController();
+  pollRequest = req;
+  try {
+    const summary = await catalog.summary(props.rankingId, req.signal);
+    if (scope !== generation || !active || req.signal.aborted || request !== previousRequest)
+      return;
+    if (!summary.capabilities.includes('READ')) {
+      clear();
+      error.value = true;
+      return;
+    }
+    name.value = summary.name;
+    canAdd.value = summary.capabilities.includes('ADD_ENTRY');
+    void refreshRecent();
+    const result = await library.browse(
+      props.rankingId,
+      { ...applied, page: 1, size: 30, language: locale.value },
+      req.signal,
+    );
+    if (scope !== generation || !active || req.signal.aborted || request !== previousRequest)
+      return;
+    if (page.value === 1) {
+      cards.value = result.items;
+      total.value = result.total;
+      genreOptions.value = result.genres;
+    } else {
+      const first = cards.value.slice(0, 30);
+      const same =
+        result.total === total.value &&
+        result.items.every((item, i) => first[i]?.entry_id === item.entry_id);
+      if (same) {
+        const refreshed = new Map(result.items.map((item) => [item.entry_id, item]));
+        cards.value = cards.value.map((item) => refreshed.get(item.entry_id) || item);
+        genreOptions.value = result.genres;
+      } else updatedNotice.value = true;
+    }
+  } catch (err) {
+    if (scope === generation && !req.signal.aborted && active) accessLost(err);
+  } finally {
+    if (pollRequest === req) pollRequest = undefined;
+  }
+}
+
 let generation = 0;
 let request: AbortController | undefined;
 let initial: AbortController | undefined;
@@ -188,6 +246,9 @@ const sortOptions = computed(() =>
 const hasMore = computed(() => cards.value.length < total.value);
 function clear() {
   generation++;
+  pollRequest?.abort();
+  pollRequest = undefined;
+  updatedNotice.value = false;
   resetSuggestions();
   request?.abort();
   initial?.abort();
@@ -259,6 +320,8 @@ async function refreshRecent() {
 }
 async function load(more = false) {
   if (!authorized.value || !active || (more && (loading.value || !hasMore.value))) return;
+  pollRequest?.abort();
+  pollRequest = undefined;
   request?.abort();
   const req = new AbortController();
   request = req;
@@ -290,6 +353,7 @@ async function load(more = false) {
 }
 async function search() {
   applied = { title: title.value.trim(), genres: [...selectedGenres.value], sort: sort.value };
+  updatedNotice.value = false;
   appliedTitle.value = applied.title;
   activeGenres.value = [...applied.genres];
   await load();
@@ -313,6 +377,9 @@ function observe() {
 }
 onMounted(async () => {
   mounted = true;
+  pollTimer = setInterval(pollVisibleLibrary, 30000);
+  window.addEventListener('focus', pollVisibleLibrary);
+  document.addEventListener('visibilitychange', pollVisibleLibrary);
   restoreViewPreferences();
   await init();
   await nextTick();
@@ -370,6 +437,8 @@ onBeforeRouteLeave(() => {
 });
 onDeactivated(() => {
   active = false;
+  pollRequest?.abort();
+  pollRequest = undefined;
   wasDeactivated = true;
   resetSuggestions();
   suggestionsFocused.value = false;
@@ -377,6 +446,9 @@ onDeactivated(() => {
 });
 onBeforeUnmount(() => {
   mounted = false;
+  clearInterval(pollTimer);
+  window.removeEventListener('focus', pollVisibleLibrary);
+  document.removeEventListener('visibilitychange', pollVisibleLibrary);
   clear();
 });
 watch(
@@ -616,6 +688,10 @@ watch(locale, () => {
             {{ genreName(id) }} <BaseIcon name="close" />
           </button>
         </div>
+        <div v-if="updatedNotice" class="mm-library-update" role="status">
+          <span>{{ t('catalog.collectionChanged') }}</span
+          ><button class="mm-button" @click="search">{{ t('library.refresh') }}</button>
+        </div>
         <p v-if="error" role="alert" class="mm-error">
           {{ t('rankingDetail.loadError') }}
           <button class="mm-button" @click="search">{{ t('catalog.retry') }}</button>
@@ -772,6 +848,18 @@ watch(locale, () => {
 .mm-load-more {
   text-align: center;
   padding: 24px;
+}
+.mm-library-update {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 12px;
+  border: 1px solid var(--mm-border);
+  border-radius: 10px;
+  margin: 12px 0;
+  background: var(--mm-raised);
 }
 .mm-section-header small {
   font-size: 0.55em;
