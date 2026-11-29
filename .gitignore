@@ -42,3 +42,7 @@ AGENTS.md
 .nuxt
 .output
 .pnpm-store
+
+# Isolated visual QA output
+qa-artifacts/
+scripts/qa/__pycache__/

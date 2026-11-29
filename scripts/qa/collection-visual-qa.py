@@ -1,0 +1,199 @@
+"""Reproducible real-browser QA. Only synthetic localhost data is used."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import time
+import urllib.request
+from urllib.parse import urlparse
+
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "qa-artifacts" / "collections"
+OUT.mkdir(parents=True, exist_ok=True)
+ORIGIN = "http://127.0.0.1:3100"
+API = "http://127.0.0.1:3101"
+COLLECTION = "11111111-1111-4111-8111-111111111111"
+REPEAT = "22222222-2222-4222-8222-222222222222"
+ENTRY = "00000000-0000-4000-8000-000000000100"
+HOME = f"/movies/collections/{COLLECTION}"
+DETAIL = f"{HOME}/films/{ENTRY}"
+WIDTHS = [360, 390, 768, 1024, 1440, 1920]
+HEIGHTS = {360: 800, 390: 844, 768: 1024, 1024: 768, 1440: 900, 1920: 1080}
+SCREEN_TARGETS = [
+    ("directory", "/movies/collections", ".mm-ranking-card"),
+    ("home", HOME, ".mm-poster-card"),
+    ("film", DETAIL, ".mm-own-rating"),
+    ("rounds", f"/movies/collections/{REPEAT}/films/{ENTRY}", ".mm-round-choice"),
+    ("statistics", f"{HOME}/statistics", ".mm-stats-grid"),
+    ("settings", f"{HOME}/settings", ".mm-settings-tabs"),
+    ("add", f"{HOME}/add", ".mm-catalog-search"),
+    ("discover-reference", "/movie/discover", "main"),
+    ("watchlists-reference", "/movie/watchlist", "main"),
+]
+labels = {
+    "en": {"rating_edit": "Edit my rating", "rating_save": "Save changes", "sign_in": "Sign in to Movie Mux"},
+    "pt-BR": {"rating_edit": "Editar minha nota", "rating_save": "Salvar alterações", "sign_in": "Entrar no Movie Mux"},
+}
+# Read the actual locale strings when possible; selectors are anchored to the target page.
+for locale in labels:
+    data = json.loads((ROOT / "i18n" / "locales" / locale / "ranking-own-rating.json").read_text())
+    labels[locale]["rating_edit"] = data["edit"]
+    labels[locale]["rating_save"] = data["save"]
+
+env = {
+    **os.environ,
+    "HOST": "127.0.0.1",
+    "PORT": "3100",
+    "QA_API_PORT": "3101",
+    "QA_MOVIE_COUNT": "35",
+    "QA_LONG_TITLES": "true",
+    "NUXT_API_UPSTREAM": API,
+    "NUXT_SOCKET_UPSTREAM": "",
+    "NUXT_TRUSTED_ORIGINS": ORIGIN,
+    "NUXT_PUBLIC_TURNSTILE_ENABLED": "false",
+    "NUXT_PUBLIC_LEGACY_FILM_HANDOFF_ENABLED": "true",
+    "NUXT_PUBLIC_RANKING_TMDB_PICKER_ENABLED": "true",
+    "NUXT_PUBLIC_TMDB_IMAGE_BASE": API + "/t/p",
+    "NUXT_APP_SECRET": secrets.token_urlsafe(48),
+    "NUXT_SESSION_COOKIE_SECURE": "false",
+    "NODE_ENV": "production",
+}
+# No env secrets are printed, and neither server binds to a public interface.
+logs = [open(OUT / "fixture.log", "w"), open(OUT / "app.log", "w")]
+processes = [
+    subprocess.Popen(["node", "scripts/qa/collections-mock-api.ts"], cwd=ROOT, env=env, stdout=logs[0], stderr=subprocess.STDOUT),
+    subprocess.Popen(["node", ".output/server/index.mjs"], cwd=ROOT, env=env, stdout=logs[1], stderr=subprocess.STDOUT),
+]
+results: list[dict[str, object]] = []
+blocked: set[str] = set()
+errors: list[str] = []
+
+
+def wait_server():
+    for _ in range(150):
+        try:
+            with urllib.request.urlopen(ORIGIN, timeout=1) as r:
+                if r.status == 200:
+                    return
+        except Exception:
+            time.sleep(0.2)
+    raise RuntimeError("Local fixture-backed app did not become ready")
+
+
+def block_external(route):
+    parsed = urlparse(route.request.url)
+    if parsed.scheme in ("data", "blob", "about") or (
+        parsed.scheme == "http" and parsed.hostname == "127.0.0.1" and parsed.port in (3100, 3101)
+    ):
+        route.continue_()
+    else:
+        blocked.add(f"{parsed.scheme}://{parsed.netloc}")
+        route.abort()
+
+
+def open_page(page, path, target):
+    response = page.goto(ORIGIN + path, wait_until="domcontentloaded")
+    assert response is not None and response.ok, f"{path}: {response.status if response else 'no response'}"
+    expect(page.locator(target).first).to_be_visible(timeout=15000)
+    page.evaluate("document.fonts.ready")
+
+
+def screenshot(page, locale, theme, width, name):
+    dims = page.evaluate(
+        """() => ({ viewport: innerWidth, document: document.documentElement.scrollWidth,
+                      body: document.body.scrollWidth, title: document.title })"""
+    )
+    results.append({"locale": locale, "theme": theme, "width": width, "page": name, **dims})
+    fn = OUT / f"{locale}-{theme}-{width}-{name}.png"
+    page.screenshot(path=str(fn), full_page=True, animations="disabled")
+    assert dims["document"] <= width + 2, f"Horizontal overflow: {name}/{locale}/{theme}/{width}: {dims}"
+    assert dims["body"] <= width + 2, f"Body overflow: {name}/{locale}/{theme}/{width}: {dims}"
+
+
+def exercise_flow(page, locale):
+    open_page(page, "/movies/collections/start", ".mm-poster-card")
+    assert page.url.endswith(HOME), "Preferred collection was not selected"
+    page.locator(".mm-load-more").scroll_into_view_if_needed()
+    expect(page.locator(".mm-poster-grid .mm-poster-card")).to_have_count(35, timeout=15000)
+    search = page.locator("#collection-search")
+    search.fill("Sol")
+    search.press("Enter")
+    expect(page.locator(".mm-poster-grid .mm-poster-card h3").first).to_contain_text("Sol")
+    first = page.locator(".mm-poster-grid .mm-poster-card a").first
+    film_href = first.get_attribute("href")
+    first.click()
+    expect(page.locator(".mm-own-rating")).to_be_visible(timeout=15000)
+    page.get_by_role("button", name=labels[locale]["rating_edit"], exact=True).click()
+    page.locator(".mm-score-option").filter(has_text="9").click()
+    page.get_by_role("button", name=labels[locale]["rating_save"], exact=True).click()
+    expect(page.locator(".mm-own-rating")).to_contain_text("9")
+    # Click the contextual back link, not a global navigation destination.
+    page.locator(".mm-detail-back").click()
+    expect(page.locator("#collection-search")).to_have_value("Sol")
+    assert film_href and film_href.startswith(HOME + "/films/")
+    open_page(page, HOME + "/settings", ".mm-settings-tabs")
+    open_page(page, HOME + "/add", ".mm-catalog-search")
+    results.append({"flow": "preferred/search/detail/rating/back/settings/add", "locale": locale, "passed": True})
+
+
+try:
+    wait_server()
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        for locale in ("pt-BR", "en"):
+            for theme in ("dark", "light"):
+                for width in WIDTHS:
+                    context = browser.new_context(
+                        viewport={"width": width, "height": HEIGHTS[width]},
+                        color_scheme=theme,
+                        service_workers="block",
+                        reduced_motion="reduce",
+                    )
+                    context.route("**/*", block_external)
+                    context.add_cookies([
+                        {"name": "moviemux-language", "value": locale, "url": ORIGIN},
+                        {"name": "theme", "value": theme, "url": ORIGIN},
+                    ])
+                    page = context.new_page()
+                    start_errors = len(errors)
+                    page.on("pageerror", lambda e: errors.append(str(e)))
+                    page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
+                    try:
+                        # Login through the real form against a fictional local backend.
+                        page.goto(ORIGIN, wait_until="domcontentloaded")
+                        page.locator('input[type="email"]').first.fill("demo@moviemux.test")
+                        page.locator('input[type="password"]').first.fill("fictional-test-only")
+                        page.get_by_role("button", name=labels[locale]["sign_in"], exact=True).click()
+                        expect(page.locator(".mm-poster-card").first).to_be_visible(timeout=15000)
+                        assert page.url.endswith(HOME)
+                        if theme == "dark" and width == 1440:
+                            exercise_flow(page, locale)
+                        for name, path, target in SCREEN_TARGETS:
+                            open_page(page, path, target)
+                            screenshot(page, locale, theme, width, name)
+                    except Exception as exc:
+                        results.append({"locale": locale, "theme": theme, "width": width, "error": str(exc)})
+                        page.screenshot(path=str(OUT / f"{locale}-{theme}-{width}-failure.png"), full_page=True)
+                    finally:
+                        if len(errors) > start_errors:
+                            results.append({"locale": locale, "theme": theme, "width": width, "console_errors": errors[start_errors:]})
+                        context.close()
+        browser.close()
+finally:
+    for proc in processes:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+    for log in logs:
+        log.close()
+    (OUT / "report.json").write_text(json.dumps({"results": results, "blocked_origins": sorted(blocked), "errors": errors}, ensure_ascii=False, indent=2))
+    failures = [r for r in results if "error" in r or "console_errors" in r]
+    if failures:
+        raise SystemExit(f"{len(failures)} QA failures; inspect evidence and report.json.")

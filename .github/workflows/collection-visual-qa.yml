@@ -1,0 +1,45 @@
+name: Collection visual QA (isolated)
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - fix/collection-home-experience
+      - fix/collection-premium-qa
+    paths:
+      - .github/workflows/collection-visual-qa.yml
+      - scripts/qa/collection-visual-qa.py
+      - scripts/qa/collections-mock-api.ts
+permissions:
+  contents: read
+jobs:
+  visual-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install application dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build isolated candidate
+        run: pnpm build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned Chromium QA dependency
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - name: Capture and exercise isolated collection pages
+        run: python scripts/qa/collection-visual-qa.py
+      - name: Upload evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collection-visual-qa
+          path: qa-artifacts/collections/
+          if-no-files-found: warn
+          retention-days: 7

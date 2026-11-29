@@ -23,3 +23,18 @@ Set `QA_SCORE_BADGES=true` only for local visual checks to give the first three 
 `QA_PROVIDER_DELAY_MS` (0–5000, default 0) delays only the fictional provider response. Set a short summary delay and a longer provider delay to verify core details render independently. Availability fixtures explicitly distinguish subscription, rental, purchase, free and ad-supported fictional services; they are not real availability data.
 
 The loopback fixture's read-only `GET /qa/static-metrics` returns in-memory static metadata request counts (paths and fictional search parameters only), supporting cold/repeated-open and deduplication checks. It contains no credentials or login bodies. Restart the fixture to reset counts. This diagnostic endpoint belongs only to the local QA server, not the Nuxt application or production BFF.
+
+
+## Collection premium visual QA
+
+The separate **Collection visual QA (isolated)** GitHub Actions workflow is isolated to manual runs and feature-only pushes changing the visual QA workflow or fixtures. It never runs on main or develop. It does not use secrets or deploy. It builds the checked-out candidate and runs Chromium against loopback-only fictional data; the browser blocks every non-loopback HTTP(S) request. Screenshots cover desktop/mobile/tablet widths 360, 390, 768, 1024, 1440 and 1920, both language and theme settings, collection directory/home/film/rounds/stats/settings/add pages and Discover/Watchlist reference pages. A functional flow exercises real login, favorite routing, paging, scoped search, rating edit, contextual back, settings and add. Horizontal overflow/page/console errors are reported even if some captures fail. The artifact is evidence to review, not automatic visual approval.
+
+Local equivalent after a successful production build:
+
+```sh
+python -m pip install playwright==1.62.0
+python -m playwright install chromium
+python scripts/qa/collection-visual-qa.py
+```
+
+This uses ports 3100/3101 and writes screenshots, server logs and a JSON report to ignored `qa-artifacts/collections/`. Never change the fixture URLs to production. The fixture is not a backend conformance test and may not model all error paths. The full application and PostgreSQL integration suites remain separate release gates.
