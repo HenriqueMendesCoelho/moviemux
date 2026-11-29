@@ -141,7 +141,27 @@ def open_page(page, path, target):
         expect(page.locator(".mm-nav-link.mm-nav-context-active").first).to_have_attribute("aria-current", "location")
     if path != "/":
         expect(page.locator(".mm-topbar")).to_be_visible()
-        assert page.locator(".mm-topbar").evaluate("el => getComputedStyle(el).backdropFilter") != "none"
+        nav = page.locator(".mm-topbar").evaluate("""el => {
+          const bg = getComputedStyle(el, '::before');
+          return {
+            supported: CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)'),
+            standard: bg.getPropertyValue('backdrop-filter'),
+            prefixed: bg.getPropertyValue('-webkit-backdrop-filter'),
+            background: bg.backgroundImage,
+            foreground: getComputedStyle(el).backdropFilter
+          };
+        }""")
+        assert nav["background"] != "none", f"Missing navigation tinted fallback: {nav}"
+        if nav["supported"]:
+            assert "blur(" in nav["standard"] or "blur(" in nav["prefixed"], f"Missing supported decorative blur: {nav}"
+        assert nav["foreground"] in ("none", ""), f"Navigation foreground unexpectedly filtered: {nav}"
+        if page.viewport_size["width"] > 760:
+            expect(page.locator(".mm-sidebar .mm-brand .mm-accent")).to_have_text("Mux")
+            expect(page.locator(".mm-sidebar .mm-nav-link svg").first).to_be_visible()
+            expect(page.locator(".mm-sidebar .mm-user")).to_be_visible()
+        else:
+            expect(page.locator(".mm-topbar-brand")).to_contain_text("MovieMux")
+            expect(page.locator(".mm-mobile-menu")).to_be_visible()
     page.evaluate("document.fonts.ready")
     # Wait for visible first-view images to resolve or show the application fallback.
     page.evaluate("""() => Promise.all([...document.images].filter(img => {
@@ -343,6 +363,14 @@ try:
                                         expect(reviews.get_by_role("listbox")).not_to_be_visible()
                                 if name in ("profile", "admin"):
                                     capture_account_tabs(page, locale, theme, width, name)
+                                if name == "home" and width == 390:
+                                    page.locator(".mm-mobile-menu").click()
+                                    expect(page.locator(".mm-sidebar.is-open")).to_be_visible()
+                                    expect(page.locator(".mm-sidebar .mm-brand .mm-accent")).to_have_text("Mux")
+                                    expect(page.locator(".mm-sidebar .mm-nav-link svg").first).to_be_visible()
+                                    screenshot(page, locale, theme, width, "mobile-navigation")
+                                    page.locator(".mm-sidebar-close").click()
+                                    expect(page.locator(".mm-sidebar.is-open")).not_to_be_visible()
                                 if name == "home":
                                     page.locator(".mm-poster-grid").evaluate("(grid) => grid.scrollIntoView({block: 'start', behavior: 'instant'})")
                                     screenshot(page, locale, theme, width, "home-library")

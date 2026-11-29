@@ -48,16 +48,23 @@ body {
 :root[data-theme='light'] .mm-sidebar {
   background: linear-gradient(155deg, var(--mm-tint), transparent 38%), var(--mm-glass);
   box-shadow: 10px 0 42px rgba(0, 0, 0, 0.045);
-  backdrop-filter: blur(18px) saturate(125%);
-  -webkit-backdrop-filter: blur(18px) saturate(125%);
 }
 .mm-topbar,
 :root[data-theme='light'] .mm-topbar {
-  background: linear-gradient(105deg, var(--mm-tint), transparent 65%), var(--mm-glass);
+  isolation: isolate;
+  background: transparent;
   border-bottom: 1px solid var(--mm-border);
   box-shadow: 0 4px 22px rgba(0, 0, 0, 0.055);
-  backdrop-filter: blur(20px) saturate(140%);
+}
+.mm-topbar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(105deg, var(--mm-tint), transparent 65%), var(--mm-glass);
   -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
 }
 @media (min-width: 761px) {
   :root {
@@ -190,8 +197,11 @@ textarea {
 @media (forced-colors: active) {
   .mm-sidebar,
   .mm-topbar {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
     box-shadow: none;
+  }
+  .mm-topbar::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: Canvas;
   }
 }
