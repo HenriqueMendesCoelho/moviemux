@@ -1,0 +1,11 @@
+{
+  "eyebrow": "Análise da coleção",
+  "caption": "Conheça melhor esta coleção e seu histórico de filmes.",
+  "movies": "Filmes nesta coleção",
+  "runtime": "Duração total da coleção",
+  "rating": "Média de notas reveladas",
+  "ratingCount": "{count} avaliações reveladas",
+  "personalTitle": "Você e esta coleção",
+  "personalCaption": "Seu histórico em comparação com esta coleção.",
+  "loadFailed": "Não foi possível carregar as estatísticas da coleção. Tente atualizar."
+}

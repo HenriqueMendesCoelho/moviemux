@@ -1,0 +1,11 @@
+{
+  "eyebrow": "Collection insights",
+  "caption": "A closer look at this collection and your viewing history.",
+  "movies": "Movies in this collection",
+  "runtime": "Total collection runtime",
+  "rating": "Revealed average rating",
+  "ratingCount": "{count} revealed ratings",
+  "personalTitle": "You and this collection",
+  "personalCaption": "Your history compared with this collection.",
+  "loadFailed": "Could not load collection statistics. Try refreshing."
+}
