@@ -20,5 +20,7 @@
   "retryLater": "Too many requests. Try again later.",
   "signIn": "Sign in again to continue.",
   "issueUncertain": "Invitation creation could not be confirmed. Ask the recipient to check their MovieMux inbox before trying again.",
-  "revokeUncertain": "Revocation could not be confirmed. Do not assume this invitation can no longer be accepted."
+  "revokeUncertain": "Revocation could not be confirmed. Do not assume this invitation can no longer be accepted.",
+  "expiryPassed": "Expiration date passed",
+  "issuedStatus": "Issued invitation"
 }

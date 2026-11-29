@@ -20,5 +20,7 @@
   "retryLater": "Muitas solicitações. Tente novamente mais tarde.",
   "signIn": "Entre novamente para continuar.",
   "issueUncertain": "Não foi possível confirmar a criação. Peça para a pessoa consultar os convites no MovieMux antes de tentar de novo.",
-  "revokeUncertain": "Não foi possível confirmar a revogação. O convite ainda pode ser aceito."
+  "revokeUncertain": "Não foi possível confirmar a revogação. O convite ainda pode ser aceito.",
+  "expiryPassed": "Data de expiração já passou",
+  "issuedStatus": "Convite emitido"
 }

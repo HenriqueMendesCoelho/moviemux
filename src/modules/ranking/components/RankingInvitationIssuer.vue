@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
 import { isInvitationAddress } from '../services/RankingInvitationService';
@@ -20,6 +20,16 @@ const pending = ref(false);
 const uncertain = ref(false);
 const scopeBlocked = ref(false);
 const receipt = ref<IssuedInvitation | null>(null);
+const now = ref(Date.now());
+const expiryPassed = computed(() =>
+  Boolean(receipt.value && Date.parse(receipt.value.expires_at) <= now.value),
+);
+let expiryTimer: ReturnType<typeof setInterval> | undefined;
+onMounted(() => {
+  expiryTimer = setInterval(() => {
+    now.value = Date.now();
+  }, 30000);
+});
 const confirming = ref(false);
 const field = ref<HTMLInputElement>();
 const opener = ref<HTMLButtonElement>();
@@ -49,7 +59,10 @@ watch(
     flush: 'sync',
   },
 );
-onBeforeUnmount(reset);
+onBeforeUnmount(() => {
+  clearInterval(expiryTimer);
+  reset();
+});
 function allowed() {
   return props.canInvite && user.user.isLoged && !scopeBlocked.value;
 }
@@ -220,6 +233,13 @@ function expires(raw: string) {
       </div>
     </form>
     <div v-if="receipt" class="mm-issuer-receipt">
+      <span class="mm-issuer-status" :class="{ 'mm-issuer-expired': expiryPassed }">{{
+        t(
+          expiryPassed
+            ? 'rankingInvitationIssuer.expiryPassed'
+            : 'rankingInvitationIssuer.issuedStatus',
+        )
+      }}</span>
       <p>
         {{ t('rankingInvitationIssuer.expires') }}
         <time :datetime="receipt.expires_at">{{ expires(receipt.expires_at) }}</time>
@@ -261,6 +281,18 @@ function expires(raw: string) {
   </section>
 </template>
 <style scoped>
+.mm-issuer-status {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: var(--mm-raised);
+  color: var(--mm-link);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.mm-issuer-expired {
+  color: var(--mm-danger-text);
+}
 .mm-ranking-issuer {
   min-width: 0;
   border: 1px solid var(--mm-border);
