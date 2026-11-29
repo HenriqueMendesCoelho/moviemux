@@ -1628,13 +1628,14 @@ async function refreshAggregate() {
 }
 .mm-settings-page .mm-settings-section {
   grid-column: 2;
+  min-width: 0;
   margin-bottom: 0;
   gap: 24px;
 }
 .mm-settings-page .mm-settings-tabs button[aria-pressed='true'] {
   background: var(--mm-raised);
 }
-@media (max-width: 755px) {
+@media (max-width: 900px) {
   .mm-settings-page {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
@@ -1643,11 +1644,14 @@ async function refreshAggregate() {
     position: static;
     grid-row: 1;
     flex-direction: row;
+    min-width: 0;
     overflow: auto;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
   }
   .mm-settings-page .mm-settings-tabs button {
-    flex: none;
+    flex: 1 1 auto;
+    justify-content: center;
+    text-align: center;
   }
   .mm-settings-page .mm-settings-section {
     grid-column: 1;

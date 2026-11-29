@@ -256,7 +256,7 @@ const imdb = computed(() =>
     background: var(--mm-surface);
     border: 1px solid var(--mm-border);
     grid-template-columns: minmax(90px, 120px) minmax(0, 1fr);
-    gap: 16px;
+    gap: 12px;
   }
   .mm-movie-heading h1 {
     font-size: 1.6rem;
@@ -264,25 +264,18 @@ const imdb = computed(() =>
   .mm-movie-heading .mm-eyebrow {
     font-size: 0.75rem;
   }
-  .mm-context-info {
-    border: 1px solid var(--mm-border);
-    border-radius: 10px;
-    margin-top: 16px;
-    padding: 0 12px;
-    max-width: 100%;
-  }
-  .mm-context-info summary {
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-    color: var(--mm-link);
-    cursor: pointer;
-  }
-  .mm-context-info p {
-    margin: 0 0 12px;
-  }
   .mm-movie-content {
     display: contents;
+  }
+  .mm-movie-content > p,
+  .mm-context-info,
+  .mm-genre-tags,
+  .mm-movie-links {
+    margin: 0;
+  }
+  .mm-genre-tags,
+  .mm-movie-links {
+    padding-block: 2px;
   }
   .mm-movie-heading {
     align-self: center;
