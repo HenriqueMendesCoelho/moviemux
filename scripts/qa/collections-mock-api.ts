@@ -546,7 +546,7 @@ const server = createServer(async (req, res) => {
         known_for_department: 'Acting',
         character: index ? 'Participação de demonstração' : 'Protagonista',
         profile_path:
-          index % 3 === 0 ? null : index % 3 === 1 ? '/missing-person.jpg' : `/poster/${index}`,
+          index % 3 === 0 ? null : index % 3 === 1 ? '/missing-person.jpg' : `/film${index}.png`,
       })),
       crew: Array.from({ length: 8 }, (_, index) => ({
         id: index + 101,
@@ -563,7 +563,7 @@ const server = createServer(async (req, res) => {
     const provider = (id: number, name: string) => ({
       provider_id: id,
       provider_name: name,
-      logo_path: `/poster/${id % 8}`,
+      logo_path: `/film${id % 8}.png`,
       display_priority: id,
     });
     data = {
@@ -601,7 +601,7 @@ const server = createServer(async (req, res) => {
         id: m.tmdb_id,
         title: m.portuguese_title,
         original_title: m.original_title,
-        poster_path: `/poster/${m.tmdb_id - 100}`,
+        poster_path: `/film${m.tmdb_id - 100}.png`,
         backdrop_path: '',
         overview: m.description,
         release_date: m.release_date,

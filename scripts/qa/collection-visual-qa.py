@@ -26,14 +26,14 @@ WIDTHS = [360, 390, 768, 1024, 1440, 1920]
 HEIGHTS = {360: 800, 390: 844, 768: 1024, 1024: 768, 1440: 900, 1920: 1080}
 SCREEN_TARGETS = [
     ("directory", "/movies/collections", ".mm-ranking-card"),
-    ("home", HOME, ".mm-poster-card"),
+    ("home", HOME, ".mm-poster-grid .mm-poster-card"),
     ("film", DETAIL, ".mm-own-rating"),
     ("rounds", f"/movies/collections/{REPEAT}/films/{ENTRY}", ".mm-round-choice"),
     ("statistics", f"{HOME}/statistics", ".mm-stats-grid"),
-    ("settings", f"{HOME}/settings", ".mm-settings-tabs"),
+    ("settings", f"{HOME}/settings", "#collection-name"),
     ("add", f"{HOME}/add", ".mm-catalog-search"),
-    ("discover-reference", "/movie/discover", "main"),
-    ("watchlists-reference", "/movie/watchlist", "main"),
+    ("discover-reference", "/movie/discover", ".mm-discover-card"),
+    ("watchlists-reference", "/movie/watchlist", ".mm-list-card"),
 ]
 labels = {
     "en": {"rating_edit": "Edit my rating", "rating_save": "Save changes", "sign_in": "Sign in to Movie Mux"},
@@ -105,8 +105,20 @@ def open_page(page, path, target):
     response = page.goto(ORIGIN + path, wait_until="domcontentloaded")
     assert response is not None and response.ok, f"{path}: {response.status if response else 'no response'}"
     expect(page.locator(target).first).to_be_visible(timeout=10000)
+    if path.endswith("/settings"):
+        expect(page.locator(".mm-settings-tabs button")).to_have_count(4)
+        expect(page.locator("#collection-name")).to_have_value("Cinema da galera")
+    if path.endswith("/statistics"):
+        expect(page.locator(".apexcharts-bar-series").first).to_be_visible()
+        expect(page.locator(".mm-genre-bars li").first).to_be_visible()
+        expect(page.locator(".mm-personal")).to_be_visible()
     assert urlparse(page.url).path == (HOME if path == "/movies/collections/start" else path), f"Unexpected URL for {path}: {page.url}"
     page.evaluate("document.fonts.ready")
+    # Wait for visible first-view images to resolve or show the application fallback.
+    page.evaluate("""() => Promise.all([...document.images].filter(img => {
+      const rect = img.getBoundingClientRect();
+      return rect.bottom > 0 && rect.top < innerHeight && img.loading !== 'lazy';
+    }).map(img => img.decode().catch(() => undefined)))""")
 
 
 def screenshot(page, locale, theme, width, name):
@@ -117,7 +129,7 @@ def screenshot(page, locale, theme, width, name):
     )
     results.append({"locale": locale, "theme": theme, "width": width, "page": name, **dims})
     fn = OUT / f"{locale}-{theme}-{width}-{name}.png"
-    full_page = name not in ("home", "discover-reference") or width in (390, 1440)
+    full_page = name not in ("home", "home-library", "discover-reference") or (name != "home-library" and width in (390, 1440))
     page.screenshot(path=str(fn), full_page=full_page, animations="disabled", timeout=10000)
     assert dims["document"] <= width + 2, f"Horizontal overflow: {name}/{locale}/{theme}/{width}: {dims}"
     assert dims["body"] <= width + 2, f"Body overflow: {name}/{locale}/{theme}/{width}: {dims}"
@@ -146,7 +158,7 @@ def exercise_flow(page, locale):
     page.locator(".mm-detail-back").click()
     expect(page.locator("#collection-search")).to_have_value("Sol")
     assert film_href and film_href.startswith(HOME + "/films/")
-    open_page(page, HOME + "/settings", ".mm-settings-tabs")
+    open_page(page, HOME + "/settings", "#collection-name")
     open_page(page, HOME + "/add", ".mm-catalog-search")
     results.append({"flow": "preferred/search/detail/rating/back/settings/add", "locale": locale, "passed": True})
 
@@ -193,7 +205,7 @@ try:
                                 results.append({"locale": locale, "flow": "ui-login", "passed": True})
                             except Exception as exc:
                                 results.append({"locale": locale, "flow": "ui-login", "error": str(exc)})
-                                page.screenshot(path=str(OUT / f"{locale}-ui-login-failure.png"), full_page=True)
+                                page.screenshot(path=str(OUT / f"{locale}-{theme}-{width}-ui-login-failure.png"), full_page=True)
                         # Real same-origin BFF session with only synthetic credentials;
                         # each matrix context remains independent from the UI-login check.
                         response = context.request.post(ORIGIN + "/api/login",
@@ -211,6 +223,9 @@ try:
                             try:
                                 open_page(page, path, target)
                                 screenshot(page, locale, theme, width, name)
+                                if name == "home":
+                                    page.locator("#collection-search").scroll_into_view_if_needed()
+                                    screenshot(page, locale, theme, width, "home-library")
                                 print(f"  captured {name}", flush=True)
                             except Exception as exc:
                                 results.append({"locale": locale, "theme": theme, "width": width, "page": name, "error": str(exc)})
