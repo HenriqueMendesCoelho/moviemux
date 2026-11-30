@@ -7,6 +7,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readActiveSession, type ActiveSession } from '../utils/session';
 import { isSessionRevoked, onSessionRevoked, revokeSession } from '../utils/session-registry';
 import { assertTrustedOrigin, assertSessionCsrf, fixedUpstream } from '../utils/security';
+import {
+  collectionRealtimeScope,
+  collectionRealtimeAck,
+  collectionRealtimeEmpty,
+} from '../../core/collection-realtime-contract';
 
 // Narrow adapter boundary for Engine.IO's protected transport registry.
 // Needed to bind polling/upgrade SIDs to the cookie that created the transport.
@@ -16,7 +21,7 @@ class SessionEngine extends Engine {
   }
 }
 
-const namespaces = ['/movie/all', '/movie/note'] as const;
+const namespaces = ['/movie/all', '/movie/note', '/collections'] as const;
 const movieEvents = [
   'update-movie',
   'create-note',
@@ -44,6 +49,9 @@ type Bridge = {
   downstream: Socket;
   upstream: UpstreamSocket;
   room?: string;
+  collection?: string;
+  collectionReady: boolean;
+  collectionAttempt: number;
   ready: boolean;
   closed: boolean;
   dispose: (endSession?: boolean) => void;
@@ -92,6 +100,39 @@ export default defineNitroPlugin((nitroApp) => {
       !isSessionRevoked(bridge.session.user.generation)
     );
   }
+  function clearCollection(bridge: Bridge, notify = true) {
+    bridge.collectionAttempt++;
+    bridge.collectionReady = false;
+    bridge.collection = undefined;
+    if (notify && bridge.upstream.connected && active(bridge))
+      bridge.upstream.emit('collection:unsubscribe', {});
+  }
+  async function subscribeCollection(bridge: Bridge, target: string): Promise<boolean> {
+    bridge.collectionReady = false;
+    bridge.collection = target;
+    const attempt = ++bridge.collectionAttempt;
+    const current = () =>
+      active(bridge) && bridge.collectionAttempt === attempt && bridge.collection === target;
+    if (!bridge.upstream.connected || !active(bridge)) {
+      if (current()) clearCollection(bridge);
+      return false;
+    }
+    try {
+      const ack: unknown = await bridge.upstream
+        .timeout(5_000)
+        .emitWithAck('collection:subscribe', { collection_id: target });
+      if (!current() || !bridge.upstream.connected) return false;
+      if (!collectionRealtimeAck(ack)) {
+        clearCollection(bridge);
+        return false;
+      }
+      bridge.collectionReady = true;
+      return true;
+    } catch {
+      if (current()) clearCollection(bridge);
+      return false;
+    }
+  }
   for (const name of namespaces) {
     const namespace = io.of(name);
     namespace.use(async (downstream, next) => {
@@ -129,10 +170,13 @@ export default defineNitroPlugin((nitroApp) => {
         downstream,
         upstream,
         ready: false,
+        collectionReady: false,
+        collectionAttempt: 0,
         closed: false,
         dispose(endSession = false) {
           if (bridge.closed) return;
           bridge.closed = true;
+          clearCollection(bridge, false);
           clearTimeout(expiryTimer);
           clearTimeout(handshakeTimer);
           bridges.delete(bridge);
@@ -174,11 +218,23 @@ export default defineNitroPlugin((nitroApp) => {
           accepted = true;
           next();
         } else if (bridge.ready) {
-          downstream.emit('bridge:upstream', { connected: true });
-          if (name === '/movie/all') downstream.emit('update', { event: 'update' });
+          if (name === '/collections' && bridge.collection) {
+            const target = bridge.collection;
+            void subscribeCollection(bridge, target).then((ok) => {
+              if (active(bridge) && upstream.connected)
+                downstream.emit('bridge:upstream', { connected: ok && bridge.collectionReady });
+            });
+          } else {
+            downstream.emit('bridge:upstream', { connected: true });
+            if (name === '/movie/all') downstream.emit('update', { event: 'update' });
+          }
         }
       });
       upstream.on('disconnect', () => {
+        if (name === '/collections') {
+          bridge.collectionAttempt++;
+          bridge.collectionReady = false;
+        }
         if (bridge.ready && active(bridge))
           downstream.emit('bridge:upstream', { connected: false });
       });
@@ -191,13 +247,23 @@ export default defineNitroPlugin((nitroApp) => {
         }
         if (!accepted) bridge.dispose();
       });
-      for (const event of name === '/movie/all' ? ['update'] : movieEvents) {
+      for (const event of name === '/movie/all'
+        ? ['update']
+        : name === '/collections'
+          ? ['collection:invalidate']
+          : movieEvents) {
         upstream.on(event, (payload: unknown) => {
           if (!active(bridge)) {
             bridge.dispose(true);
             return;
           }
           if (!bridge.ready) return;
+          if (name === '/collections') {
+            const target = collectionRealtimeScope(payload);
+            if (target && bridge.collectionReady && target === bridge.collection)
+              downstream.emit('collection:invalidate', { collection_id: target });
+            return;
+          }
           if (name === '/movie/note') {
             if (
               !payload ||
@@ -228,6 +294,24 @@ export default defineNitroPlugin((nitroApp) => {
         }
         next();
       });
+      if (name === '/collections') {
+        downstream.on('collection:subscribe', (value: unknown, ack?: unknown) => {
+          const reply = (ok: boolean) => {
+            if (typeof ack === 'function') ack({ ok });
+          };
+          const target = collectionRealtimeScope(value);
+          if (!target) {
+            clearCollection(bridge);
+            reply(false);
+            return;
+          }
+          void subscribeCollection(bridge, target).then(reply);
+        });
+        downstream.on('collection:unsubscribe', (value: unknown, ack?: unknown) => {
+          clearCollection(bridge);
+          if (typeof ack === 'function') ack({ ok: collectionRealtimeEmpty(value) });
+        });
+      }
       if (name === '/movie/note') {
         downstream.on('join-room', (payload: unknown) => {
           if (

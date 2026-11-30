@@ -12,6 +12,7 @@ import {
 import { useI18n } from 'vue-i18n';
 import { onBeforeRouteLeave } from 'vue-router';
 import { useUserStore } from '~/core/stores/UserStore';
+import { useCollectionRealtime } from '../composables/useCollectionRealtime';
 import BaseContainerMain from '~/core/components/BaseContainerMain.vue';
 import BaseIcon from '~/core/components/BaseIcon.vue';
 import BaseToolbarSearch from '~/core/components/BaseToolbarSearch.vue';
@@ -224,6 +225,11 @@ async function pollVisibleLibrary() {
     if (pollRequest === req) pollRequest = undefined;
   }
 }
+
+useCollectionRealtime(
+  computed(() => (authorized.value ? props.rankingId : null)),
+  pollVisibleLibrary,
+);
 
 let generation = 0;
 let request: AbortController | undefined;
