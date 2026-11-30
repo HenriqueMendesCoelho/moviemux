@@ -81,7 +81,7 @@ async function change() {
     >
       <div class="tw:flex tw:items-center tw:gap-2">
         <LegacyMedal :earned="status === true" class="tw:w-10!" />
-        <p class="tw:min-w-0 tw:break-words tw:text-xs tw:font-bold">
+        <p class="tw:min-w-0 tw:break-words tw:text-xs tw:font-bold tw:mb-0 tw:mt-0">
           {{
             status === undefined
               ? t('progression.legacy')
@@ -91,13 +91,13 @@ async function change() {
           }}
         </p>
       </div>
-      <p v-if="loading" role="status" class="mm-muted tw:mt-1 tw:text-xs">
+      <p v-if="loading" role="status" class="mm-muted tw:mt-1 tw:text-xs tw:mb-0">
         {{ t('progression.loading') }}
       </p>
-      <p v-if="error" role="alert" class="mm-error tw:mt-1 tw:text-xs">
+      <p v-if="error" role="alert" class="mm-error tw:mt-1 tw:text-xs tw:mb-0">
         {{ t('progression.legacyFailed') }}
       </p>
-      <p v-if="success" role="status" class="tw:mt-1 tw:text-xs xp-success">
+      <p v-if="success" role="status" class="tw:mt-1 tw:text-xs xp-success tw:mb-0">
         {{ t('progression.legacySaved') }}
       </p>
       <button
@@ -121,7 +121,7 @@ async function change() {
         role="group"
         :aria-label="t('progression.confirmChange')"
       >
-        <p class="tw:break-words tw:text-xs tw:font-medium">
+        <p class="tw:break-words tw:text-xs tw:font-medium tw:mb-0 tw:mt-0">
           {{
             t(status ? 'progression.confirmRevoke' : 'progression.confirmGrant', {
               name: accountName,

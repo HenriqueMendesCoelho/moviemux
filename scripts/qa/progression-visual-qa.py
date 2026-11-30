@@ -117,9 +117,9 @@ try:
                     page.get_by_role("button", name=messages["title"], exact=True).focus()
                     page.wait_for_timeout(250)
                     assert metric() == after, "Tab changes/focus must not create navigation awards"
-                    dims = assert_geometry(page, width)
                     prefix=f"{locale}-{theme}-{width}-level{LEVEL}"
                     capture(page, prefix+"-profile.png")
+                    dims = assert_geometry(page, width)
                     if width == 1440:
                         capture(page, prefix+"-badges.png", page.locator("section[aria-labelledby=xp-badges-heading]"))
                         capture(page, prefix+"-legacy.png", page.locator(".xp-legacy"))
