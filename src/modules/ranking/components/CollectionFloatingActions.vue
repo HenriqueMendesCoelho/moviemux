@@ -129,17 +129,25 @@ onBeforeUnmount(stop);
     <div
       v-show="open"
       :id="panelId"
-      class="mm-fab-panel tw:grid tw:w-max tw:max-w-full tw:gap-[3px] tw:overflow-y-auto tw:rounded-mm-panel tw:bg-mm-overlay tw:p-1.5 tw:shadow-mm-float"
+      class="mm-fab-panel tw:relative tw:isolate tw:w-max tw:max-w-full tw:overflow-hidden tw:rounded-mm-panel tw:shadow-mm-float"
     >
-      <button type="button" class="mm-fab-action" @click="toTop">
-        <BaseIcon name="chevron-up" /><span>{{ t('components.backTop') }}</span>
-      </button>
-      <NuxtLink v-if="canAdd" class="mm-fab-action mm-fab-add" :to="href + '/add'" @click="close()"
-        ><BaseIcon name="plus" /><span>{{ t('catalog.addMovie') }}</span></NuxtLink
-      >
-      <NuxtLink v-if="canManage" class="mm-fab-action" :to="href + '/settings'" @click="close()"
-        ><BaseIcon name="settings" /><span>{{ t('components.collectionSettings') }}</span></NuxtLink
-      >
+      <div class="mm-fab-panel-scroll tw:grid tw:gap-[3px] tw:overflow-y-auto tw:p-1.5">
+        <button type="button" class="mm-fab-action" @click="toTop">
+          <BaseIcon name="chevron-up" /><span>{{ t('components.backTop') }}</span>
+        </button>
+        <NuxtLink
+          v-if="canAdd"
+          class="mm-fab-action mm-fab-add"
+          :to="href + '/add'"
+          @click="close()"
+          ><BaseIcon name="plus" /><span>{{ t('catalog.addMovie') }}</span></NuxtLink
+        >
+        <NuxtLink v-if="canManage" class="mm-fab-action" :to="href + '/settings'" @click="close()"
+          ><BaseIcon name="settings" /><span>{{
+            t('components.collectionSettings')
+          }}</span></NuxtLink
+        >
+      </div>
     </div>
   </aside>
 </template>
@@ -182,9 +190,28 @@ onBeforeUnmount(stop);
   height: 25px;
 }
 .mm-fab-panel {
+  border: 1px solid var(--mm-border);
+  background: transparent;
+}
+.mm-fab-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(145deg, var(--mm-tint), transparent 68%), var(--mm-overlay-bg);
+}
+@supports ((backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px))) {
+  .mm-fab-panel::before {
+    background: linear-gradient(145deg, var(--mm-tint), transparent 68%), var(--mm-glass-raised);
+    -webkit-backdrop-filter: blur(24px) saturate(145%);
+    backdrop-filter: blur(24px) saturate(145%);
+  }
+}
+.mm-fab-panel-scroll {
   max-height: calc(100vh - 104px - env(safe-area-inset-bottom));
   max-height: calc(100dvh - 104px - env(safe-area-inset-bottom));
-  border: 1px solid var(--mm-border);
 }
 .mm-fab-action {
   display: flex;
@@ -206,7 +233,17 @@ onBeforeUnmount(stop);
 .mm-fab-action:hover,
 .mm-fab-add {
   background: var(--mm-tint);
+}
+.mm-fab-add svg,
+.mm-fab-action:hover svg {
   color: var(--mm-link);
+}
+@media (forced-colors: active) {
+  .mm-fab-panel::before {
+    background: Canvas;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 .mm-fab-trigger:focus-visible,
 .mm-fab-action:focus-visible {

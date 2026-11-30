@@ -26,6 +26,6 @@ test('semantic tokens map runtime values and utilities perform real shared styli
   expect(read('src/core/ui/filter-toolbar.css')).toContain('@apply tw:grid tw:items-end');
   expect(read('src/core/ui/data-surface.css')).toContain('@apply tw:bg-mm-raised tw:text-mm-muted');
   expect(read('src/modules/ranking/components/CollectionFloatingActions.vue')).toContain(
-    'tw:bg-mm-overlay',
+    'tw:rounded-mm-panel',
   );
 });
