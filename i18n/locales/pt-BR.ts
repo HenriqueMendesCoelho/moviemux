@@ -1,3 +1,4 @@
+import progression from './pt-BR/progression.json';
 import collectionStatistics from './pt-BR/collection-statistics.json';
 import pages from './pt-BR/pages.json';
 import shell from './pt-BR/shell.json';
@@ -25,6 +26,7 @@ import rankingVisibility from './pt-BR/ranking-visibility.json';
 import rankingRatingCopy from './pt-BR/ranking-rating-copy.json';
 import rankingIntegrations from './pt-BR/ranking-integrations.json';
 export default {
+  progression,
   collectionStatistics,
   rankingIntegrations,
   rankingRatingCopy,

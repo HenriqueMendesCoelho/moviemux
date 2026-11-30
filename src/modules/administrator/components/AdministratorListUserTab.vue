@@ -67,6 +67,7 @@
                   {{ t('account.delete') }}
                 </button>
               </div>
+              <AdminLegacyControl class="tw:mt-2" :account-id="user.id" :account-name="user.name" />
             </td>
           </tr>
         </tbody>
@@ -94,6 +95,7 @@
 import { useI18n } from 'vue-i18n';
 const { t, locale } = useI18n();
 import { computed, onMounted, ref, useId, watch } from 'vue';
+import AdminLegacyControl from '~/modules/progression/components/AdminLegacyControl.vue';
 import BaseIcon from '~/core/components/BaseIcon.vue';
 import BaseDisclosure from 'src/core/components/BaseDisclosure.vue';
 import type User from 'src/core/domain/user/User';

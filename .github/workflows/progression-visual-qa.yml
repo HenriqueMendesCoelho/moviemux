@@ -1,0 +1,70 @@
+name: XP progression visual QA (isolated)
+on:
+  push:
+    branches:
+      - feat/xp-profile-milestones
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visual-qa:
+    if: github.ref == 'refs/heads/feat/xp-profile-milestones'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install application dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Verify and build isolated candidate
+        run: |
+          pnpm typecheck
+          pnpm exec vitest run tests/unit/progression-*.test.ts
+          pnpm build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned Chromium QA dependency
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - name: XP progression and manual Legacy, both themes and languages
+        run: python scripts/qa/progression-visual-qa.py
+        env:
+          QA_PROGRESSION_LEVEL: '93'
+          QA_PROGRESSION_OUT: qa-artifacts/progression-93
+      - name: All original achievement artwork beyond level 1000
+        run: python scripts/qa/progression-visual-qa.py
+        env:
+          QA_PROGRESSION_LEVEL: '1001'
+          QA_PROGRESSION_OUT: qa-artifacts/progression-1001
+      - name: Upload XP reports and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xp-progression-reports
+          path: |
+            qa-artifacts/progression-*/report.json
+            qa-artifacts/progression-*/*.log
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Portuguese screenshot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xp-progression-pt-BR
+          path: qa-artifacts/progression-*/pt-BR-*.png
+          if-no-files-found: warn
+          retention-days: 7
+      - name: English screenshot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xp-progression-en
+          path: qa-artifacts/progression-*/en-*.png
+          if-no-files-found: warn
+          retention-days: 7
