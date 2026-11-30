@@ -1,0 +1,38 @@
+name: Private TV interface visual QA (synthetic)
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/private-tv-interface]
+    paths:
+      - .github/workflows/private-tv-visual-qa.yml
+      - scripts/qa/tv-*
+      - src/**
+      - i18n/**
+permissions:
+  contents: read
+jobs:
+  tv-qa:
+    if: github.ref == 'refs/heads/feat/private-tv-interface'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.62.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/qa/tv-visual-qa.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: private-tv-visual-qa
+          path: qa-artifacts/tv
+          retention-days: 7
