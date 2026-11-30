@@ -31,7 +31,7 @@
           v-if="open"
           :id="menuId"
           ref="panel"
-          class="mm-context-options"
+          class="mm-context-options mm-popup-surface"
           role="menu"
           :aria-label="title || label || t('components.moreOptions')"
           :style="position"
@@ -99,7 +99,8 @@ function dismiss(focus = false) {
   anchor = null;
   query = '';
   clearTimeout(queryTimer);
-  if (focus) (returnFocus?.isConnected ? returnFocus : trigger.value)?.focus();
+  if (focus)
+    (returnFocus?.isConnected ? returnFocus : trigger.value)?.focus({ preventScroll: true });
 }
 async function show(last = false) {
   const current = ++generation;
@@ -275,7 +276,6 @@ defineExpose({ openAt, dismiss });
   max-height: min(420px, calc(100dvh - 16px));
   overflow: auto;
   overscroll-behavior: contain;
-  background: var(--mm-overlay-bg, var(--mm-surface));
   color: var(--mm-text);
   border: 1px solid var(--mm-border);
   border-radius: 14px;
@@ -341,14 +341,11 @@ defineExpose({ openAt, dismiss });
 }
 .mm-context-enter-active,
 .mm-context-leave-active {
-  transition:
-    opacity 160ms ease,
-    transform 160ms ease;
+  transition: transform 120ms ease;
 }
 .mm-context-enter-from,
 .mm-context-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
+  transform: translateY(-3px);
 }
 .mm-context-leave-active {
   pointer-events: none;

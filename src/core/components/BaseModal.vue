@@ -4,7 +4,7 @@
     class="mm-modal"
     :aria-labelledby="title ? titleId : undefined"
     :aria-label="title ? undefined : t('components.dialog')"
-    :class="{ 'mm-modal-wide': wide, 'mm-modal-glass': glass }"
+    :class="{ 'mm-modal-wide': wide, 'mm-modal-glass': glass, 'mm-modal-strong': strong }"
     @cancel="onCancel"
     @close="closed"
     @click="onBackdrop"
@@ -36,15 +36,18 @@ const props = withDefaults(
     persistent?: boolean;
     wide?: boolean;
     glass?: boolean;
+    strong?: boolean;
   }>(),
-  { persistent: false },
+  { persistent: false, glass: true, strong: false },
 );
 const emit = defineEmits<{ 'update:modelValue': [value: boolean]; hide: [] }>();
 const dialog = ref<HTMLDialogElement>();
 const titleId = useId();
 let returnFocus: HTMLElement | null = null;
+let disposing = false;
 async function sync() {
   await nextTick();
+  if (disposing) return;
   if (props.modelValue && !dialog.value?.open) {
     returnFocus = document.activeElement as HTMLElement;
     dialog.value?.showModal();
@@ -55,13 +58,15 @@ function close() {
   dialog.value?.close();
 }
 function closed() {
+  if (disposing || dialog.value?.open) return;
   emit('update:modelValue', false);
   emit('hide');
-  returnFocus?.focus();
+  if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+  returnFocus = null;
 }
 function onCancel(event: Event) {
-  if (props.persistent) event.preventDefault();
-  else close();
+  event.preventDefault();
+  if (!props.persistent) close();
 }
 function onBackdrop(event: MouseEvent) {
   if (props.persistent || event.target !== dialog.value) return;
@@ -77,16 +82,19 @@ function onBackdrop(event: MouseEvent) {
 }
 watch(() => props.modelValue, sync);
 onMounted(sync);
-onBeforeUnmount(() => dialog.value?.close());
+onBeforeUnmount(() => {
+  disposing = true;
+  dialog.value?.close();
+});
 defineExpose({ close });
 </script>
 <style scoped>
 .mm-modal {
   padding: 0;
-  border: 1px solid var(--grey-mid);
+  border: 1px solid var(--mm-border);
   border-radius: 24px;
   background: var(--mm-overlay-bg, var(--grey-dark2));
-  color: var(--light-grey2);
+  color: var(--mm-text);
   width: min(560px, calc(100vw - 32px));
   max-height: 90dvh;
   box-shadow: 0 24px 100px #0008;
@@ -95,7 +103,7 @@ defineExpose({ close });
   background: #040810bf;
   backdrop-filter: blur(8px);
 }
-/* Informational overlays opt in; confirm/destructive dialogs retain opaque default. */
+/* Application dialogs share glass; high-consequence confirmations use denser glass. */
 .mm-modal-glass::backdrop {
   background: rgb(4 8 16 / 38%);
   backdrop-filter: blur(6px);
@@ -107,13 +115,34 @@ defineExpose({ close });
     backdrop-filter: blur(24px) saturate(1.12);
     border-color: var(--mm-border);
   }
+  .mm-modal-glass.mm-modal-strong {
+    background: var(--mm-popup-strong-glass);
+  }
+}
+.mm-modal-glass.mm-modal-strong::backdrop {
+  background: rgb(4 8 16 / 50%);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .mm-modal-glass,
+  .mm-modal-glass.mm-modal-strong {
+    background: var(--mm-overlay-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .mm-modal-glass::backdrop {
+    backdrop-filter: none;
+  }
 }
 @media (forced-colors: active) {
-  .mm-modal-glass {
+  .mm-modal-glass,
+  .mm-modal-glass.mm-modal-strong {
     background: Canvas;
     color: CanvasText;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
+  }
+  .mm-modal::backdrop {
+    backdrop-filter: none;
   }
 }
 .mm-modal-wide {

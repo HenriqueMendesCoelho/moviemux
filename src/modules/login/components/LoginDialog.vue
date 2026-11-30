@@ -1,7 +1,7 @@
 <template>
   <dialog
     ref="dialog"
-    class="mm-dialog"
+    class="mm-dialog mm-popup-surface mm-popup-strong"
     :aria-label="t('account.signInAgain')"
     @cancel.prevent
     @close="emit('update:modelValue', false)"
@@ -56,7 +56,6 @@ onMounted(sync);
   padding: clamp(1rem, 2.4vw, 1.5rem);
   max-width: min(100% - 2rem, 520px);
   border-radius: var(--mm-radius, 18px);
-  background: var(--mm-glass, var(--mm-surface));
   box-shadow: var(--mm-shadow-float, none);
 }
 .mm-dialog > .mm-muted {

@@ -37,7 +37,7 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
-  <div v-if="loading.active" class="mm-loading" role="status">
+  <div v-if="loading.active" class="mm-loading mm-popup-surface" role="status">
     <span class="mm-spinner" />{{
       loading.message
         ? te(loading.message)
@@ -47,12 +47,12 @@ onBeforeUnmount(() => {
     }}
   </div>
   <div class="mm-notifications" aria-live="polite">
-    <article v-if="pwa?.needRefresh" class="mm-notice">
+    <article v-if="pwa?.needRefresh" class="mm-notice mm-popup-surface">
       <span>{{ t('components.newVersion') }}</span
       ><button @click="pwa.updateServiceWorker()">{{ t('components.update') }}</button
       ><button @click="pwa.cancelPrompt()" :aria-label="t('components.updateLater')">×</button>
     </article>
-    <article v-for="n in notices" :key="n.id" :class="['mm-notice', n.kind]">
+    <article v-for="n in notices" :key="n.id" :class="['mm-notice', 'mm-popup-surface', n.kind]">
       <span>{{ notificationText(n.message) }}</span
       ><button
         v-if="n.action"

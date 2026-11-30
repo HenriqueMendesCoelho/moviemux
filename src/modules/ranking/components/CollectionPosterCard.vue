@@ -67,7 +67,7 @@ const tone = computed(() =>
           <span v-else class="mm-badge">{{ t('catalog.unrated') }}</span>
           <span
             :id="badgeId"
-            class="mm-rating-tooltip"
+            class="mm-rating-tooltip mm-popup-surface"
             :class="{ 'mm-rating-tooltip-open': badgeOpen }"
             role="tooltip"
           >
@@ -182,7 +182,6 @@ const tone = computed(() =>
   padding: 9px;
   border-radius: 12px;
   border: 1px solid var(--mm-border);
-  background: var(--mm-overlay-bg, var(--mm-surface));
   color: var(--mm-text);
   font-weight: 400;
   font-size: 0.76rem;

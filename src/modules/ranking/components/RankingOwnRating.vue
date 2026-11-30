@@ -287,6 +287,7 @@ async function save() {
     </p>
     <BaseModal
       v-model="recoveryConfirm"
+      strong
       :title="t('rankingOwnRating.remove')"
       :persistent="pending"
     >

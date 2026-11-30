@@ -1,0 +1,38 @@
+name: Popup and modal visual QA (isolated)
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - fix/unify-translucent-overlays
+permissions:
+  contents: read
+jobs:
+  overlays:
+    if: github.ref == 'refs/heads/fix/unify-translucent-overlays'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - name: Verify overlay surfaces, focus and geometry
+        run: python scripts/qa/overlay-visual-qa.py
+      - name: Upload overlay measurements and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: overlay-visual-evidence
+          path: qa-artifacts/overlays
+          if-no-files-found: warn
+          retention-days: 7

@@ -38,7 +38,7 @@
       <div
         v-if="open"
         :id="`${id}-list`"
-        class="mm-select-panel"
+        class="mm-select-panel mm-popup-surface"
         role="listbox"
         :aria-labelledby="`${id}-label`"
         :class="{ 'mm-select-above': above, 'mm-select-right': alignRight }"
@@ -123,13 +123,17 @@ function position() {
   const rect = root.value?.getBoundingClientRect();
   if (!rect) return;
   const viewport = window.visualViewport;
-  const top = viewport?.offsetTop || 0;
-  const bottom = top + (viewport?.height || window.innerHeight);
+  const viewportTop = viewport?.offsetTop || 0;
+  const viewportBottom = viewportTop + (viewport?.height || window.innerHeight);
+  const modal = root.value?.closest('dialog[open]')?.getBoundingClientRect();
+  const top = modal ? Math.max(viewportTop, modal.top) : viewportTop;
+  const bottom = modal ? Math.min(viewportBottom, modal.bottom) : viewportBottom;
   const below = Math.max(0, bottom - rect.bottom - 16);
   const availableAbove = Math.max(0, rect.top - top - 16);
   above.value = below < 240 && availableAbove > below;
   height.value = Math.min(380, above.value ? availableAbove : below);
-  alignRight.value = rect.left + 280 > window.innerWidth - 16;
+  alignRight.value =
+    rect.left + 280 > Math.min(window.innerWidth, modal?.right ?? window.innerWidth) - 16;
 }
 async function show() {
   if (props.disabled || !props.options.length) return;
@@ -147,7 +151,7 @@ async function show() {
 function close(restore: boolean) {
   open.value = false;
   typed = '';
-  if (restore) trigger.value?.focus();
+  if (restore) trigger.value?.focus({ preventScroll: true });
 }
 function focusOption(index: number) {
   if (index < 0 || index >= props.options.length) return;
@@ -264,7 +268,6 @@ onBeforeUnmount(detach);
   padding: 0.5rem;
   border: 1px solid var(--mm-border);
   border-radius: 14px;
-  background: var(--mm-overlay-bg, var(--mm-surface));
   box-shadow: 0 14px 40px #0003;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -306,14 +309,11 @@ onBeforeUnmount(detach);
 }
 .mm-select-panel-enter-active,
 .mm-select-panel-leave-active {
-  transition:
-    opacity 0.14s ease,
-    transform 0.14s ease;
+  transition: transform 120ms ease;
 }
 .mm-select-panel-enter-from,
 .mm-select-panel-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
+  transform: translateY(-3px);
 }
 @media (prefers-reduced-motion: reduce) {
   .mm-select-panel-enter-active,

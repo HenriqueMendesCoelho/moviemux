@@ -1,6 +1,7 @@
 <template>
   <BaseModal
     v-model="visible"
+    strong
     :title="text(options.title) || t('components.confirmTitle')"
     :persistent="options.persistent"
     @hide="dismiss"

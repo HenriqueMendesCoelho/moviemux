@@ -1,13 +1,12 @@
 <template>
-  <span class="mm-tooltip" role="tooltip"><slot /></span>
+  <span class="mm-tooltip mm-popup-surface" role="tooltip"><slot /></span>
 </template>
 <style scoped>
 .mm-tooltip {
   display: none;
   position: absolute;
   z-index: 60;
-  background: var(--grey-dark2);
-  border: 1px solid var(--grey-mid);
+  border: 1px solid var(--mm-border);
   padding: 6px 10px;
   border-radius: 8px;
   font-size: 0.75rem;

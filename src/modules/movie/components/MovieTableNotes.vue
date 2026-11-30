@@ -182,7 +182,7 @@
                 >
                   <BaseIcon name="menu" />
                 </summary>
-                <div>
+                <div class="mm-popup-surface">
                   <button
                     type="button"
                     :disabled="loading"
@@ -870,7 +870,6 @@ async function updateShowNotes(visible: boolean) {
   padding: 0.35rem;
   border: 1px solid var(--mm-border);
   border-radius: 12px;
-  background: var(--mm-surface);
   box-shadow: 0 12px 32px #0003;
 }
 .mm-review-menu button {

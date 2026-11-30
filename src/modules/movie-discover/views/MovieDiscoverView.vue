@@ -156,14 +156,16 @@
       :external-rating="selectedExternalRating"
       @hide="closeSummary"
       ><template #prepend:bar
-        ><details class="mm-summary-watchlists">
-          <summary>{{ t('catalog.addToList') }}</summary>
+        ><BasePopupDisclosure
+          ref="summaryLists"
+          :label="t('catalog.addToList')"
+          class="mm-summary-watchlists"
+        >
           <MovieDiscoverMenuWatchlist
             :watchlists="watchlists"
             :movie="summaryId"
             :disabled="adding"
-            @add-movie="addMovieToWatchlist($event, summaryId)"
-          /></details></template
+            @add-movie="addFromSummary" /></BasePopupDisclosure></template
     ></BaseDialogFormMovieSummary>
   </BaseContainerMain>
 </template>
@@ -179,6 +181,7 @@ import BaseSelect from 'src/core/components/BaseSelect.vue';
 import BaseToolbarSearch from '~/core/components/BaseToolbarSearch.vue';
 import BaseMultiSelect from 'src/core/components/BaseMultiSelect.vue';
 import BaseContainerMain from 'src/core/components/BaseContainerMain.vue';
+import BasePopupDisclosure from '~/core/components/BasePopupDisclosure.vue';
 import BaseDialogFormMovieSummary from 'src/core/components/BaseDialogFormMovieSummary.vue';
 import BaseFloatingActionBtn from 'src/core/components/BaseFloatingActionBtn.vue';
 import MovieDiscoverCardImage from '../components/MovieDiscoverCardImage.vue';
@@ -220,6 +223,7 @@ const watchlists = ref<WatchlistType[]>([]),
   loading = ref(false),
   error = ref('');
 const related = ref<{ id: number; type: string; label: string } | null>(null);
+const summaryLists = ref<InstanceType<typeof BasePopupDisclosure>>();
 const showSummary = ref(false),
   summaryId = ref(0),
   adding = ref(false),
@@ -267,6 +271,7 @@ watch(
   () => route.query.movie,
   (value) => {
     const id = Number(value);
+    summaryLists.value?.close?.();
     summaryId.value = Number.isInteger(id) && id > 0 ? id : 0;
     showSummary.value = summaryId.value > 0;
   },
@@ -461,12 +466,18 @@ async function copyMovie(id: number) {
   }
 }
 async function closeSummary() {
+  summaryLists.value?.close?.();
   if (route.name !== 'movie-discover') return;
   if (route.query.movie) {
     const query = { ...route.query };
     delete query.movie;
     await router.replace({ path: route.path, query });
   }
+}
+async function addFromSummary(id: string) {
+  const movie = summaryId.value;
+  summaryLists.value?.close?.(true);
+  await addMovieToWatchlist(id, movie);
 }
 async function addMovieToWatchlist(id: string, movieId: number) {
   const list = watchlists.value.find((list) => list.id === id);
@@ -583,9 +594,6 @@ async function addMovieToWatchlist(id: string, movieId: number) {
   padding: 1.5rem;
   text-align: center;
   color: var(--mm-muted);
-}
-.mm-summary-watchlists summary {
-  cursor: pointer;
 }
 .mm-summary-watchlists {
   font-size: 0.8rem;
