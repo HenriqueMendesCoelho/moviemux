@@ -77,15 +77,6 @@ function saveViewPreferences() {
 const showRecent = ref(true),
   showAllRecent = ref(false);
 const loadTarget = ref<HTMLElement>();
-const recentStrip = ref<HTMLElement>();
-function scrollRecent(direction: number) {
-  const strip = recentStrip.value;
-  if (!strip) return;
-  strip.scrollBy({
-    left: direction * Math.max(100, strip.clientWidth * 0.8),
-    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-  });
-}
 const activeFilters = computed(() => appliedTitle.value !== '' || activeGenres.value.length > 0);
 const appliedTitle = ref('');
 const activeGenres = ref<number[]>([]);
@@ -539,22 +530,6 @@ watch(locale, () => {
         <header class="mm-recent-heading">
           <h2>{{ t('catalog.recent') }}</h2>
           <div class="mm-recent-actions">
-            <template v-if="showRecent && !showAllRecent && recent.length > 4">
-              <button
-                class="mm-recent-control mm-recent-arrow"
-                :aria-label="t('catalog.previousRecent')"
-                @click="scrollRecent(-1)"
-              >
-                <BaseIcon name="chevron-left" />
-              </button>
-              <button
-                class="mm-recent-control mm-recent-arrow"
-                :aria-label="t('catalog.nextRecent')"
-                @click="scrollRecent(1)"
-              >
-                <BaseIcon name="chevron-right" />
-              </button>
-            </template>
             <button
               class="mm-recent-control"
               :aria-expanded="showRecent"
@@ -576,7 +551,6 @@ watch(locale, () => {
         <p v-if="recentError" role="alert">{{ t('rankingDetail.loadError') }}</p>
         <div
           v-show="showRecent"
-          ref="recentStrip"
           class="mm-recent-strip"
           :class="{ 'mm-recent-expanded': showAllRecent }"
         >
@@ -596,6 +570,7 @@ watch(locale, () => {
         <button
           v-if="showRecent && recent.length > 4"
           class="mm-recent-more"
+          :class="{ 'mm-recent-no-wide-overflow': recent.length <= 5 }"
           :aria-expanded="showAllRecent"
           @click="showAllRecent = !showAllRecent"
         >
@@ -834,19 +809,11 @@ watch(locale, () => {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 24px 16px;
 }
-.mm-recent-strip:not(.mm-recent-expanded) {
-  display: grid;
-  grid-template-columns: none;
-  grid-auto-flow: column;
-  grid-auto-columns: calc((100% - 64px) / 5);
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
-  scroll-snap-type: x proximity;
-  padding: 6px 0 10px;
-  scrollbar-width: thin;
-}
-.mm-recent-strip:not(.mm-recent-expanded) > * {
-  scroll-snap-align: start;
+@media (min-width: 1201px) {
+  .mm-recent-strip:not(.mm-recent-expanded) > :nth-child(n + 6),
+  .mm-recent-no-wide-overflow {
+    display: none;
+  }
 }
 .mm-filter-chips {
   display: flex;
@@ -950,8 +917,8 @@ watch(locale, () => {
   .mm-recent-strip {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .mm-recent-strip:not(.mm-recent-expanded) {
-    grid-auto-columns: calc((100% - 48px) / 4);
+  .mm-recent-strip:not(.mm-recent-expanded) > :nth-child(n + 5) {
+    display: none;
   }
 }
 @media (max-width: 600px) {
@@ -961,11 +928,18 @@ watch(locale, () => {
     gap: 20px 12px;
   }
   .mm-recent-strip:not(.mm-recent-expanded) {
+    grid-template-columns: none;
+    grid-auto-flow: column;
     grid-auto-columns: 44%;
     gap: 12px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x proximity;
+    padding: 6px 0 10px;
+    scrollbar-width: thin;
   }
-  .mm-recent-arrow {
-    display: none;
+  .mm-recent-strip:not(.mm-recent-expanded) > * {
+    scroll-snap-align: start;
   }
   .mm-poster-grid.mm-compact {
     grid-template-columns: repeat(3, minmax(0, 1fr));
