@@ -164,7 +164,7 @@ async function change() {
 .xp-success {
   color: #a7f3d0;
 }
-:global(:root[data-theme='light']) .xp-success {
+:global(:root[data-theme='light'] .xp-success) {
   color: #166448;
 }
 </style>

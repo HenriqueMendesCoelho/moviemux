@@ -311,13 +311,13 @@ onMounted(() => void store.load());
 .xp-medal-accent {
   color: #f4ca7f;
 }
-:global(:root[data-theme='light']) .xp-accent {
+:global(:root[data-theme='light'] .xp-accent) {
   color: #6541ad;
 }
-:global(:root[data-theme='light']) .xp-success {
+:global(:root[data-theme='light'] .xp-success) {
   color: #166448;
 }
-:global(:root[data-theme='light']) .xp-medal-accent {
+:global(:root[data-theme='light'] .xp-medal-accent) {
   color: #815311;
 }
 .xp-profile {

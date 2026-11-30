@@ -104,6 +104,19 @@ try:
                     earned = sum(LEVEL>=x for x in [10,20,30,40,50,60,70,80,90,100,200,300,400,500,600,700,800,900,1000])
                     expect(page.locator(".xp-badge.xp-earned")).to_have_count(earned)
                     expect(page.locator(".xp-legacy.xp-earned")).to_be_visible()
+                    # Confirm actual scoped theme colors, not just theme attribute.
+                    colors = page.evaluate("""() => {
+                      const root = getComputedStyle(document.documentElement);
+                      return {
+                        root:root.color,
+                        standard:root.getPropertyValue('--mm-text').trim(),
+                        earned:getComputedStyle(document.querySelector('.xp-badge.xp-earned .xp-success')).color,
+                        accent:getComputedStyle(document.querySelector('.xp-profile .xp-accent')).color
+                      };
+                    }""")
+                    assert colors["earned"] == ("rgb(22, 100, 72)" if theme=="light" else "rgb(167, 243, 208)"), colors
+                    assert colors["accent"] == ("rgb(101, 65, 173)" if theme=="light" else "rgb(216, 197, 255)"), colors
+                    assert colors["root"] == ("rgb(32, 35, 54)" if theme=="light" else "rgb(240, 242, 250)"), colors
                     # Wait for the committed navigation, not a read or hover.
                     for _ in range(50):
                         if metric() == before + 1: break
