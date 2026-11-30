@@ -36,13 +36,17 @@
     "REMOVE_OWN_ENTRY": "Remover filmes que adicionou",
     "REMOVE_ENTRY": "Remover qualquer filme",
     "INVITE_MEMBER": "Convidar pessoas",
-    "MANAGE_MEMBERS": "Permissão administrativa de membros"
+    "MANAGE_MEMBERS": "Permissão administrativa de membros",
+    "REVEAL_OWN_ENTRY": "Revelar notas de filmes que adicionou",
+    "REVEAL_ENTRY": "Revelar notas de qualquer filme"
   },
   "search": "Buscar membros carregados",
   "notFound": "Nenhum membro carregado corresponde à busca.",
   "groups": {
     "participation": "Participação",
     "removal": "Remoção",
-    "management": "Gestão"
-  }
+    "management": "Gestão",
+    "reveal": "Revelação de notas"
+  },
+  "revealHint": "As permissões são independentes. Adicionar filmes não concede automaticamente a permissão de revelar. “Qualquer filme” também inclui os filmes que a pessoa adicionou."
 }

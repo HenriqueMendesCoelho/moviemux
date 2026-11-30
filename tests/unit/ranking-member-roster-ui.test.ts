@@ -222,3 +222,48 @@ test('late successful write cannot refresh, display, or announce the previous se
   expect(panel.text()).not.toContain(row.display_name);
   expect(kit.list).toHaveBeenCalledTimes(2);
 });
+
+test('reveal grants remain independent from each other and adding films, including explicit revocation', async () => {
+  const existing = { ...row, capabilities: ['READ', 'ADD_ENTRY', 'REVEAL_OWN_ENTRY'] };
+  kit.list.mockResolvedValue({ ...page, items: [existing] });
+  const panel = await render('pt-BR');
+  await click(pt.open);
+  expect(panel.text()).toContain(pt.capabilities.REVEAL_OWN_ENTRY);
+  await click(pt.edit);
+  expect(panel.text()).toContain(pt.groups.reveal);
+  expect(panel.text()).toContain(pt.revealHint);
+  const inputs = () =>
+    panel.findAll('label').filter((label) => label.text().startsWith('Revelar notas'));
+  expect(inputs()).toHaveLength(2);
+  expect((inputs()[0]!.get('input').element as HTMLInputElement).checked).toBe(true);
+  expect((inputs()[1]!.get('input').element as HTMLInputElement).checked).toBe(false);
+  await change(pt.capabilities.REVEAL_OWN_ENTRY, false);
+  await change(pt.capabilities.REVEAL_ENTRY, true);
+  expect((inputs()[0]!.get('input').element as HTMLInputElement).checked).toBe(false);
+  await click(pt.review);
+  expect(panel.text()).toContain(pt.capabilities.REVEAL_ENTRY);
+  kit.list.mockResolvedValue({
+    ...page,
+    items: [{ ...existing, capabilities: ['READ', 'ADD_ENTRY', 'REVEAL_ENTRY'] }],
+  });
+  await click(pt.save);
+  expect(kit.replaceCapabilities).toHaveBeenCalledExactlyOnceWith(collection, member, [
+    'READ',
+    'ADD_ENTRY',
+    'REVEAL_ENTRY',
+  ]);
+  await click(pt.edit);
+  await change(pt.capabilities.REVEAL_ENTRY, false);
+  await click(pt.review);
+  kit.list.mockResolvedValue({
+    ...page,
+    items: [{ ...existing, capabilities: ['READ', 'ADD_ENTRY'] }],
+  });
+  await click(pt.save);
+  expect(kit.replaceCapabilities).toHaveBeenLastCalledWith(collection, member, [
+    'READ',
+    'ADD_ENTRY',
+  ]);
+  expect(panel.text()).not.toContain(pt.capabilities.REVEAL_OWN_ENTRY);
+  expect(panel.text()).not.toContain(pt.capabilities.REVEAL_ENTRY);
+});

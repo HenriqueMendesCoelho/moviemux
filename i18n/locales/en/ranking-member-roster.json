@@ -36,13 +36,17 @@
     "REMOVE_OWN_ENTRY": "Remove films they added",
     "REMOVE_ENTRY": "Remove any film",
     "INVITE_MEMBER": "Invite members",
-    "MANAGE_MEMBERS": "Member administration grant"
+    "MANAGE_MEMBERS": "Member administration grant",
+    "REVEAL_OWN_ENTRY": "Reveal ratings for films they added",
+    "REVEAL_ENTRY": "Reveal ratings for any film"
   },
   "search": "Search loaded members",
   "notFound": "No loaded members match your search.",
   "groups": {
     "participation": "Participation",
     "removal": "Removal",
-    "management": "Management"
-  }
+    "management": "Management",
+    "reveal": "Reveal ratings"
+  },
+  "revealHint": "These grants are independent. Adding films does not automatically grant reveal permission. “Any film” also includes films they added."
 }

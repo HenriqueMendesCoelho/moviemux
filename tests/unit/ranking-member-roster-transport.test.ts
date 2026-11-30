@@ -262,3 +262,23 @@ test.each([
     expect(error.message).toBe('API request failed');
   },
 );
+
+test('exact independent reveal grants survive roster read and scoped replacement', async () => {
+  for (const capabilities of [
+    ['READ', 'ADD_ENTRY', 'REVEAL_OWN_ENTRY'],
+    ['READ', 'REVEAL_ENTRY'],
+    ['READ', 'ADD_ENTRY'],
+    ['READ', 'REVEAL_OWN_ENTRY', 'REVEAL_ENTRY'],
+  ]) {
+    const current = { ...page, items: [{ ...row, capabilities }] };
+    respond(200, JSON.stringify(current));
+    await expect(request(listing, 'GET')).resolves.toEqual(current);
+    const save = respond(204);
+    const body = JSON.stringify({ capabilities });
+    await expect(request(commandPath, 'PUT', body)).resolves.toBeNull();
+    expect(save).toHaveBeenCalledExactlyOnceWith(
+      expect.any(URL),
+      expect.objectContaining({ body }),
+    );
+  }
+});

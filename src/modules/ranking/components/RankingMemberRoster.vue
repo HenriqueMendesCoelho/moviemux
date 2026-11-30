@@ -51,6 +51,12 @@ const groups = [
     ),
   },
   {
+    label: 'reveal',
+    capabilities: ROSTER_CAPABILITIES.filter((cap) =>
+      ['REVEAL_OWN_ENTRY', 'REVEAL_ENTRY'].includes(cap),
+    ),
+  },
+  {
     label: 'management',
     capabilities: ROSTER_CAPABILITIES.filter((cap) =>
       ['INVITE_MEMBER', 'MANAGE_MEMBERS'].includes(cap),
@@ -351,6 +357,9 @@ async function save() {
                 class="mm-roster-permission-group"
               >
                 <h4>{{ t('rankingMemberRoster.groups.' + group.label) }}</h4>
+                <p v-if="group.label === 'reveal'" class="mm-roster-group-hint">
+                  {{ t('rankingMemberRoster.revealHint') }}
+                </p>
                 <label v-for="capability in group.capabilities" :key="capability">
                   <input
                     type="checkbox"
@@ -429,6 +438,11 @@ async function save() {
   margin: 0 0 8px;
   font-size: 0.85rem;
   color: var(--mm-muted);
+}
+.mm-roster-group-hint {
+  font-size: 0.85rem;
+  color: var(--mm-muted);
+  margin: 0 0 8px;
 }
 .mm-roster-members {
   list-style: none;

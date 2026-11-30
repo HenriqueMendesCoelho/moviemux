@@ -70,3 +70,21 @@ test('rejects overdisclosure and redacts an email-shaped label', async () => {
   });
   await expect(roster.list(rank)).resolves.toEqual(page);
 });
+
+test('reveal grants are accepted and replaced independently without inferred privileges', async () => {
+  api.put.mockResolvedValue({ status: 204, data: '' });
+  for (const capabilities of [
+    ['READ', 'ADD_ENTRY', 'REVEAL_OWN_ENTRY'],
+    ['READ', 'REVEAL_ENTRY'],
+    ['READ', 'ADD_ENTRY'],
+    ['READ', 'REVEAL_ENTRY', 'REVEAL_OWN_ENTRY'],
+  ] as const) {
+    await expect(roster.replaceCapabilities(rank, member, capabilities)).resolves.toBeUndefined();
+    expect(api.put).toHaveBeenLastCalledWith(route + '/by-membership/' + member + '/capabilities', {
+      capabilities,
+    });
+    const current = { ...page, items: [{ ...item, capabilities }] };
+    api.get.mockResolvedValueOnce({ status: 200, data: current });
+    await expect(roster.list(rank)).resolves.toEqual(current);
+  }
+});
