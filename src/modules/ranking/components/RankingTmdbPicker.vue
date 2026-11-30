@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useRuntimeConfig } from '#imports';
 import { useUserStore } from '~/core/stores/UserStore';
 import BaseSkeleton from '~/core/components/BaseSkeleton.vue';
+import { normalizeEntryDescription, isValidEntryDescription } from '../utils/entryDescription';
 import { tmdbImageUrl } from '~/modules/movie/utils/MovieStateUtils';
 import catalog from '../services/RankingCatalogService';
 import picker, {
@@ -23,6 +24,7 @@ const props = withDefaults(
     embedded?: boolean;
     externalBlocked?: boolean;
     excludedTmdbIds?: number[];
+    entryDescription?: string;
   }>(),
   { enabled: false },
 );
@@ -45,7 +47,7 @@ const panel = ref(false),
 const result = ref<PickerPage | null>(null),
   feedback = ref(''),
   issue = ref('');
-const unresolved = ref<{ tmdbId: number; ready: boolean } | null>(null);
+const unresolved = ref<{ tmdbId: number; ready: boolean; description: string | null } | null>(null);
 const scopeBlocked = ref(false);
 const importedEntries = ref(new Map<number, string>());
 const visibleItems = computed(() =>
@@ -231,13 +233,20 @@ async function importMovie(tmdbId: number, retry = false) {
         !visibleItems.value.some((movie) => movie.tmdb_id === tmdbId)
   )
     return;
+  if (!retry && !isValidEntryDescription(props.entryDescription ?? '')) return;
+  const note = retry
+    ? unresolved.value!.description
+    : normalizeEntryDescription(props.entryDescription ?? '');
   const session = scopeEpoch,
     rankingId = props.rankingId;
   writing.value = true;
-  if (retry) unresolved.value = { tmdbId, ready: false };
+  if (retry) unresolved.value = { ...unresolved.value!, ready: false };
   feedback.value = '';
   try {
-    const receipt = await picker.add(rankingId, tmdbId, props.enabled);
+    const receipt =
+      note === null
+        ? await picker.add(rankingId, tmdbId, props.enabled)
+        : await picker.add(rankingId, tmdbId, props.enabled, note);
     if (session !== scopeEpoch) return;
     unresolved.value = null;
     feedback.value = receipt.disposition === 'new' ? 'added' : 'present';
@@ -250,7 +259,7 @@ async function importMovie(tmdbId: number, retry = false) {
     else {
       feedback.value = failure.label;
       if (failure.label === 'uncertain') {
-        unresolved.value = { tmdbId, ready: false };
+        unresolved.value = { tmdbId, ready: false, description: note };
         query.value = '';
         clearSearch();
       }
@@ -436,7 +445,9 @@ function poster(path: string | null) {
               class="mm-button"
               type="button"
               :aria-label="t('rankingTmdbPicker.addNamed', { title: movie.title })"
-              :disabled="writing || externalBlocked"
+              :disabled="
+                writing || externalBlocked || !isValidEntryDescription(entryDescription ?? '')
+              "
               @click="importMovie(movie.tmdb_id)"
             >
               {{ t('rankingTmdbPicker.add') }}

@@ -72,5 +72,18 @@
   "collectionFilmInfo": "Collection film details",
   "addedAt": "Added to this collection",
   "reviewCreated": "Rated on {date}",
-  "reviewUpdated": "Last edited {date}"
+  "reviewUpdated": "Last edited {date}",
+  "entryDescriptionTitle": "Collection description",
+  "entryDescriptionHint": "An optional note for this film in this collection only.",
+  "entryDescriptionEdit": "Edit description",
+  "entryDescriptionCount": "{count} / {limit} characters",
+  "entryDescriptionRefresh": "Refresh description",
+  "entryDescriptionCancel": "Cancel",
+  "entryDescriptionSave": "Save description",
+  "entryDescriptionEmpty": "No description yet.",
+  "entryDescriptionSaved": "Description saved.",
+  "entryDescriptionInvalid": "Enter a valid description of up to 500 characters.",
+  "entryDescriptionUnknown": "Could not confirm the save. Refresh before trying again.",
+  "entryDescriptionBusy": "Wait for the description to finish saving.",
+  "entryDescriptionDiscard": "You have an unsaved collection description. Leave without saving?"
 }

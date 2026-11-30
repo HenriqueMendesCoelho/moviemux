@@ -1,3 +1,8 @@
+import {
+  entryDescriptionOperation,
+  entryDescriptionResponse,
+  invalidEntryDescription,
+} from './collection-entry-description';
 import { collectionArchiveOperation, archiveResponse, invalidArchive } from './collection-archive';
 import {
   adminCatalogEditOperation,
@@ -192,6 +197,7 @@ export function allowedApiPath(path: string, method: string): boolean {
     Boolean(preferenceOperation(path, method)) ||
     Boolean(ownReviewOperation(path, method)) ||
     Boolean(reviewOperation(path, method)) ||
+    entryDescriptionOperation(path, method) ||
     Boolean(collectionLibraryOperation(path, method)) ||
     collectionStatisticsOperation(path, method) ||
     collectionArchiveOperation(path, method) ||
@@ -231,6 +237,10 @@ export function assertRankingReadQuery(
   rawQuery?: string,
 ): void {
   pathname = collectionContractPath(pathname);
+  if (entryDescriptionOperation(pathname, method)) {
+    if (query.size || hasQueryDelimiter) invalidEntryDescription();
+    return;
+  }
   if (ownReviewOperation(pathname, method)) {
     if (query.size || hasQueryDelimiter)
       throw createError({ status: 400, message: 'Invalid own-rating query' });
@@ -629,6 +639,8 @@ export async function upstreamRequest(
             : 'API request failed',
     });
   }
+  if (entryDescriptionOperation(collectionContractPath(path.split('?')[0] || ''), options.method))
+    return entryDescriptionResponse(response.status, text);
   if (integration) return collectionIntegrationResponse(integration, response.status, text);
   if (registration && registration !== 'signup')
     return registrationResponse(registration, response.status, text, options.body, path);

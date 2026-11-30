@@ -250,3 +250,18 @@ test('locale changed during a pending provider write requires new catalog search
   expect(kit.search).toHaveBeenCalledTimes(1);
   expect(kit.externalSearch).toHaveBeenCalledTimes(1);
 });
+
+test('optional scoped note applies only to explicit selected addition and clears after receipt', async () => {
+  const panel = render(true);
+  await search();
+  await panel.get('textarea').setValue(' Cinema\nFriends ');
+  expect(kit.add).not.toHaveBeenCalled();
+  expect(kit.externalAdd).not.toHaveBeenCalled();
+  await click(en.rankingCatalogPicker.add);
+  expect(kit.add).toHaveBeenCalledExactlyOnceWith(rank, movie, 'Cinema\nFriends');
+  expect(panel.get('textarea').element.value).toBe('');
+  await panel.get('textarea').setValue('Museum movie night');
+  await panel.get('.mm-tmdb-results button').trigger('click');
+  await flushPromises();
+  expect(kit.externalAdd).toHaveBeenCalledExactlyOnceWith(rank, 123, true, 'Museum movie night');
+});

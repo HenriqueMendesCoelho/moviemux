@@ -1,4 +1,5 @@
 import { createError } from 'nuxt/server';
+import { entryDescriptionOperation, entryDescriptionBody } from './collection-entry-description';
 import {
   collectionIntegrationBody,
   collectionIntegrationOperation,
@@ -24,6 +25,7 @@ export function rankingRequestBody(
   contentType: string | undefined,
 ): string | undefined {
   path = collectionContractPath(path);
+  if (entryDescriptionOperation(path, method)) return entryDescriptionBody(body, contentType);
   if (method === 'DELETE' && new RegExp(`^/rankings/${uuid}/membership/self$`).test(path)) {
     if (body) throw createError({ status: 400, message: 'Bodyless request required' });
     return undefined;

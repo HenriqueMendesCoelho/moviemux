@@ -8,6 +8,10 @@ import {
   isCatalogPickerId,
   type CatalogPickerOperation,
 } from '../../modules/ranking/utils/catalogPickerContract';
+import {
+  isValidEntryDescription,
+  normalizeEntryDescription,
+} from '../../modules/ranking/utils/entryDescription';
 import { exactRecord } from '../../modules/ranking/utils/ratingCopyContract';
 
 const uuid = '[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}';
@@ -46,7 +50,7 @@ const string = new RegExp(
   'y',
 );
 const space = /[ \t\r\n]*/y;
-const scalar = /(?:null|true|false|0|[1-9][0-9]?)/y;
+const scalar = /(?:null|true|false|0|[1-9][0-9]*)/y;
 // Exact small grammar for the wire DTOs: one array, flat row objects, decoded
 // key uniqueness and integer token syntax. No recursive input beyond the DTO.
 function catalogJson(raw: string, limit: number): unknown {
@@ -133,10 +137,21 @@ export function rankingCatalogPickerBody(
     const body = catalogPickerSearchBody(parsed);
     return body ? JSON.stringify(body) : invalidCatalogPicker(operation);
   }
-  const movie = exactRecord(parsed, 'movie_id')?.movie_id;
-  return isCatalogPickerId(movie)
-    ? JSON.stringify({ movie_id: movie })
-    : invalidCatalogPicker(operation);
+  const plain = exactRecord(parsed, 'movie_id');
+  const enriched = exactRecord(parsed, 'movie_id', 'entry_description');
+  const movie = (plain || enriched)?.movie_id;
+  const note = enriched?.entry_description;
+  if (
+    !isCatalogPickerId(movie) ||
+    (enriched && !(note === null || (typeof note === 'string' && isValidEntryDescription(note))))
+  )
+    return invalidCatalogPicker(operation);
+  return JSON.stringify({
+    movie_id: movie,
+    ...(enriched
+      ? { entry_description: typeof note === 'string' ? normalizeEntryDescription(note) : null }
+      : {}),
+  });
 }
 export function rankingCatalogPickerError(
   operation: CatalogPickerOperation,

@@ -9,6 +9,7 @@ import BaseIcon from '~/core/components/BaseIcon.vue';
 import BaseContextMenu from '~/core/components/BaseContextMenu.vue';
 import BaseMovieWatchProviders from '~/core/components/BaseMovieWatchProviders.vue';
 import { showError, showSuccess } from '~/core/utils/NotificationUtils';
+import CollectionEntryDescription from '../components/CollectionEntryDescription.vue';
 import CollectionFilmMetadata from '../components/CollectionFilmMetadata.vue';
 import CollectionFilmTrailers from '../components/CollectionFilmTrailers.vue';
 import MoviePageSkeleton from '~/modules/movie/components/MoviePageSkeleton.vue';
@@ -47,6 +48,16 @@ const props = defineProps<{
   entryId?: string;
 }>();
 const directDetail = ref<LibraryDetail | null>(null);
+const descriptionState = ref<'idle' | 'draft' | 'pending' | 'uncertain'>('idle');
+function updateDescription(description: string | null, canEdit: boolean) {
+  if (!directDetail.value || directDetail.value.film.entry_id !== props.entryId) return;
+  directDetail.value = {
+    ...directDetail.value,
+    entry_description: description,
+    can_edit_entry_description: canEdit,
+  };
+}
+
 const showFilmRecovery = ref(false);
 const recoveryPanel = ref<HTMLElement>();
 async function revealRecovery() {
@@ -262,7 +273,15 @@ const interactions = ref(new Map<string, 'draft' | 'pending' | 'uncertain'>());
 const pollingRevision = ref(0);
 let visiblePoll: ReturnType<typeof setInterval> | undefined;
 const guardBusy = ref<
-  'rating' | 'picker' | 'repeat' | 'visibility' | 'recovery' | 'roster' | 'integration' | null
+  | 'rating'
+  | 'picker'
+  | 'repeat'
+  | 'visibility'
+  | 'recovery'
+  | 'roster'
+  | 'integration'
+  | 'description'
+  | null
 >(null);
 const dialogKey = ref(0);
 const discardDialog = ref<InstanceType<typeof BaseConfirmDialog>>();
@@ -276,6 +295,7 @@ function settle(allow: boolean) {
       rosterState.value !== 'pending' &&
       recoveryState.value === 'idle' &&
       !integrationPending.value &&
+      descriptionState.value !== 'pending' &&
       !hasRatingRequest() &&
       !hasRepeatRequest() &&
       visibilityState.value !== 'pending' &&
@@ -285,6 +305,7 @@ function settle(allow: boolean) {
   decision = undefined;
 }
 function resetInterruption() {
+  descriptionState.value = 'idle';
   interactions.value.clear();
   guardBusy.value = null;
   pickerInteraction.value = 'idle';
@@ -340,8 +361,19 @@ watch(
   },
   { flush: 'sync' },
 );
+watch(
+  descriptionState,
+  (state) => {
+    if (state !== 'pending' && guardBusy.value === 'description') guardBusy.value = null;
+  },
+  { flush: 'sync' },
+);
 function allowInterruption(entryOnly = false): boolean | Promise<boolean> {
   if (leavePending.value) return false;
+  if (user.user.isLoged && descriptionState.value === 'pending') {
+    guardBusy.value = 'description';
+    return false;
+  }
   if (user.user.isLoged && integrationPending.value) {
     guardBusy.value = 'integration';
     return false;
@@ -366,7 +398,11 @@ function allowInterruption(entryOnly = false): boolean | Promise<boolean> {
   const repeatUncertain = states.includes('uncertain');
   if (
     !user.user.isLoged ||
-    (!interactions.value.size && pickerState === 'idle' && !repeatEdited && !rosterEdited)
+    (!interactions.value.size &&
+      pickerState === 'idle' &&
+      !repeatEdited &&
+      !rosterEdited &&
+      (entryOnly || descriptionState.value === 'idle'))
   )
     return true;
   if (
@@ -391,53 +427,64 @@ function allowInterruption(entryOnly = false): boolean | Promise<boolean> {
     decision = resolve;
   });
   const ratingDraft = interactions.value.size > 0;
-  const copy = [...interactions.value.values()].includes('uncertain')
-    ? {
-        title: 'rankingRepeatedRounds.leaveTitle',
-        message: 'rankingRepeatedRounds.leaveUncertain',
-        ok: 'rankingRepeatedRounds.leave',
-        cancel: 'rankingRepeatedRounds.stay',
-      }
-    : repeatEdited && pickerState !== 'uncertain'
+  const copy =
+    !entryOnly && descriptionState.value !== 'idle'
       ? {
           title: 'rankingRepeatedRounds.leaveTitle',
-          message: repeatUncertain
-            ? 'rankingRepeatedRounds.leaveUncertain'
-            : 'rankingRepeatedRounds.leaveDraft',
+          message:
+            descriptionState.value === 'uncertain'
+              ? 'rankingRepeatedRounds.leaveUncertain'
+              : 'rankingDetail.entryDescriptionDiscard',
           ok: 'rankingRepeatedRounds.leave',
           cancel: 'rankingRepeatedRounds.stay',
         }
-      : pickerState === 'uncertain'
+      : [...interactions.value.values()].includes('uncertain')
         ? {
-            title: 'rankingTmdbPicker.uncertainLeaveTitle',
-            message: ratingDraft
-              ? 'rankingTmdbPicker.uncertainAndRating'
-              : 'rankingTmdbPicker.uncertainLeaveHint',
-            ok: 'rankingTmdbPicker.leaveAnyway',
-            cancel: 'rankingTmdbPicker.stay',
+            title: 'rankingRepeatedRounds.leaveTitle',
+            message: 'rankingRepeatedRounds.leaveUncertain',
+            ok: 'rankingRepeatedRounds.leave',
+            cancel: 'rankingRepeatedRounds.stay',
           }
-        : pickerState === 'draft'
+        : repeatEdited && pickerState !== 'uncertain'
           ? {
-              title: 'rankingTmdbPicker.discardTitle',
-              message: ratingDraft
-                ? 'rankingTmdbPicker.discardAndRating'
-                : 'rankingTmdbPicker.discardHint',
-              ok: 'rankingTmdbPicker.discard',
-              cancel: 'rankingTmdbPicker.stay',
+              title: 'rankingRepeatedRounds.leaveTitle',
+              message: repeatUncertain
+                ? 'rankingRepeatedRounds.leaveUncertain'
+                : 'rankingRepeatedRounds.leaveDraft',
+              ok: 'rankingRepeatedRounds.leave',
+              cancel: 'rankingRepeatedRounds.stay',
             }
-          : rosterEdited && !ratingDraft
+          : pickerState === 'uncertain'
             ? {
-                title: 'rankingMemberRoster.discardTitle',
-                message: 'rankingMemberRoster.discardHint',
-                ok: 'rankingRepeatedRounds.leave',
-                cancel: 'rankingRepeatedRounds.stay',
+                title: 'rankingTmdbPicker.uncertainLeaveTitle',
+                message: ratingDraft
+                  ? 'rankingTmdbPicker.uncertainAndRating'
+                  : 'rankingTmdbPicker.uncertainLeaveHint',
+                ok: 'rankingTmdbPicker.leaveAnyway',
+                cancel: 'rankingTmdbPicker.stay',
               }
-            : {
-                title: 'rankingRoundPanel.discardTitle',
-                message: 'rankingRoundPanel.discardHint',
-                ok: 'rankingRoundPanel.discard',
-                cancel: 'rankingRoundPanel.stay',
-              };
+            : pickerState === 'draft'
+              ? {
+                  title: 'rankingTmdbPicker.discardTitle',
+                  message: ratingDraft
+                    ? 'rankingTmdbPicker.discardAndRating'
+                    : 'rankingTmdbPicker.discardHint',
+                  ok: 'rankingTmdbPicker.discard',
+                  cancel: 'rankingTmdbPicker.stay',
+                }
+              : rosterEdited && !ratingDraft
+                ? {
+                    title: 'rankingMemberRoster.discardTitle',
+                    message: 'rankingMemberRoster.discardHint',
+                    ok: 'rankingRepeatedRounds.leave',
+                    cancel: 'rankingRepeatedRounds.stay',
+                  }
+                : {
+                    title: 'rankingRoundPanel.discardTitle',
+                    message: 'rankingRoundPanel.discardHint',
+                    ok: 'rankingRoundPanel.discard',
+                    cancel: 'rankingRoundPanel.stay',
+                  };
   void discardDialog.value.show({
     title: () => t(copy.title),
     message: () => t(copy.message),
@@ -607,6 +654,7 @@ function pollVisible() {
     selected.value &&
     user.user.isLoged &&
     !interactions.value.size &&
+    descriptionState.value === 'idle' &&
     document.visibilityState === 'visible'
   )
     void refreshFilm();
@@ -709,6 +757,7 @@ async function open(entry: RankingEntry, more = false, refresh = false) {
         resetOpenLink();
         canAdd.value = false;
         resetInterruption();
+        directDetail.value = null;
         rounds.value = [];
         aggregate.value = null;
         aggregateEpoch++;
@@ -828,7 +877,14 @@ function markReconcile(roundId: string, required: boolean) {
   else uncertain.value.delete(roundId);
 }
 async function refreshFilm() {
-  if (!props.entryId || !selected.value || detailLoading.value || hasRatingRequest()) return;
+  if (
+    !props.entryId ||
+    !selected.value ||
+    detailLoading.value ||
+    hasRatingRequest() ||
+    descriptionState.value !== 'idle'
+  )
+    return;
   const started = epoch,
     current = selection;
   const req = new AbortController();
@@ -883,19 +939,21 @@ async function refreshAggregate() {
     <p v-if="guardBusy" role="status">
       {{
         t(
-          guardBusy === 'integration'
-            ? 'rankingIntegrations.busy'
-            : guardBusy === 'roster'
-              ? 'rankingMemberRoster.busy'
-              : guardBusy === 'recovery'
-                ? 'rankingEntryRecovery.busy'
-                : guardBusy === 'visibility'
-                  ? 'rankingVisibility.busy'
-                  : guardBusy === 'repeat'
-                    ? 'rankingRepeatedRounds.busy'
-                    : guardBusy === 'picker'
-                      ? 'rankingTmdbPicker.busyLeave'
-                      : 'rankingRoundPanel.busy',
+          guardBusy === 'description'
+            ? 'rankingDetail.entryDescriptionBusy'
+            : guardBusy === 'integration'
+              ? 'rankingIntegrations.busy'
+              : guardBusy === 'roster'
+                ? 'rankingMemberRoster.busy'
+                : guardBusy === 'recovery'
+                  ? 'rankingEntryRecovery.busy'
+                  : guardBusy === 'visibility'
+                    ? 'rankingVisibility.busy'
+                    : guardBusy === 'repeat'
+                      ? 'rankingRepeatedRounds.busy'
+                      : guardBusy === 'picker'
+                        ? 'rankingTmdbPicker.busyLeave'
+                        : 'rankingRoundPanel.busy',
         )
       }}
     </p>
@@ -1071,6 +1129,7 @@ async function refreshAggregate() {
               recoveryState !== 'idle' ||
               hasRepeatRequest() ||
               hasRatingRequest() ||
+              descriptionState !== 'idle' ||
               pickerInteraction === 'pending' ||
               visibilityState !== 'idle'
             "
@@ -1092,6 +1151,7 @@ async function refreshAggregate() {
               recoveryState !== 'idle' ||
               hasRepeatRequest() ||
               hasRatingRequest() ||
+              descriptionState !== 'idle' ||
               pickerInteraction === 'pending'
             "
             @scope-lost="lostRepeatOwner"
@@ -1113,6 +1173,7 @@ async function refreshAggregate() {
               newRoundState !== 'idle' ||
               visibilityState !== 'idle' ||
               hasRatingRequest() ||
+              descriptionState !== 'idle' ||
               pickerInteraction === 'pending'
             "
             @settings="rememberRepeatSettings"
@@ -1303,6 +1364,30 @@ async function refreshAggregate() {
               </h2>
             </div>
           </div>
+          <CollectionEntryDescription
+            v-if="
+              entryId &&
+              directDetail &&
+              (directDetail.entry_description != null ||
+                directDetail.can_edit_entry_description === true)
+            "
+            :key="`${rankingId}:${entryId}:${user.user.generation}`"
+            :ranking-id="rankingId"
+            :entry-id="entryId"
+            :description="directDetail.entry_description ?? null"
+            :can-edit="directDetail.can_edit_entry_description === true"
+            :block-write="
+              detailLoading ||
+              Boolean(detailError) ||
+              hasRatingRequest() ||
+              newRoundState !== 'idle' ||
+              hasRepeatRequest() ||
+              recoveryState !== 'idle'
+            "
+            @updated="updateDescription"
+            @interaction="descriptionState = $event"
+            @scope-lost="lostRoundScope"
+          />
           <p v-if="detailLoading" role="status">{{ t('rankingDetail.loading') }}</p>
           <div v-if="detailError" role="alert">
             <p>{{ t(`rankingDetail.${detailError}`) }}</p>
@@ -1376,6 +1461,7 @@ async function refreshAggregate() {
               repeatSettingsState !== 'idle' ||
               visibilityState !== 'idle' ||
               hasRatingRequest() ||
+              descriptionState !== 'idle' ||
               pickerInteraction === 'pending'
             "
             @created="confirmedRepeatedRound"
@@ -1449,6 +1535,7 @@ async function refreshAggregate() {
                   repeatSettingsState !== 'idle' ||
                   visibilityState !== 'idle' ||
                   hasRatingRequest() ||
+                  descriptionState !== 'idle' ||
                   pickerInteraction === 'pending'
                 "
                 @created="confirmedRepeatedRound"

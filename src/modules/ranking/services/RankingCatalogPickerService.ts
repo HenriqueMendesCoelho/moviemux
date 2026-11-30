@@ -61,13 +61,22 @@ export default {
     if (response.status !== 200 || !result) throw new CatalogPickerError();
     return result;
   },
-  async add(rankingId: string, movieId: string): Promise<CatalogAttachReceipt> {
+  async add(
+    rankingId: string,
+    movieId: string,
+    entryDescription?: string | null,
+  ): Promise<CatalogAttachReceipt> {
     const path = endpoint(rankingId);
     if (!isCatalogPickerId(movieId))
       throw new CatalogPickerError(400, 'ranking.invalid_catalog_entry');
-    const response = await api.post(path, { movie_id: movieId }).catch((error: unknown) => {
-      throw clean('attach', error);
-    });
+    const response = await api
+      .post(path, {
+        movie_id: movieId,
+        ...(entryDescription === undefined ? {} : { entry_description: entryDescription }),
+      })
+      .catch((error: unknown) => {
+        throw clean('attach', error);
+      });
     const entryId = catalogPickerEntryId(response.data);
     if ((response.status !== 200 && response.status !== 201) || !entryId)
       throw new CatalogPickerError();

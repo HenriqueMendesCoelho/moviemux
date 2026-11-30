@@ -1,3 +1,4 @@
+import { isValidEntryDescription, normalizeEntryDescription } from './entryDescription';
 const idPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const orders = [
   'TITLE_ASC',
@@ -42,6 +43,8 @@ export type LibraryRoundPage = { items: LibraryRound[]; next_cursor: number | nu
 export type LibraryDetail = {
   film: LibraryCard;
   description: string | null;
+  entry_description?: string | null;
+  can_edit_entry_description?: boolean;
   director: string | null;
   imdb_id: string | null;
   portuguese_url_trailer: string | null;
@@ -181,6 +184,15 @@ export function libraryDetail(v: unknown, entry: string): LibraryDetail {
     genres: genres(x.genres),
     repeat_rounds_enabled: x.repeat_rounds_enabled,
     latest_round: latest,
+    ...(x.entry_description === null ||
+    (typeof x.entry_description === 'string' && isValidEntryDescription(x.entry_description))
+      ? { entry_description: x.entry_description }
+      : {}),
+    ...(typeof x.can_edit_entry_description === 'boolean' &&
+    (x.entry_description === null ||
+      (typeof x.entry_description === 'string' && isValidEntryDescription(x.entry_description)))
+      ? { can_edit_entry_description: x.can_edit_entry_description }
+      : {}),
     ...(x.added_by_display_name === null ||
     (typeof x.added_by_display_name === 'string' && !x.added_by_display_name.includes('@'))
       ? { added_by_display_name: x.added_by_display_name }
@@ -191,4 +203,11 @@ export function libraryDetail(v: unknown, entry: string): LibraryDetail {
     ...(typeof x.added_by_deleted === 'boolean' ? { added_by_deleted: x.added_by_deleted } : {}),
     ...Object.fromEntries(keys.map((k) => [k, x[k]])),
   } as LibraryDetail;
+}
+
+export function entryDescriptionReceipt(value: unknown): string | null {
+  const x = record(value);
+  const note = x.entry_description;
+  check(note === null || (typeof note === 'string' && isValidEntryDescription(note)));
+  return typeof note === 'string' ? normalizeEntryDescription(note) : null;
 }

@@ -105,10 +105,18 @@ export default {
       return invalid();
     return { items: v.items.map(movie), page, has_more: v.has_more };
   },
-  async add(rankingId: string, tmdbId: number, enabled = false): Promise<ImportReceipt> {
+  async add(
+    rankingId: string,
+    tmdbId: number,
+    enabled = false,
+    entryDescription?: string | null,
+  ): Promise<ImportReceipt> {
     const path = endpoint(rankingId, enabled);
     if (!validId(tmdbId)) return invalid();
-    const { status, data } = await api.post(path, { tmdb_id: tmdbId });
+    const { status, data } = await api.post(path, {
+      tmdb_id: tmdbId,
+      ...(entryDescription === undefined ? {} : { entry_description: entryDescription }),
+    });
     if (status !== 201 && status !== 200) return invalid();
     const v = exact(data, ['entry_id']);
     if (typeof v.entry_id !== 'string' || !rankingIdPattern.test(v.entry_id)) return invalid();

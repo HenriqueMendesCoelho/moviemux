@@ -234,3 +234,31 @@ test.each([
   expect(e.message).toBe('API request failed');
   expect(upstream).toHaveBeenCalledTimes(1);
 });
+
+test('projects full safe TMDB catalog identity through actual BFF', async () => {
+  const enriched = {
+    ...row,
+    poster_path: null,
+    already_added: false,
+    entry_id: null,
+    tmdb_id: 1226863,
+  };
+  const payload = { ...page, items: [enriched] };
+  mock(200, JSON.stringify(payload));
+  await expect(request(search, 'POST', searchBody)).resolves.toEqual(payload);
+});
+test('attaches optional scoped note without forwarding additional fields', async () => {
+  const payload = JSON.stringify({ movie_id: movie, entry_description: ' Cinema\nFamily ' });
+  const fetch = mock(201, JSON.stringify(receipt));
+  await expect(request(route, 'POST', payload)).resolves.toEqual(receipt);
+  expect(fetch).toHaveBeenCalledWith(
+    expect.any(URL),
+    expect.objectContaining({
+      body: JSON.stringify({ movie_id: movie, entry_description: 'Cinema\nFamily' }),
+    }),
+  );
+  await expect(
+    request(route, 'POST', JSON.stringify({ movie_id: movie, entry_description: 'x'.repeat(501) })),
+  ).rejects.toMatchObject(invalidAttach);
+  expect(fetch).toHaveBeenCalledTimes(1);
+});

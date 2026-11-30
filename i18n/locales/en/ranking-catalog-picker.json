@@ -29,5 +29,9 @@
   "alreadyAdded": "Already in this collection",
   "viewFilm": "View film",
   "addAnother": "Add another",
-  "catalogResults": "MovieMux results"
+  "catalogResults": "MovieMux results",
+  "entryNote": "Collection note (optional)",
+  "entryNotePlaceholder": "Where you watched it, who you watched it with…",
+  "entryNoteHint": "This note applies to the next movie you add to this collection. {count}/{max}",
+  "entryNoteInvalid": "Use at most {max} characters of plain text. {count}/{max}"
 }

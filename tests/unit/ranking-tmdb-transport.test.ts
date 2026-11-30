@@ -190,3 +190,19 @@ test('a malformed 201 import receipt stays uncertain, not a confirmed upstream p
   expect(failure).not.toHaveProperty('data');
   expect(JSON.stringify(failure)).not.toContain('private');
 });
+
+test('accepts optional scoped entry note on import and rejects invalid notes', () => {
+  const body = JSON.stringify({ tmdb_id: 1226863, entry_description: 'Cinema\nFamily' });
+  expect(rankingRequestBody(path, 'POST', body, 'application/json')).toBe(body);
+  expect(
+    rankingRequestBody(path, 'POST', '{"tmdb_id":1,"entry_description":null}', 'application/json'),
+  ).toBe('{"tmdb_id":1,"entry_description":null}');
+  expect(() =>
+    rankingRequestBody(
+      path,
+      'POST',
+      JSON.stringify({ tmdb_id: 1, entry_description: 'x'.repeat(501) }),
+      'application/json',
+    ),
+  ).toThrow();
+});

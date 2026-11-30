@@ -1,4 +1,8 @@
 import { createError } from 'nuxt/server';
+import {
+  isValidEntryDescription,
+  normalizeEntryDescription,
+} from '../../modules/ranking/utils/entryDescription';
 
 const uuid = '[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}';
 const endpoint = new RegExp(`^/rankings/${uuid}/entries/tmdb(/search)?$`);
@@ -17,7 +21,7 @@ function invalid(operation: Operation): never {
     },
   });
 }
-function flatTokens(body: string): Map<string, string | number> | undefined {
+function flatTokens(body: string): Map<string, string | number | null> | undefined {
   // Preserve integer token syntax and reject duplicate decoded keys before forwarding.
   // All accepted request fields are JSON strings or positive integer literals.
   const inner = /^[ \t\r\n]*\{([\s\S]*)\}[ \t\r\n]*$/.exec(body)?.[1];
@@ -25,16 +29,23 @@ function flatTokens(body: string): Map<string, string | number> | undefined {
   const string = String.raw`"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"`;
   const whitespace = String.raw`[ \t\r\n]*`;
   const field = new RegExp(
-    `${whitespace}(${string})${whitespace}:${whitespace}(${string}|[1-9][0-9]*)${whitespace}(,|$)`,
+    `${whitespace}(${string})${whitespace}:${whitespace}(${string}|null|[1-9][0-9]*)${whitespace}(,|$)`,
     'gy',
   );
-  const values = new Map<string, string | number>();
+  const values = new Map<string, string | number | null>();
   while (field.lastIndex < inner.length) {
     const match = field.exec(inner);
     if (!match?.[1] || !match?.[2]) return undefined;
     const key: string = JSON.parse(match[1]);
     if (values.has(key)) return undefined;
-    values.set(key, match[2].startsWith('"') ? JSON.parse(match[2]) : Number(match[2]));
+    values.set(
+      key,
+      match[2].startsWith('"')
+        ? JSON.parse(match[2])
+        : match[2] === 'null'
+          ? null
+          : Number(match[2]),
+    );
     if (match[3] === ',' && field.lastIndex === inner.length) return undefined;
   }
   return values;
@@ -53,7 +64,18 @@ export function rankingTmdbBody(
   if (!values) return invalid(operation);
   if (operation === 'import') {
     const id = values.get('tmdb_id');
-    return values.size === 1 && safeId(id) ? JSON.stringify({ tmdb_id: id }) : invalid(operation);
+    const note = values.get('entry_description');
+    const validNote =
+      values.has('entry_description') &&
+      (note === null || (typeof note === 'string' && isValidEntryDescription(note)));
+    if (!safeId(id) || !(values.size === 1 || (values.size === 2 && validNote)))
+      return invalid(operation);
+    return JSON.stringify({
+      tmdb_id: id,
+      ...(values.has('entry_description')
+        ? { entry_description: typeof note === 'string' ? normalizeEntryDescription(note) : null }
+        : {}),
+    });
   }
   const query = values.get('query'),
     page = values.get('page'),

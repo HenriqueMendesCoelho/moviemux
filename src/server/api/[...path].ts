@@ -1,4 +1,8 @@
 import {
+  entryDescriptionOperation,
+  invalidEntryDescription,
+} from '../utils/collection-entry-description';
+import {
   collectionArchiveOperation,
   archiveBody,
   invalidArchive,
@@ -106,6 +110,7 @@ export default defineEventHandler(async (event) => {
   const recoveryRating = ownRatingRecoveryOperation(logical, method);
   const adminEdit = adminCatalogEditOperation(path, method);
   const archive = collectionArchiveOperation(logical, method);
+  const description = entryDescriptionOperation(logical, method);
   const review = reviewOperation(logical, method) || ownReviewOperation(logical, method);
   const catalogPicker = catalogPickerOperation(logical, method);
   const manualCatalog = manualCatalogOperation(path, method);
@@ -394,6 +399,12 @@ export default defineEventHandler(async (event) => {
       invalidManualCatalog();
     }
     body = manualCatalogCreateBody(body, contentType);
+  } else if (description) {
+    try {
+      body = await boundedBody(event, 8192, true);
+    } catch {
+      invalidEntryDescription();
+    }
   } else if (catalogPicker) {
     try {
       body = await boundedBody(event, CATALOG_PICKER_BODY_LIMIT, true);

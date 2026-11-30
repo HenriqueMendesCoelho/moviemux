@@ -72,5 +72,18 @@
   "collectionFilmInfo": "Detalhes do filme na coleção",
   "addedAt": "Adicionado nesta coleção",
   "reviewCreated": "Avaliado em {date}",
-  "reviewUpdated": "Última edição em {date}"
+  "reviewUpdated": "Última edição em {date}",
+  "entryDescriptionTitle": "Descrição na coleção",
+  "entryDescriptionHint": "Uma anotação opcional para este filme somente nesta coleção.",
+  "entryDescriptionEdit": "Editar descrição",
+  "entryDescriptionCount": "{count} / {limit} caracteres",
+  "entryDescriptionRefresh": "Atualizar descrição",
+  "entryDescriptionCancel": "Cancelar",
+  "entryDescriptionSave": "Salvar descrição",
+  "entryDescriptionEmpty": "Nenhuma descrição ainda.",
+  "entryDescriptionSaved": "Descrição salva.",
+  "entryDescriptionInvalid": "Informe uma descrição válida de até 500 caracteres.",
+  "entryDescriptionUnknown": "Não foi possível confirmar o salvamento. Atualize antes de tentar novamente.",
+  "entryDescriptionBusy": "Aguarde o salvamento da descrição.",
+  "entryDescriptionDiscard": "Você tem uma descrição não salva. Sair sem salvar?"
 }

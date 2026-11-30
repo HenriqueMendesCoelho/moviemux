@@ -29,5 +29,9 @@
   "alreadyAdded": "Já está nesta coleção",
   "viewFilm": "Ver filme",
   "addAnother": "Adicionar outro",
-  "catalogResults": "Resultados do MovieMux"
+  "catalogResults": "Resultados do MovieMux",
+  "entryNote": "Anotação na coleção (opcional)",
+  "entryNotePlaceholder": "Onde assistiu, com quem assistiu…",
+  "entryNoteHint": "Esta anotação vale para o próximo filme que você adicionar nesta coleção. {count}/{max}",
+  "entryNoteInvalid": "Use até {max} caracteres de texto simples. {count}/{max}"
 }

@@ -3,6 +3,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
 import RankingTmdbPicker from './RankingTmdbPicker.vue';
+import {
+  normalizeEntryDescription,
+  isValidEntryDescription,
+  ENTRY_DESCRIPTION_LIMIT,
+} from '../utils/entryDescription';
 import { collectionPoster } from '../utils/collectionPoster';
 const imageBase = String(useRuntimeConfig().public.tmdbImageBase || '');
 import catalog from '../services/RankingCatalogService';
@@ -29,11 +34,17 @@ const { t, locale } = useI18n();
 const user = useUserStore();
 const titleId = useId();
 const queryId = useId();
+const descriptionId = useId();
 const errorId = useId();
 const opener = ref<HTMLButtonElement>();
 const field = ref<HTMLInputElement>();
 const opened = ref(false);
 const query = ref('');
+const description = ref('');
+const descriptionValid = computed(() => isValidEntryDescription(description.value));
+const descriptionCount = computed(
+  () => Array.from(normalizeEntryDescription(description.value) ?? '').length,
+);
 const requestResult = ref<{
   items: CatalogPickerMovie[];
   page: number;
@@ -50,7 +61,7 @@ const providerQuery = ref('');
 const providerEpoch = ref(0);
 const providerLanguage = ref<CatalogPickerLanguage>();
 const providerState = ref<'idle' | 'draft' | 'pending' | 'uncertain'>('idle');
-const unresolved = ref<{ movieId: string; reviewed: boolean }>();
+const unresolved = ref<{ movieId: string; reviewed: boolean; description: string | null }>();
 const language = computed<CatalogPickerLanguage>(() =>
   locale.value === 'pt-BR' ? 'pt-BR' : 'en-US',
 );
@@ -94,6 +105,7 @@ function reset() {
   verifyRequest?.abort();
   opened.value = false;
   query.value = '';
+  description.value = '';
   writing.value = false;
   checking.value = false;
   unresolved.value = undefined;
@@ -236,20 +248,24 @@ async function attach(movieId: string, retry = false) {
     return;
   if (retry) {
     if (!unresolved.value?.reviewed || unresolved.value.movieId !== movieId) return;
-    unresolved.value = { movieId, reviewed: false };
+    unresolved.value = { ...unresolved.value, reviewed: false };
   } else if (
     unresolved.value ||
     !requestResult.value?.items.some((movie) => movie.movie_id === movieId)
   )
     return;
+  if (!retry && !descriptionValid.value) return;
+  const note = retry ? unresolved.value!.description : normalizeEntryDescription(description.value);
   const rank = props.rankingId;
   const start = epoch;
   writing.value = true;
   notice.value = '';
   try {
-    const receipt = await picker.add(rank, movieId);
+    const receipt =
+      note === null ? await picker.add(rank, movieId) : await picker.add(rank, movieId, note);
     if (start !== epoch) return;
     unresolved.value = undefined;
+    description.value = '';
     notice.value = receipt.disposition === 'new' ? 'added' : 'present';
     const match = requestResult.value?.items.find((item) => item.movie_id === movieId);
     if (match) {
@@ -265,7 +281,7 @@ async function attach(movieId: string, retry = false) {
     else if (status === 409 && code === 'ranking.entry_recovery_expired') notice.value = 'expired';
     else {
       // A lost response is not proof the attach failed. Never fall back to provider automatically.
-      unresolved.value = { movieId, reviewed: false };
+      unresolved.value = { movieId, reviewed: false, description: note };
       clearSearch();
       clearProvider();
       notice.value = 'uncertain';
@@ -298,6 +314,7 @@ async function reconcile() {
     const match = page.items.find((entry) => entry.movie_id === target.movieId);
     if (match) {
       unresolved.value = undefined;
+      description.value = '';
       notice.value = 'present';
       emit('imported', { rankingId: rank, entryId: match.entry_id, disposition: 'verified' });
     } else {
@@ -355,6 +372,28 @@ async function reconcile() {
           {{ t('rankingCatalogPicker.search') }}
         </button>
       </form>
+      <div v-if="requestResult && !unresolved" class="mm-entry-note-draft">
+        <label :for="descriptionId">{{ t('rankingCatalogPicker.entryNote') }}</label>
+        <textarea
+          :id="descriptionId"
+          v-model="description"
+          rows="3"
+          :disabled="writing || checking || providerBusy"
+          :aria-invalid="!descriptionValid"
+          :aria-describedby="descriptionId + '-hint'"
+          :placeholder="t('rankingCatalogPicker.entryNotePlaceholder')"
+        />
+        <small :id="descriptionId + '-hint'" :role="descriptionValid ? undefined : 'alert'">
+          {{
+            t(
+              descriptionValid
+                ? 'rankingCatalogPicker.entryNoteHint'
+                : 'rankingCatalogPicker.entryNoteInvalid',
+              { count: descriptionCount, max: ENTRY_DESCRIPTION_LIMIT },
+            )
+          }}
+        </small>
+      </div>
       <p v-if="searching || writing || checking" role="status">
         {{ t('rankingCatalogPicker.working') }}
       </p>
@@ -405,7 +444,7 @@ async function reconcile() {
               type="button"
               class="mm-button"
               :aria-label="t('rankingCatalogPicker.addNamed', { title: movie.title })"
-              :disabled="writing || searching || providerBusy"
+              :disabled="writing || searching || providerBusy || !descriptionValid"
               @click="attach(movie.movie_id)"
             >
               {{ t('rankingCatalogPicker.add') }}
@@ -443,10 +482,14 @@ async function reconcile() {
         :fixed-query="providerQuery"
         :embedded="true"
         :external-blocked="providerBlocked"
+        :entry-description="description"
         :excluded-tmdb-ids="excludedTmdbIds"
         @scope-lost="denied"
         @interaction="providerState = $event"
-        @imported="emit('imported', $event)"
+        @imported="
+          description = '';
+          emit('imported', $event);
+        "
       />
       <p v-if="notice" :role="notice === 'added' || notice === 'present' ? 'status' : 'alert'">
         {{ t(`rankingCatalogPicker.${notice}`) }}
@@ -455,6 +498,18 @@ async function reconcile() {
   </section>
 </template>
 <style scoped>
+.mm-entry-note-draft {
+  display: grid;
+  gap: 6px;
+  margin-block: 12px;
+}
+.mm-entry-note-draft textarea {
+  width: 100%;
+  resize: vertical;
+}
+.mm-entry-note-draft small {
+  color: var(--mm-muted);
+}
 .mm-catalog-picker {
   min-width: 0;
   overflow-wrap: anywhere;
