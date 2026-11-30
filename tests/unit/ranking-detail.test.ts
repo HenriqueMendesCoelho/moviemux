@@ -15,6 +15,7 @@ import Issuer from '../../src/modules/ranking/components/RankingInvitationIssuer
 const messages = { en, 'pt-BR': pt };
 const mocks = vi.hoisted(() => ({
   summary: vi.fn(),
+  refreshProgression: vi.fn().mockResolvedValue(undefined),
   integrationList: vi.fn(),
   integrationConfigure: vi.fn(),
   integrationDisconnect: vi.fn(),
@@ -90,6 +91,9 @@ vi.mock('../../src/modules/ranking/services/RankingVisibilityService', () => ({
   default: { settings: mocks.visibilitySettings, save: mocks.visibilitySave },
 }));
 vi.mock('~/core/stores/UserStore', () => ({ useUserStore: () => mocks.user }));
+vi.mock('~/modules/progression/utils/progressionStore', () => ({
+  useProgressionStore: () => ({ refresh: mocks.refreshProgression }),
+}));
 vi.mock('../../src/modules/ranking/services/RankingIntegrationsService', () => ({
   default: {
     list: mocks.integrationList,
@@ -156,7 +160,7 @@ async function render(
           },
         }),
       ],
-      stubs: { NuxtLink: { template: '<a><slot/></a>' } },
+      stubs: { NuxtLink: { template: '<a><slot/></a>' }, SelfIdentityBadges: true },
     },
   });
   await flushPromises();
@@ -497,9 +501,11 @@ test('confirmed import refreshes only current ranked catalog, never selects or r
   const count = mocks.entries.mock.calls.length;
   picker.vm.$emit('imported', { rankingId: other, entryId: other, disposition: 'new' });
   expect(mocks.entries).toHaveBeenCalledTimes(count);
+  expect(mocks.refreshProgression).not.toHaveBeenCalled();
   picker.vm.$emit('imported', { rankingId: id, entryId: other, disposition: 'verified' });
   await flushPromises();
   expect(mocks.entries).toHaveBeenCalledTimes(count + 1);
+  expect(mocks.refreshProgression).toHaveBeenCalledTimes(1);
   expect(mocks.entries).toHaveBeenLastCalledWith(id, undefined, expect.any(AbortSignal));
   expect(mocks.rounds).not.toHaveBeenCalled();
   expect(mocks.roundEnter).not.toHaveBeenCalled();

@@ -4,7 +4,9 @@ import { useUserStore } from '~/core/stores/UserStore';
 import { useI18n } from 'vue-i18n';
 import { ProgressionService } from '../services/ProgressionService';
 import LegacyMedal from './LegacyMedal.vue';
+import { useProgressionStore } from '../utils/progressionStore';
 const props = defineProps<{ accountId: string; accountName: string }>();
+const emit = defineEmits<{ changed: [] }>();
 const { t } = useI18n();
 const session = useUserStore();
 const expanded = ref(false);
@@ -67,6 +69,10 @@ async function change() {
       status.value = actual.granted;
       success.value = actual.granted === granted;
       error.value = !success.value;
+      if (success.value) {
+        emit('changed');
+        if (props.accountId === session.user.id) void useProgressionStore().refresh();
+      }
     }
   } catch {
     if (request === index) {

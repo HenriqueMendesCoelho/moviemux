@@ -33,6 +33,7 @@ function render(canRate = true, locale = 'en') {
       },
     },
     global: {
+      stubs: { SelfIdentityBadges: true },
       plugins: [
         createI18n({
           legacy: false,

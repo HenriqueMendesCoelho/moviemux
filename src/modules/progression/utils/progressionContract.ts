@@ -10,6 +10,8 @@ export interface Progression {
   xp_to_next_level: string;
   highest_level_badge: Milestone | null;
   legacy_badge: boolean;
+  acknowledged_level_badge?: Milestone | null;
+  acknowledged_legacy_badge?: boolean;
 }
 export type Navigation =
   | { action: 'OPEN_COLLECTION'; collection_id: string }
@@ -40,7 +42,7 @@ export function readProgression(value: unknown): Progression | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return;
   const data = value as Record<string, unknown>;
   if (
-    Object.keys(data).length !== 7 ||
+    ![7, 9].includes(Object.keys(data).length) ||
     data.policy_version !== 'xp-v1' ||
     typeof data.level !== 'number' ||
     !Number.isSafeInteger(data.level) ||
@@ -55,6 +57,18 @@ export function readProgression(value: unknown): Progression | undefined {
   const highest =
     [...milestones].reverse().find((milestone) => milestone <= (data.level as number)) ?? null;
   if (data.highest_level_badge !== highest) return;
+  const hasAcknowledgements = Object.keys(data).length === 9;
+  if (
+    hasAcknowledgements &&
+    (!Object.hasOwn(data, 'acknowledged_level_badge') ||
+      !Object.hasOwn(data, 'acknowledged_legacy_badge') ||
+      (data.acknowledged_level_badge !== null &&
+        (!(milestones as readonly unknown[]).includes(data.acknowledged_level_badge) ||
+          highest === null ||
+          (data.acknowledged_level_badge as number) > highest)) ||
+      typeof data.acknowledged_legacy_badge !== 'boolean')
+  )
+    return;
   return {
     policy_version: 'xp-v1',
     level: data.level,
@@ -63,6 +77,12 @@ export function readProgression(value: unknown): Progression | undefined {
     xp_to_next_level: data.xp_to_next_level,
     highest_level_badge: highest,
     legacy_badge: data.legacy_badge,
+    ...(hasAcknowledgements
+      ? {
+          acknowledged_level_badge: data.acknowledged_level_badge as Milestone | null,
+          acknowledged_legacy_badge: data.acknowledged_legacy_badge as boolean,
+        }
+      : {}),
   };
 }
 export function readLegacyState(value: unknown): { granted: boolean } | undefined {

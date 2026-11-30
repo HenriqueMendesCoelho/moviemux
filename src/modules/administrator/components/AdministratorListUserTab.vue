@@ -70,7 +70,12 @@
                   {{ t('account.delete') }}
                 </button>
               </div>
-              <AdminLegacyControl class="tw:mt-2" :account-id="user.id" :account-name="user.name" />
+              <AdminLegacyControl
+                class="tw:mt-2"
+                :account-id="user.id"
+                :account-name="user.name"
+                @changed="load"
+              />
             </td>
           </tr>
         </tbody>

@@ -1,12 +1,14 @@
 import { createError, useRuntimeConfig } from 'nuxt/server';
 import { fixedUpstream } from './security';
+import { readBadgeProjection } from '../../modules/progression/utils/badgeProjection';
 import {
   isProgressionId,
   readLegacyState,
   readProgression,
 } from '../../modules/progression/utils/progressionContract';
 
-export type ProgressionOperation = 'read' | 'navigation' | 'admin-read' | 'admin-write';
+export type ProgressionOperation =
+  'read' | 'navigation' | 'acknowledge' | 'admin-read' | 'admin-write';
 export const PROGRESSION_LIMIT = 1024;
 
 export function progressionOperation(
@@ -15,6 +17,7 @@ export function progressionOperation(
 ): ProgressionOperation | undefined {
   if (path === '/progression/me' && method === 'GET') return 'read';
   if (path === '/progression/me/navigation' && method === 'POST') return 'navigation';
+  if (path === '/progression/me/badges/acknowledge' && method === 'POST') return 'acknowledge';
   const admin = /^\/progression\/admin\/accounts\/([^/]+)\/legacy-badge$/.exec(path);
   if (!admin || !isProgressionId(admin[1])) return;
   if (method === 'GET') return 'admin-read';
@@ -40,7 +43,7 @@ function fields(raw: string): Record<string, unknown> | undefined {
   if (!begin) return;
   let position = begin[0].length;
   const result: Record<string, unknown> = Object.create(null);
-  while (Object.keys(result).length < 8) {
+  while (Object.keys(result).length < 10) {
     field.lastIndex = position;
     const match = field.exec(raw);
     if (!match?.[1] || !match[2]) return;
@@ -70,6 +73,12 @@ export function progressionBody(
     if (count !== 1 || typeof value.granted !== 'boolean') return invalidProgression();
     return JSON.stringify({ granted: value.granted });
   }
+  if (operation === 'acknowledge') {
+    const badge = readBadgeProjection(value);
+    if (!badge || (badge.highest_level_badge === null && !badge.legacy_badge))
+      return invalidProgression();
+    return JSON.stringify(badge);
+  }
   const { action, collection_id, entry_id } = value;
   if (action === 'OPEN_COLLECTION' && count === 2 && isProgressionId(collection_id))
     return JSON.stringify({ action, collection_id });
@@ -93,7 +102,15 @@ export function progressionResponse(operation: ProgressionOperation, status: num
   if (status !== 200) return invalidResponse();
   const value = fields(raw);
   if (operation === 'admin-read') return readLegacyState(value) ?? invalidResponse();
-  return readProgression(value) ?? invalidResponse();
+  const progression = readProgression(value);
+  if (!progression) return invalidResponse();
+  if (
+    operation === 'acknowledge' &&
+    (progression.acknowledged_level_badge === undefined ||
+      progression.acknowledged_legacy_badge === undefined)
+  )
+    return invalidResponse();
+  return progression;
 }
 
 export async function progressionUpstream(

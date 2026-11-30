@@ -1,4 +1,5 @@
 import http from '~/core/http';
+import type { BadgeProjection } from '../utils/badgeProjection';
 import {
   readProgression,
   readLegacyState,
@@ -17,6 +18,17 @@ export const ProgressionService = {
     return requireValid(
       readProgression((await http.post('/progression/me/navigation', action)).data),
     );
+  },
+  async acknowledge(badge: BadgeProjection) {
+    const value = requireValid(
+      readProgression((await http.post('/progression/me/badges/acknowledge', badge)).data),
+    );
+    if (
+      value.acknowledged_level_badge === undefined ||
+      value.acknowledged_legacy_badge === undefined
+    )
+      throw new Error('Unconfirmed badge acknowledgement');
+    return value;
   },
   async legacy(id: string) {
     if (!isProgressionId(id)) throw new Error('Invalid account');

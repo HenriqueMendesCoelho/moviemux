@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n';
 const { t } = useI18n();
 import LanguageSelector from '~/core/i18n/LanguageSelector.vue';
 import BaseIcon from '~/core/components/BaseIcon.vue';
+import SelfIdentityBadges from '~/modules/progression/components/SelfIdentityBadges.vue';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useUserStore } from '~/core/stores/UserStore';
 import { useStyleStore } from '~/core/stores/StyleStore';
@@ -151,9 +152,11 @@ async function logout() {
         {{ style.layoutSettings.darkMode ? t('shell.lightMode') : t('shell.darkMode') }}</button
       ><NuxtLink to="/profile" class="mm-user"
         ><span class="mm-avatar">{{ user.user.name?.slice(0, 1) || 'M' }}</span
-        ><span
-          >{{ user.user.name || t('shell.profile')
-          }}<small>{{ t('shell.profileTagline') }}</small></span
+        ><span class="mm-user-details"
+          ><span class="mm-user-name"
+            ><span>{{ user.user.name || t('shell.profile') }}</span
+            ><SelfIdentityBadges v-if="user.user.isLoged" /></span
+          ><small>{{ t('shell.profileTagline') }}</small></span
         ></NuxtLink
       ><button class="mm-text-button" :disabled="loggingOut" @click="logout">
         {{ t('shell.logout') }} <BaseIcon name="arrow" />
@@ -163,6 +166,24 @@ async function logout() {
 </template>
 
 <style scoped>
+.mm-user .mm-avatar {
+  flex: 0 0 38px;
+}
+.mm-user-details {
+  min-width: 0;
+}
+.mm-user-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.mm-user-name > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .mm-sidebar {
   overflow-y: auto;
   overscroll-behavior: contain;

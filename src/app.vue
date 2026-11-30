@@ -9,6 +9,7 @@ import { computed } from 'vue';
 import { isNeutralCollectionRoute } from './core/neutral-collection-route';
 import { useUserStore } from './core/stores/UserStore';
 import AppFeedback from './core/layout/AppFeedback.vue';
+import AccountBadgeCelebration from './modules/progression/components/AccountBadgeCelebration.vue';
 import { useStyleStore } from './core/stores/StyleStore';
 const style = useStyleStore();
 const user = useUserStore();
@@ -26,4 +27,8 @@ onMounted(() => style.initializeTheme());
       :keepalive="{ include: ['MovieMuxHomePage', 'MovieMuxCollectionHomePage'], max: 6 }"
   /></NuxtLayout>
   <AppFeedback v-if="!neutral" />
+  <AccountBadgeCelebration
+    v-if="!neutral && user.user.isLoged && user.user.generation"
+    :key="user.user.generation"
+  />
 </template>

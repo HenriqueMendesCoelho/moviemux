@@ -113,6 +113,39 @@ describe('progression transport', () => {
       ),
     ).toBe(JSON.stringify({ action: 'OPEN_COLLECTION', collection_id: uuid }));
   });
+  test('own acknowledgement allows only exact positive earned payload and validates durable response', async () => {
+    const path = '/progression/me/badges/acknowledge';
+    const body = { highest_level_badge: 90, legacy_badge: true };
+    const credited = { ...me, acknowledged_level_badge: 90, acknowledged_legacy_badge: true };
+    fetcher.mockResolvedValueOnce(new Response(JSON.stringify(credited), { status: 200 }));
+    const { promise, responseHeaders } = request(path, 'POST', JSON.stringify(body), {
+      'content-type': 'application/json',
+    });
+    await expect(promise).resolves.toEqual(credited);
+    expect(responseHeaders.get('cache-control')).toBe('no-store, private');
+    expect(fetcher.mock.calls[0]![1].body).toBe(JSON.stringify(body));
+    expect(progressionOperation(path, 'GET')).toBeUndefined();
+    for (const invalid of [
+      '{"highest_level_badge":null,"legacy_badge":false}',
+      '{"highest_level_badge":91,"legacy_badge":true}',
+      '{"highest_level_badge":90,"legacy_badge":true,"account_id":"x"}',
+      '{"highest_level_badge":90,"legacy_badge":true,"legacy_badge":false}',
+    ]) {
+      await expect(
+        request(path, 'POST', invalid, { 'content-type': 'application/json' }).promise,
+      ).rejects.toMatchObject({ status: 400 });
+    }
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(() => progressionResponse('acknowledge', 200, JSON.stringify(me))).toThrow();
+    expect(() =>
+      progressionResponse(
+        'read',
+        200,
+        JSON.stringify({ ...credited, acknowledged_level_badge: 1100 }),
+      ),
+    ).toThrow();
+    expect(progressionResponse('read', 200, JSON.stringify(me))).toEqual(me);
+  });
   test('unsupported progression shapes are denied before upstream', async () => {
     await expect(request('/progression/me/stats', 'GET').promise).rejects.toMatchObject({
       status: 404,

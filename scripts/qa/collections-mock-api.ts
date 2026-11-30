@@ -550,11 +550,13 @@ const server = createServer(async (req, res) => {
   if (path === '/qa/progression-metrics') {
     data = {
       navigation_count: qaNavigationCount,
-      ...(qaCelebration ? {
-        acknowledgement_count: qaAckCount,
-        acknowledged_level_badge: qaAcknowledgedLevel,
-        acknowledged_legacy_badge: qaAcknowledgedLegacy,
-      } : {}),
+      ...(qaCelebration
+        ? {
+            acknowledgement_count: qaAckCount,
+            acknowledged_level_badge: qaAcknowledgedLevel,
+            acknowledged_legacy_badge: qaAcknowledgedLegacy,
+          }
+        : {}),
     };
   } else if (qaCelebration && path === '/qa/badge-celebration-state' && req.method === 'POST') {
     if (typeof body.level === 'number' && Number.isSafeInteger(body.level) && body.level >= 1)
@@ -569,8 +571,11 @@ const server = createServer(async (req, res) => {
     res.statusCode = 204;
     res.end();
     return;
-  } else if (path === '/progression/me' || path === '/progression/me/navigation' ||
-      (qaCelebration && path === '/progression/me/badges/acknowledge')) {
+  } else if (
+    path === '/progression/me' ||
+    path === '/progression/me/navigation' ||
+    (qaCelebration && path === '/progression/me/badges/acknowledge')
+  ) {
     if (path.endsWith('/navigation') && req.method === 'POST') qaNavigationCount += 1;
     if (path.endsWith('/acknowledge') && req.method === 'POST') {
       qaAckCount += 1;
@@ -580,9 +585,11 @@ const server = createServer(async (req, res) => {
         res.end();
         return;
       }
-      if (typeof body.highest_level_badge === 'number' &&
-          qaProgressMilestones.includes(body.highest_level_badge) &&
-          body.highest_level_badge <= qaProgressLevel) {
+      if (
+        typeof body.highest_level_badge === 'number' &&
+        qaProgressMilestones.includes(body.highest_level_badge) &&
+        body.highest_level_badge <= qaProgressLevel
+      ) {
         qaAcknowledgedLevel = Math.max(qaAcknowledgedLevel ?? 0, body.highest_level_badge);
       }
       if (body.legacy_badge === true && qaLegacy.get(qaProgressAccount))
@@ -597,10 +604,12 @@ const server = createServer(async (req, res) => {
       highest_level_badge:
         [...qaProgressMilestones].reverse().find((value) => value <= qaProgressLevel) ?? null,
       legacy_badge: qaLegacy.get(qaProgressAccount) === true,
-      ...(qaCelebration ? {
-        acknowledged_level_badge: qaAcknowledgedLevel,
-        acknowledged_legacy_badge: qaAcknowledgedLegacy,
-      } : {}),
+      ...(qaCelebration
+        ? {
+            acknowledged_level_badge: qaAcknowledgedLevel,
+            acknowledged_legacy_badge: qaAcknowledgedLegacy,
+          }
+        : {}),
     };
   } else if (/^\/progression\/admin\/accounts\/[^/]+\/legacy-badge$/.test(path)) {
     const id = path.split('/')[4]!;
@@ -1081,10 +1090,10 @@ const server = createServer(async (req, res) => {
     data = {};
   } else if (path === '/restricted/user')
     data = [
-      { ...user, ...badgeFixture(90, true) },
+      { ...user, ...badgeFixture(90, qaLegacy.get(qaProgressAccount) === true) },
       {
         ...user,
-        ...badgeFixture(20, false),
+        ...badgeFixture(20, qaLegacy.get(qaProgressOther) === true),
         id: qaProgressOther,
         name: 'Outro cinéfilo',
         email: 'other@moviemux.test',

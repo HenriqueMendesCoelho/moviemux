@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import BaseModal from '~/core/components/BaseModal.vue';
+import SelfIdentityBadges from '~/modules/progression/components/SelfIdentityBadges.vue';
 import reviewService from '../services/CollectionRoundReviewsService';
 import catalog, { type OwnRating } from '../services/RankingCatalogService';
 import writeOwnRating, {
@@ -31,6 +32,7 @@ const inputId = useId(),
 const own = ref<OwnRating | null>(null);
 const mode = ref<RatingIntent | null>(null);
 const draft = ref('');
+const identity = ref<InstanceType<typeof SelfIdentityBadges>>();
 const pending = ref(false);
 const archived = ref(false);
 const feedback = ref('');
@@ -200,6 +202,7 @@ async function save() {
     draft.value = '';
     emit('reconciliation', false);
     emit('confirmed');
+    void identity.value?.refresh?.();
     feedback.value = 'saved';
   } catch (e) {
     if (started !== epoch) return;
@@ -322,6 +325,7 @@ async function save() {
         @keydown.esc.prevent.stop="dismiss"
         novalidate
       >
+        <SelfIdentityBadges ref="identity" class="mm-own-identity" show-name />
         <p>{{ targetLabel }}</p>
         <label :for="inputId">{{ t('rankingOwnRating.score') }}</label>
         <div
@@ -378,6 +382,10 @@ async function save() {
   </div>
 </template>
 <style scoped>
+.mm-own-identity {
+  font-weight: 650;
+}
+
 .mm-score-options {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

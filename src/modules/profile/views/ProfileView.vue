@@ -3,6 +3,7 @@
     ><header class="mm-page-heading">
       <p class="mm-eyebrow">{{ t('account.yourSpace') }}</p>
       <h1>{{ t('account.myProfile') }}</h1>
+      <SelfIdentityBadges class="mm-profile-identity" show-name />
       <p class="mm-muted">{{ t('account.profileSubtitle') }}</p>
     </header>
     <nav class="mm-tabs mm-account-tabs" :aria-label="t('account.profileSettings')">
@@ -47,6 +48,7 @@ import { ref, watch, nextTick } from 'vue';
 import BaseContainerMain from 'src/core/components/BaseContainerMain.vue';
 import RankingInvitationAddress from '~/modules/ranking/components/RankingInvitationAddress.vue';
 import ProfileProgression from '~/modules/progression/components/ProfileProgression.vue';
+import SelfIdentityBadges from '~/modules/progression/components/SelfIdentityBadges.vue';
 import PanelProfile from '../components/PanelProfile.vue';
 import PanelSecurityProfile from '../components/PanelSecurityProfile.vue';
 const tab = ref('progression');
@@ -61,6 +63,11 @@ watch(tab, async () => {
 });
 </script>
 <style scoped>
+.mm-profile-identity {
+  font-weight: 650;
+  margin-block: 0.15rem 0.4rem;
+}
+
 .mm-tabs {
   display: inline-flex;
   gap: 0.5rem;

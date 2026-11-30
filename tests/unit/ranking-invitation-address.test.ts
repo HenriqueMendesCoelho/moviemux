@@ -200,7 +200,12 @@ test('profile data tab unmounts revealed address on switch, remounts hidden', as
   w = mount(ProfileView, {
     global: {
       plugins: [createI18n({ legacy: false, locale: 'en', messages: { en, 'pt-BR': ptBR } })],
-      stubs: { PanelProfile: true, PanelSecurityProfile: true, ProfileProgression: true },
+      stubs: {
+        PanelProfile: true,
+        PanelSecurityProfile: true,
+        ProfileProgression: true,
+        SelfIdentityBadges: true,
+      },
     },
   });
   await flushPromises();
