@@ -61,14 +61,20 @@ jobs:
             qa-artifacts/collections/pt-BR-dark-768-*.png
           if-no-files-found: warn
           retention-days: 7
-      - name: Upload Portuguese dark desktop screenshots (1024/1440)
+      - name: Upload Portuguese dark desktop screenshots (1024)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: collection-visual-pt-BR-dark-desktop
-          path: |
-            qa-artifacts/collections/pt-BR-dark-1024-*.png
-            qa-artifacts/collections/pt-BR-dark-1440-*.png
+          name: collection-visual-pt-BR-dark-1024
+          path: qa-artifacts/collections/pt-BR-dark-1024-*.png
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload Portuguese dark desktop screenshots (1440)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collection-visual-pt-BR-dark-1440
+          path: qa-artifacts/collections/pt-BR-dark-1440-*.png
           if-no-files-found: warn
           retention-days: 7
       - name: Upload Portuguese dark wide desktop screenshots (1920)
@@ -91,14 +97,20 @@ jobs:
             qa-artifacts/collections/pt-BR-light-768-*.png
           if-no-files-found: warn
           retention-days: 7
-      - name: Upload Portuguese light desktop screenshots (1024/1440)
+      - name: Upload Portuguese light desktop screenshots (1024)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: collection-visual-pt-BR-light-desktop
-          path: |
-            qa-artifacts/collections/pt-BR-light-1024-*.png
-            qa-artifacts/collections/pt-BR-light-1440-*.png
+          name: collection-visual-pt-BR-light-1024
+          path: qa-artifacts/collections/pt-BR-light-1024-*.png
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload Portuguese light desktop screenshots (1440)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collection-visual-pt-BR-light-1440
+          path: qa-artifacts/collections/pt-BR-light-1440-*.png
           if-no-files-found: warn
           retention-days: 7
       - name: Upload Portuguese light wide desktop screenshots (1920)
@@ -121,14 +133,20 @@ jobs:
             qa-artifacts/collections/en-dark-768-*.png
           if-no-files-found: warn
           retention-days: 7
-      - name: Upload English dark desktop screenshots (1024/1440)
+      - name: Upload English dark desktop screenshots (1024)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: collection-visual-en-dark-desktop
-          path: |
-            qa-artifacts/collections/en-dark-1024-*.png
-            qa-artifacts/collections/en-dark-1440-*.png
+          name: collection-visual-en-dark-1024
+          path: qa-artifacts/collections/en-dark-1024-*.png
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload English dark desktop screenshots (1440)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collection-visual-en-dark-1440
+          path: qa-artifacts/collections/en-dark-1440-*.png
           if-no-files-found: warn
           retention-days: 7
       - name: Upload English dark wide desktop screenshots (1920)
@@ -151,14 +169,20 @@ jobs:
             qa-artifacts/collections/en-light-768-*.png
           if-no-files-found: warn
           retention-days: 7
-      - name: Upload English light desktop screenshots (1024/1440)
+      - name: Upload English light desktop screenshots (1024)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: collection-visual-en-light-desktop
-          path: |
-            qa-artifacts/collections/en-light-1024-*.png
-            qa-artifacts/collections/en-light-1440-*.png
+          name: collection-visual-en-light-1024
+          path: qa-artifacts/collections/en-light-1024-*.png
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload English light desktop screenshots (1440)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collection-visual-en-light-1440
+          path: qa-artifacts/collections/en-light-1440-*.png
           if-no-files-found: warn
           retention-days: 7
       - name: Upload English light wide desktop screenshots (1920)

@@ -579,7 +579,9 @@ try:
                                     screenshot(page, locale, theme, width, name + "-suggestions")
                                     search.press("Escape")
                                     expect(popup).not_to_be_visible()
-                                    page.locator(".mm-search-clear").click()
+                                    if search.input_value():
+                                        page.locator(".mm-search-clear").click()
+                                    expect(search).to_have_value("")
                                 if name == "add" and width in (390, 1440):
                                     search = page.locator(".mm-catalog-search")
                                     search.locator("input").fill("Sol")
@@ -594,7 +596,10 @@ try:
                                     screenshot(page, locale, theme, width, "add-unified-results")
                                     page.locator(".mm-entry-note-draft textarea").fill("Cinema com amigos — QA")
                                     provider.locator("button").click()
-                                    expect(provider.locator("a")).to_be_visible()
+                                    receipt = provider.locator("a")
+                                    expect(receipt).to_be_visible()
+                                    if width <= 420:
+                                        assert receipt.evaluate("el => getComputedStyle(el).whiteSpace === 'nowrap' && el.clientHeight >= 42 && el.scrollWidth <= el.clientWidth + 1 && el.clientWidth >= 60")
                                     screenshot(page, locale, theme, width, "add-unified-import-receipt")
                                     results.append({"locale": locale, "theme": theme, "width": width, "flow": "single-catalog-tmdb-search", "passed": True})
                                 if name in ("film", "rounds") and width in (390, 1440):
