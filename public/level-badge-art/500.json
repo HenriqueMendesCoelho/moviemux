@@ -1,0 +1,10 @@
+{
+  "milestone": 500,
+  "name": "amethyst",
+  "primary": "#C7A7FF",
+  "shine": "#F4E6FF",
+  "shadow": "#7951B4",
+  "field": "#352352",
+  "silhouette": "diamond",
+  "motif": "M60 23l25 15 8 26-17 21H44L27 64l8-26z M60 23v18m25-3L72 48m21 16-17 2m0 19-10-15m-22 15 10-15m-27-6 17 2m-9-28 13 10 M60 41l12 7 4 18-10 4H54l-10-4 4-18z"
+}

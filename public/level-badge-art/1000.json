@@ -1,0 +1,10 @@
+{
+  "milestone": 1000,
+  "name": "legend",
+  "primary": "#FFDA92",
+  "shine": "#FFF9D7",
+  "shadow": "#A571CF",
+  "field": "#3B254F",
+  "silhouette": "crown",
+  "motif": "M60 25l10 23 25 3-19 17 6 24-22-13-22 13 6-24-19-17 25-3z M60 43l6 14 15 1-12 11 4 14-13-8-13 8 4-14-12-11 15-1z M22 32l9-9 9 9-9 8z M80 32l9-9 9 9-9 8z"
+}

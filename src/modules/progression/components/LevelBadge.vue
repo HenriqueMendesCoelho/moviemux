@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useId, computed } from 'vue';
-import { framePaths, type badgeArtwork } from '../utils/badgeArtwork';
-const props = defineProps<{ artwork: (typeof badgeArtwork)[number]; earned: boolean }>();
+import { framePaths, type BadgeArtwork } from '../utils/badgeArtwork';
+const props = defineProps<{ artwork: BadgeArtwork; earned: boolean }>();
 const uid = useId().replace(/[^a-z0-9-]/gi, '');
 const frame = computed(() => framePaths[props.artwork.silhouette]);
 const url = (name: string) => `url(#${uid}-${name})`;
@@ -10,7 +10,7 @@ const url = (name: string) => `url(#${uid}-${name})`;
 <template>
   <svg
     viewBox="0 0 120 136"
-    class="tw:w-full tw:max-w-[108px] tw:overflow-visible"
+    class="xp-real-art tw:w-full tw:max-w-[108px] tw:overflow-visible"
     :class="earned ? 'tw:drop-shadow-md' : 'tw:grayscale tw:opacity-65'"
     aria-hidden="true"
     focusable="false"

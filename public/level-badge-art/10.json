@@ -1,0 +1,10 @@
+{
+  "milestone": 10,
+  "name": "clapper",
+  "primary": "#C68A56",
+  "shine": "#FFE2A8",
+  "shadow": "#7B412C",
+  "field": "#3F261F",
+  "silhouette": "shield",
+  "motif": "M30 43h52v37H30z M30 43l-7-16 50-15 7 17z M34 32l9 7m3-11 9 7m3-11 9 7 M30 53h52 M40 62h32m-32 8h22"
+}

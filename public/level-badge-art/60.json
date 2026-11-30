@@ -1,0 +1,10 @@
+{
+  "milestone": 60,
+  "name": "spotlight",
+  "primary": "#D1DEED",
+  "shine": "#FFFFFF",
+  "shadow": "#708AA8",
+  "field": "#283849",
+  "silhouette": "hexagon",
+  "motif": "M41 34l29-7 10 35-29 7z M49 37l12-3 8 27-12 3z M80 35l17-7m-14 18 17-2m-15 12 13 5 M55 69v17m-13 4h27 M31 45l-10 12m18 3-10 12"
+}

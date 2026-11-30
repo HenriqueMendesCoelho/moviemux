@@ -1,0 +1,10 @@
+{
+  "milestone": 600,
+  "name": "comet",
+  "primary": "#89C8EF",
+  "shine": "#F0FBFF",
+  "shadow": "#5375C8",
+  "field": "#17284F",
+  "silhouette": "crown",
+  "motif": "M76 33a17 17 0 1 0 0 34 17 17 0 0 0 0-34z M62 39L29 73m38-6-33 20m15-24L22 67 M74 42l5 7 8 1-7 5 2 8-8-4-7 4 1-8-6-5 8-1z"
+}

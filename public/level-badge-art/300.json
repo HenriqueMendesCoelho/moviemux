@@ -1,0 +1,10 @@
+{
+  "milestone": 300,
+  "name": "emerald",
+  "primary": "#68DAAC",
+  "shine": "#DDFFF0",
+  "shadow": "#258A68",
+  "field": "#143E38",
+  "silhouette": "diamond",
+  "motif": "M46 30h28l16 16v22L74 84H46L30 68V46z M49 42h22l7 9v12l-7 9H49l-7-9V51z M46 30l3 12m25-12-3 12m19 4-12 5m12 17-12-5m-4 21-3-12m-25 12 3-12m-19-4 12-5m-12-17 12 5"
+}
