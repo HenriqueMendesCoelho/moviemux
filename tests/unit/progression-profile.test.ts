@@ -128,3 +128,60 @@ test('only supported committed route identities can yield navigation actions', (
     navigationForRoute({ name: 'collection-settings', params: { rankingId: uuid } }),
   ).toBeUndefined();
 });
+
+test('a different admin session drops a previous account medal response', async () => {
+  let finish!: (value: { granted: boolean }) => void;
+  vi.spyOn(ProgressionService, 'legacy').mockReturnValue(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const w = mount(AdminLegacyControl, {
+    props: { accountId: uuid, accountName: 'Fixture' },
+    global: { plugins: [pinia] },
+  });
+  await w.get('button').trigger('click');
+  useUserStore().user.generation = 'different-admin';
+  finish({ granted: true });
+  await flushPromises();
+  expect(w.get('button').attributes('aria-expanded')).toBe('false');
+  expect(w.text()).not.toContain(pt.progression.granted);
+  w.unmount();
+});
+test('out-of-order navigation receipts do not regress XP', async () => {
+  let first!: (value: typeof me) => void;
+  const service = vi.spyOn(ProgressionService, 'navigate');
+  service.mockReturnValueOnce(
+    new Promise((resolve) => {
+      first = resolve;
+    }),
+  );
+  service.mockResolvedValueOnce({ ...me, total_xp: '12346.0' });
+  const store = useProgressionStore();
+  const a = store.navigate({ action: 'OPEN_PROFILE' });
+  const b = store.navigate({ action: 'OPEN_DISCOVER' });
+  await b;
+  first({ ...me, total_xp: '12346.1' });
+  await a;
+  expect(store.data?.total_xp).toBe('12346.1');
+  service.mockResolvedValueOnce({ ...me, total_xp: '12345.9' });
+  await store.navigate({ action: 'OPEN_PROFILE' });
+  expect(store.data?.total_xp).toBe('12346.1');
+});
+test('a profile refresh retains the last verified level instead of flashing an empty panel', async () => {
+  const store = useProgressionStore();
+  await store.load();
+  let fail!: (error: Error) => void;
+  vi.mocked(ProgressionService.get).mockReturnValueOnce(
+    new Promise((_resolve, reject) => {
+      fail = reject;
+    }),
+  );
+  const w = mount(ProfileProgression, { global: { plugins: [pinia] } });
+  expect(w.get('[role=progressbar]').exists()).toBe(true);
+  fail(new Error('temporary fixture outage'));
+  await flushPromises();
+  expect(w.get('[role=alert]').text()).toContain(pt.progression.refreshFailed);
+  expect(w.findAll('.xp-badge')).toHaveLength(19);
+  w.unmount();
+});

@@ -23,6 +23,7 @@
   "legacyDescription": "Uma distinção especial, concedida manualmente por um administrador.",
   "loading": "Carregando progressão…",
   "failed": "A progressão está temporariamente indisponível.",
+  "refreshFailed": "Não foi possível atualizar a progressão. Exibindo os últimos valores confirmados.",
   "retry": "Tentar novamente",
   "manageLegacy": "Medalha Legacy",
   "granted": "Legacy concedida",

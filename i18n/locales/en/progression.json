@@ -23,6 +23,7 @@
   "legacyDescription": "A special distinction, awarded manually by an administrator.",
   "loading": "Loading progression…",
   "failed": "Progression is temporarily unavailable.",
+  "refreshFailed": "Could not refresh progression. Showing the last verified values.",
   "retry": "Try again",
   "manageLegacy": "Legacy medal",
   "granted": "Legacy granted",

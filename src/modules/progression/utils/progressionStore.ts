@@ -33,7 +33,6 @@ export const useProgressionStore = defineStore('account-progression', () => {
     const index = ++request;
     loading.value = true;
     error.value = false;
-    data.value = undefined;
     try {
       const value = await ProgressionService.get();
       if (authenticated(generation) && request === index) data.value = value;
@@ -49,13 +48,15 @@ export const useProgressionStore = defineStore('account-progression', () => {
     const index = ++navigationRequest;
     try {
       const value = await ProgressionService.navigate(action);
+      const incoming = BigInt(value.total_xp.replace('.', ''));
+      const current = data.value && BigInt(data.value.total_xp.replace('.', ''));
       if (
         authenticated(generation) &&
-        index >= appliedNavigation &&
-        (!data.value ||
-          BigInt(value.total_xp.replace('.', '')) >= BigInt(data.value.total_xp.replace('.', '')))
+        (current === undefined ||
+          incoming > current ||
+          (incoming === current && index >= appliedNavigation))
       ) {
-        appliedNavigation = index;
+        appliedNavigation = Math.max(index, appliedNavigation);
         // An older GET must not overwrite the result of a completed write.
         request++;
         data.value = value;
