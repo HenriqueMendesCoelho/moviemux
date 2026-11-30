@@ -228,19 +228,24 @@ const qaCards = movies.map((m, i) => ({
 let qaPreferred: string | null = QA_COLLECTION;
 const scores = new Map<string, number>();
 const entryDescriptions = new Map<string, string | null>();
+const revealFixtures = process.env.QA_CAST_ONLY === 'true';
+const revealedRounds = new Set<string>();
+const hiddenFixture = (i: number, number: number) =>
+  revealFixtures && i >= 1 && i <= 12 && !revealedRounds.has(qaId(i * 3 + 500 + number));
 const qaRound = (i: number, number = 1) => ({
   round_id: qaId(i * 3 + 500 + number),
   number,
   description: number === 2 ? 'Reassistindo com os amigos' : null,
   created_at: now,
   updated_at: null,
-  revealed: true,
+  revealed: !hiddenFixture(i, number),
+  can_reveal: hiddenFixture(i, number),
 });
 function ownScore(i: number, roundId: string) {
   return scores.get(roundId) ?? 8 + (Math.max(0, i) % 3);
 }
 function fixtureAggregate(i: number, repeat: boolean) {
-  const rounds = repeat ? [qaRound(i), qaRound(i, 2)] : [qaRound(i)];
+  const rounds = (repeat ? [qaRound(i), qaRound(i, 2)] : [qaRound(i)]).filter((r) => r.revealed);
   return {
     total: rounds.reduce((sum, r) => sum + 19 + ownScore(i, r.round_id), 0),
     votes: rounds.length * 3,
@@ -464,7 +469,19 @@ const server = createServer(async (req, res) => {
         typeof body.entry_description === 'string' ? body.entry_description : null,
       );
       data = { entry_id: qaId(99001) };
-    } else if (parts[2] === 'members') data = { items: [], next_cursor: null };
+    } else if (parts[2] === 'members')
+      data = {
+        items: revealFixtures
+          ? [
+              {
+                membership_id: qaId(980),
+                display_name: 'Marina',
+                capabilities: ['READ', 'ADD_ENTRY', 'REVEAL_OWN_ENTRY'],
+              },
+            ]
+          : [],
+        next_cursor: null,
+      };
     else if (parts[2] === 'invitations') data = { items: [], next_cursor: null };
     else if (parts[2] === 'library' && parts.length === 3) {
       const title = url.searchParams.get('title') || '',
@@ -511,6 +528,7 @@ const server = createServer(async (req, res) => {
             rating_total: String(fixtureAggregate(i, rank.ranking_id === QA_REPEAT).total),
             rating_votes: String(fixtureAggregate(i, rank.ranking_id === QA_REPEAT).votes),
             round_count: rank.ranking_id === QA_REPEAT ? 2 : 1,
+            partial: hiddenFixture(i, 1),
           },
           description: m.description,
           entry_description: entryDescriptions.has(rank.ranking_id + ':' + parts[3])
@@ -539,14 +557,22 @@ const server = createServer(async (req, res) => {
           qaCards.findIndex((x) => x.entry_id === parts[3]),
           rank.ranking_id === QA_REPEAT,
         ),
-        partial: false,
+        partial: hiddenFixture(
+          qaCards.findIndex((x) => x.entry_id === parts[3]),
+          1,
+        ),
       };
     else if (parts[2] === 'entries' && parts[4] === 'rounds') {
       const i = qaCards.findIndex((x) => x.entry_id === parts[3]),
         r = parts[5],
         round = qaRound(i, r === qaRound(i, 2).round_id ? 2 : 1);
-      if (parts[6] === 'reviews' && parts[7] === 'me')
+      if (parts[6] === 'reveal' && req.method === 'POST') {
+        revealedRounds.add(round.round_id);
+        data = { round_id: round.round_id, round_number: round.number, revealed: true };
+      } else if (parts[6] === 'reviews' && parts[7] === 'me')
         data = { round_id: r, present: true, score: ownScore(i, r!), recoverable_until: null };
+      else if (parts[6] === 'reviews' && !round.revealed)
+        data = { round_id: r, revealed: false, total: 0, items: [] };
       else if (parts[6] === 'reviews')
         data = {
           round_id: r,
@@ -583,8 +609,10 @@ const server = createServer(async (req, res) => {
           ],
         };
       else if (parts[6] === 'ratings')
-        data = { round_id: r, revealed: true, total: 19 + ownScore(i, r!), votes: 3 };
-      else if (r) data = { round_id: r, round_number: round.number, revealed: true };
+        data = round.revealed
+          ? { round_id: r, revealed: true, total: 19 + ownScore(i, r!), votes: 3 }
+          : { round_id: r, revealed: false, total: null, votes: null };
+      else if (r) data = { round_id: r, round_number: round.number, revealed: round.revealed };
       else data = { items: [round], next_cursor: null };
     } else if (parts[2] === 'settings' && parts[3] === 'name') {
       if (req.method === 'PUT') rank.name = String(body.name);

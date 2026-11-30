@@ -246,7 +246,7 @@ def screenshot(page, locale, theme, width, name):
     results.append({"locale": locale, "theme": theme, "width": width, "page": name, **dims})
     fn = OUT / f"{locale}-{theme}-{width}-{name}.png"
     full_page = name not in ("home", "home-library", "discover-reference") or (name != "home-library" and width in (390, 1440))
-    if name.startswith("cast-") or name.startswith("fab-") or "recent-" in name or name.endswith("-back-hover") or name.endswith("-suggestions") or name.startswith("add-unified") or name.startswith("film-entry-note"):
+    if name.startswith("reveal-") or name.startswith("cast-") or name.startswith("fab-") or "recent-" in name or name.endswith("-back-hover") or name.endswith("-suggestions") or name.startswith("add-unified") or name.startswith("film-entry-note"):
         full_page = False
     page.screenshot(path=str(fn), full_page=full_page, animations="disabled", timeout=10000)
     assert dims["document"] <= width + 2, f"Horizontal overflow: {name}/{locale}/{theme}/{width}: {dims}"
@@ -579,6 +579,46 @@ try:
                                 expect(dialog.get_by_text("Equipe fictícia 1", exact=True)).to_be_visible()
                                 screenshot(page, locale, theme, width, "cast-" + suffix + "-full")
                                 results.append({"locale": locale, "theme": theme, "width": width, "flow": "cast-" + suffix, "passed": True})
+                            index = 1 + (0 if locale == "pt-BR" else 6) + (0 if theme == "dark" else 3) + WIDTHS.index(width)
+                            entry = f"00000000-0000-4000-8000-{100 + index:012d}"
+                            response = page.goto(ORIGIN + HOME + "/films/" + entry, wait_until="domcontentloaded")
+                            assert response and response.ok
+                            reveal = page.locator(".mm-manual-reveal")
+                            expect(reveal).to_be_visible()
+                            expect(page.locator(".mm-rating-table")).to_have_count(0)
+                            reveal.scroll_into_view_if_needed()
+                            screenshot(page, locale, theme, width, "reveal-hidden")
+                            reveal.locator(".mm-reveal-action").click()
+                            confirm = page.get_by_role("button",name=("Revelar notas para todos" if locale == "pt-BR" else "Reveal ratings to everyone"),exact=True).last
+                            expect(confirm).to_be_visible()
+                            screenshot(page, locale, theme, width, "reveal-confirm")
+                            confirm.click()
+                            expect(reveal).not_to_be_visible()
+                            expect(page.locator(".mm-rating-table tbody tr")).to_have_count(3)
+                            page.locator(".mm-rating-table").scroll_into_view_if_needed()
+                            screenshot(page, locale, theme, width, "reveal-confirmed")
+                            results.append({"locale":locale,"theme":theme,"width":width,"flow":"manual-round-reveal","passed":True})
+                            if width in (390,1440):
+                                response = page.goto(ORIGIN + HOME + "/settings",wait_until="domcontentloaded")
+                                assert response and response.ok
+                                page.locator(".mm-settings-tabs button[aria-controls=collection-settings-members]").click()
+                                roster = page.locator(".mm-member-roster")
+                                expect(roster).to_be_visible()
+                                roster.locator("button[aria-expanded]").click()
+                                expect(roster.get_by_text("Marina",exact=True)).to_be_visible()
+                                roster.locator(".mm-roster-members li button").click()
+                                group = roster.locator(".mm-roster-permission-group").filter(has_text=("Revelação de notas" if locale == "pt-BR" else "Reveal ratings"))
+                                expect(group.locator("input")).to_have_count(2)
+                                own, any_film = group.locator("input").first, group.locator("input").last
+                                expect(own).to_be_checked()
+                                expect(any_film).not_to_be_checked()
+                                own.uncheck()
+                                any_film.check()
+                                expect(own).not_to_be_checked()
+                                expect(any_film).to_be_checked()
+                                group.scroll_into_view_if_needed()
+                                screenshot(page, locale, theme, width, "reveal-permissions")
+                                results.append({"locale":locale,"theme":theme,"width":width,"flow":"independent-reveal-permissions","passed":True})
                             continue
                         open_page(page, HOME, ".mm-poster-card")
                         if theme == "dark" and width == 1440:
