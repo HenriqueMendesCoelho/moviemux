@@ -1,0 +1,164 @@
+"""Actual Chromium QA for private XP, all 19 insignias and manual Legacy.
+Only fictional localhost fixture data; never connects to production.
+"""
+import json
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import time
+from urllib.parse import urlparse
+import urllib.request
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = Path(os.environ.get("QA_PROGRESSION_OUT", ROOT / "qa-artifacts" / "progression"))
+OUT.mkdir(parents=True, exist_ok=True)
+APP_PORT = int(os.environ.get("QA_XP_APP_PORT", "3190"))
+API_PORT = APP_PORT + 1
+ORIGIN = f"http://127.0.0.1:{APP_PORT}"
+API = f"http://127.0.0.1:{API_PORT}"
+LEVEL = int(os.environ.get("QA_PROGRESSION_LEVEL", "93"))
+env = {
+    **os.environ, "HOST": "127.0.0.1", "PORT": str(APP_PORT),
+    "QA_API_PORT": str(API_PORT), "QA_PROGRESSION_LEVEL": str(LEVEL),
+    "NUXT_API_UPSTREAM": API, "NUXT_SOCKET_UPSTREAM": "",
+    "NUXT_TRUSTED_ORIGINS": ORIGIN, "NUXT_PUBLIC_TURNSTILE_ENABLED": "false",
+    "NUXT_APP_SECRET": secrets.token_urlsafe(48),
+    "NUXT_SESSION_COOKIE_SECURE": "false", "NODE_ENV": "production",
+}
+results = []
+def metric():
+    with urllib.request.urlopen(API + "/qa/progression-metrics", timeout=2) as response:
+        return json.load(response)["navigation_count"]
+
+def ready():
+    for _ in range(150):
+        try:
+            with urllib.request.urlopen(ORIGIN, timeout=1) as response:
+                if response.status == 200: return
+        except Exception: time.sleep(.2)
+    raise RuntimeError("Fixture-backed app was not ready")
+
+def block_external(route):
+    url = urlparse(route.request.url)
+    if url.scheme in ("blob", "data", "about") or (url.hostname == "127.0.0.1" and url.port in (APP_PORT, API_PORT)):
+        route.continue_()
+    elif url.hostname == "fonts.googleapis.com":
+        route.fulfill(status=200, content_type="text/css", body="")
+    else: route.abort()
+
+def capture(page, filename, locator=None):
+    page.evaluate("document.fonts.ready")
+    if locator:
+        locator.screenshot(path=str(OUT / filename), animations="disabled")
+    else:
+        page.screenshot(path=str(OUT / filename), animations="disabled", full_page=True)
+
+def assert_geometry(page, width):
+    dims = page.evaluate("""() => ({
+      document:document.documentElement.scrollWidth,body:document.body.scrollWidth,
+      profile:document.querySelector('.xp-profile')?.scrollWidth,
+      profileWidth:document.querySelector('.xp-profile')?.clientWidth
+    })""")
+    assert dims["document"] <= width + 2 and dims["body"] <= width + 2, dims
+    if dims["profileWidth"] is not None:
+        assert dims["profile"] <= dims["profileWidth"] + 2, dims
+    return dims
+
+logs = [open(OUT / "fixture.log", "w"), open(OUT / "app.log", "w")]
+processes = [
+    subprocess.Popen(["node", "scripts/qa/collections-mock-api.ts"], cwd=ROOT, env=env, stdout=logs[0], stderr=subprocess.STDOUT),
+    subprocess.Popen(["node", ".output/server/index.mjs"], cwd=ROOT, env=env, stdout=logs[1], stderr=subprocess.STDOUT),
+]
+try:
+    ready()
+    with sync_playwright() as p:
+        executable = os.environ.get("QA_CHROMIUM_EXECUTABLE")
+        browser = p.chromium.launch(**({"executable_path": executable} if executable else {}))
+        for locale in ("pt-BR", "en"):
+            messages = json.loads((ROOT / "i18n/locales" / locale / "progression.json").read_text())
+            account = json.loads((ROOT / "i18n/locales" / locale / "account.json").read_text())
+            for theme in ("dark", "light"):
+                for width in (320, 390, 1440):
+                    height = {320:720, 390:844, 1440:900}[width]
+                    context = browser.new_context(viewport={"width":width,"height":height}, color_scheme=theme, service_workers="block", reduced_motion="reduce")
+                    context.route("**/*", block_external)
+                    context.add_cookies([
+                        {"name":"theme","value":theme,"url":ORIGIN},
+                        {"name":"moviemux-language","value":locale,"url":ORIGIN},
+                    ])
+                    response = context.request.post(ORIGIN+"/api/login", headers={"Origin":ORIGIN}, data={"email":"demo@moviemux.test","password":"fictional-test-only"})
+                    assert response.ok, f"Fixture login {response.status}"
+                    page = context.new_page()
+                    errors = []
+                    page.on("pageerror", lambda exc: errors.append(str(exc)))
+                    before = metric()
+                    response = page.goto(ORIGIN+"/profile",wait_until="domcontentloaded")
+                    assert response and response.ok
+                    progress = page.locator(".xp-profile [role=progressbar]")
+                    expect(progress).to_be_visible(timeout=12000)
+                    page.wait_for_function("document.documentElement.dataset.theme === " + json.dumps(theme))
+                    assert progress.get_attribute("aria-valuenow") == "63.5"
+                    expect(page.locator(".xp-badge")).to_have_count(19)
+                    earned = sum(LEVEL>=x for x in [10,20,30,40,50,60,70,80,90,100,200,300,400,500,600,700,800,900,1000])
+                    expect(page.locator(".xp-badge.xp-earned")).to_have_count(earned)
+                    expect(page.locator(".xp-legacy.xp-earned")).to_be_visible()
+                    # Wait for the committed navigation, not a read or hover.
+                    for _ in range(50):
+                        if metric() == before + 1: break
+                        time.sleep(.1)
+                    assert metric() == before + 1, "Expected exactly one initial semantic navigation"
+                    after = metric()
+                    page.get_by_role("button", name=account["myDetails"], exact=True).click()
+                    expect(page.locator(".mm-user-stats")).to_be_visible()
+                    page.get_by_role("button", name=messages["title"], exact=True).click()
+                    expect(progress).to_be_visible()
+                    page.get_by_role("button", name=messages["title"], exact=True).focus()
+                    page.wait_for_timeout(250)
+                    assert metric() == after, "Tab changes/focus must not create navigation awards"
+                    dims = assert_geometry(page, width)
+                    prefix=f"{locale}-{theme}-{width}-level{LEVEL}"
+                    capture(page, prefix+"-profile.png")
+                    if width == 1440:
+                        capture(page, prefix+"-badges.png", page.locator("section[aria-labelledby=xp-badges-heading]"))
+                        capture(page, prefix+"-legacy.png", page.locator(".xp-legacy"))
+                    if width in (390,1440):
+                        response=page.goto(ORIGIN+"/adm",wait_until="domcontentloaded")
+                        assert response and response.ok
+                        page.get_by_role("button", name=account["allUsers"],exact=True).click()
+                        row=page.locator("table.mm-data-table tbody tr").last
+                        expect(row).to_be_visible()
+                        row.get_by_role("button", name=messages["manageLegacy"],exact=True).click()
+                        # Repeated contexts use the same fixture; reset by revoking only if it was granted.
+                        action=row.get_by_role("button",name=messages["grant"],exact=True)
+                        revoke=row.get_by_role("button",name=messages["revoke"],exact=True)
+                        expect(action.or_(revoke)).to_be_visible()
+                        if revoke.is_visible():
+                            revoke.click()
+                            row.get_by_role("button",name=messages["confirmChange"],exact=True).click()
+                            expect(action).to_be_visible()
+                        action.click()
+                        expect(row.get_by_text(messages["confirmGrant"].format(name="Outro cinéfilo"),exact=True)).to_be_visible()
+                        capture(page,prefix+"-admin-confirm.png")
+                        row.get_by_role("button",name=messages["confirmChange"],exact=True).click()
+                        expect(revoke).to_be_visible()
+                        expect(row.get_by_text(messages["legacySaved"],exact=True)).to_be_visible()
+                        capture(page,prefix+"-admin-granted.png")
+                        assert_geometry(page,width)
+                        revoke.click()
+                        row.get_by_role("button",name=messages["confirmChange"],exact=True).click()
+                        expect(action).to_be_visible()
+                    assert not errors, errors
+                    results.append({"locale":locale,"theme":theme,"width":width,"level":LEVEL,"earned":earned,"geometry":dims,"navigation_once":True,"legacy_admin":width in (390,1440)})
+                    context.close()
+                    print(prefix, "PASS", flush=True)
+        browser.close()
+finally:
+    (OUT / "report.json").write_text(json.dumps(results,indent=2))
+    for process in processes:
+        process.terminate()
+    for process in processes:
+        try: process.wait(timeout=10)
+        except subprocess.TimeoutExpired: process.kill()
+    for log in logs: log.close()

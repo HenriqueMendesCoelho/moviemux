@@ -3,6 +3,17 @@ import { createServer } from 'node:http';
 const port = Number(process.env.QA_API_PORT || 3001);
 const origin = `http://127.0.0.1:${port}`;
 const now = new Date().toISOString();
+const qaProgressLevel = Math.max(1, Number(process.env.QA_PROGRESSION_LEVEL) || 93);
+const qaProgressMilestones = [
+  10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000,
+];
+const qaProgressAccount = '614c1002-3cac-4be4-8bb6-6ff252cfe345';
+const qaProgressOther = '614c1002-3cac-4be4-8bb6-6ff252cfe346';
+const qaLegacy = new Map<string, boolean>([
+  [qaProgressAccount, true],
+  [qaProgressOther, false],
+]);
+let qaNavigationCount = 0;
 const fixtureCount = Math.max(8, Math.min(120, Number(process.env.QA_MOVIE_COUNT) || 8));
 const dashboardScenario = process.env.QA_DASHBOARD_SCENARIO || '';
 const profileDelay = Math.max(0, Math.min(5000, Number(process.env.QA_PROFILE_DELAY_MS) || 0));
@@ -81,10 +92,10 @@ const movies = Array.from({ length: fixtureCount }, (_, i) => ({
       note: 8 + (i % 2),
       createdAt: now,
       updatedAt: now,
-      user: { id: 'qa-user', name: 'Conta de demonstração' },
+      user: { id: qaProgressAccount, name: 'Conta de demonstração' },
     },
   ],
-  user_id: 'qa-user',
+  user_id: qaProgressAccount,
   user_name: 'Conta de demonstração',
   created_at: now,
   updated_at: now,
@@ -108,7 +119,7 @@ if (process.env.QA_SCORE_BADGES === 'true') {
   }
 }
 const user = {
-  id: 'qa-user',
+  id: qaProgressAccount,
   name: 'Conta de demonstração',
   email: 'demo@moviemux.test',
   roles: ['ADM', 'USER'],
@@ -499,7 +510,30 @@ const server = createServer(async (req, res) => {
     }
   }
   let data: unknown = {};
-  if (path === '/login')
+  if (path === '/qa/progression-metrics') {
+    data = { navigation_count: qaNavigationCount };
+  } else if (path === '/progression/me' || path === '/progression/me/navigation') {
+    if (path.endsWith('/navigation') && req.method === 'POST') qaNavigationCount += 1;
+    data = {
+      policy_version: 'xp-v1',
+      level: qaProgressLevel,
+      total_xp: String(qaProgressLevel * 130) + '.7',
+      xp_into_level: '63.5',
+      xp_to_next_level: '36.5',
+      highest_level_badge:
+        [...qaProgressMilestones].reverse().find((value) => value <= qaProgressLevel) ?? null,
+      legacy_badge: qaLegacy.get(qaProgressAccount) === true,
+    };
+  } else if (/^\/progression\/admin\/accounts\/[^/]+\/legacy-badge$/.test(path)) {
+    const id = path.split('/')[4]!;
+    if (req.method === 'PUT' && typeof body.granted === 'boolean') {
+      qaLegacy.set(id, body.granted);
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
+    data = { granted: qaLegacy.get(id) === true };
+  } else if (path === '/login')
     data = {
       access_token: token(
         typeof body.email === 'string' && body.email.endsWith('@ssr.test')
@@ -965,7 +999,7 @@ const server = createServer(async (req, res) => {
       user,
       {
         ...user,
-        id: 'qa-other',
+        id: qaProgressOther,
         name: 'Outro cinéfilo',
         email: 'other@moviemux.test',
         roles: ['USER'],

@@ -8,6 +8,14 @@
     <nav class="mm-tabs mm-account-tabs" :aria-label="t('account.profileSettings')">
       <button
         class="mm-btn"
+        :class="{ 'mm-btn-primary': tab === 'progression' }"
+        :aria-pressed="tab === 'progression'"
+        @click="tab = 'progression'"
+      >
+        {{ t('progression.title') }}
+      </button>
+      <button
+        class="mm-btn"
         :class="{ 'mm-btn-primary': tab === 'myData' }"
         :aria-pressed="tab === 'myData'"
         @click="tab = 'myData'"
@@ -22,7 +30,8 @@
         {{ t('account.security') }}
       </button>
     </nav>
-    <section ref="panel" tabindex="-1" class="mm-card mm-profile-panel mm-glass-panel">
+    <div v-if="tab === 'progression'" ref="panel" tabindex="-1"><ProfileProgression /></div>
+    <section v-else ref="panel" tabindex="-1" class="mm-card mm-profile-panel mm-glass-panel">
       <template v-if="tab === 'myData'">
         <PanelProfile />
         <RankingInvitationAddress class="mm-profile-invitation-address" />
@@ -37,9 +46,10 @@ const { t } = useI18n();
 import { ref, watch, nextTick } from 'vue';
 import BaseContainerMain from 'src/core/components/BaseContainerMain.vue';
 import RankingInvitationAddress from '~/modules/ranking/components/RankingInvitationAddress.vue';
+import ProfileProgression from '~/modules/progression/components/ProfileProgression.vue';
 import PanelProfile from '../components/PanelProfile.vue';
 import PanelSecurityProfile from '../components/PanelSecurityProfile.vue';
-const tab = ref('myData');
+const tab = ref('progression');
 const panel = ref<HTMLElement>();
 watch(tab, async () => {
   await nextTick();
@@ -77,8 +87,14 @@ watch(tab, async () => {
 @media (max-width: 500px) {
   .mm-account-tabs {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     width: 100%;
+    gap: 0.2rem;
+  }
+  .mm-account-tabs .mm-btn {
+    font-size: 0.78rem;
+    min-height: 44px;
+    padding: 0.5rem 0.25rem;
   }
 }
 .mm-profile-panel {

@@ -36,7 +36,7 @@ SCREEN_TARGETS = [
     ("discover-reference", "/movie/discover", ".mm-discover-card"),
     ("watchlists-reference", "/movie/watchlist", ".mm-list-card"),
     ("watchlist-detail", "/movie/watchlist/list-1", ".mm-search-input"),
-    ("profile", "/profile", ".mm-user-stats"),
+    ("profile", "/profile", ".xp-profile [role=progressbar]"),
     ("admin", "/adm", ".mm-administration-tabs"),
 ]
 labels = {
@@ -282,6 +282,9 @@ def capture_account_tabs(page, locale, theme, width, name):
         return
     account = labels[locale]["account"]
     if name == "profile":
+        page.get_by_role("button", name=account["myDetails"], exact=True).click()
+        expect(page.locator(".mm-user-stats")).to_be_visible()
+        screenshot(page, locale, theme, width, "profile-details")
         page.get_by_role("button", name=account["security"], exact=True).click()
         expect(page.locator(".mm-profile-panel").get_by_label(account["currentPassword"], exact=True)).to_be_visible()
         screenshot(page, locale, theme, width, "profile-security")
