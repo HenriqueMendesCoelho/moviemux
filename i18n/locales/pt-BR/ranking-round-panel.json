@@ -11,5 +11,11 @@
   "discardTitle": "Descartar rascunho da nota?",
   "discardHint": "A nota não salva será perdida se você sair desta seleção.",
   "discard": "Descartar rascunho",
-  "stay": "Continuar editando"
+  "stay": "Continuar editando",
+  "revealHeading": "Revelação das notas",
+  "revealHint": "Quando estiverem prontos, revele as notas desta rodada para todos.",
+  "revealAction": "Revelar notas para todos",
+  "revealWarning": "As notas ocultas desta rodada ficarão visíveis para todos os membros autorizados. Esta ação não pode ser desfeita. Deseja continuar?",
+  "revealUnconfirmed": "Não foi possível confirmar a revelação. Confira a situação atual antes de tentar novamente.",
+  "revealCheck": "Conferir situação"
 }

@@ -1,3 +1,4 @@
+import { roundRevealOperation, invalidRoundReveal, roundRevealResponse } from './round-reveal';
 import {
   entryDescriptionOperation,
   entryDescriptionResponse,
@@ -197,6 +198,7 @@ export function allowedApiPath(path: string, method: string): boolean {
     Boolean(preferenceOperation(path, method)) ||
     Boolean(ownReviewOperation(path, method)) ||
     Boolean(reviewOperation(path, method)) ||
+    Boolean(roundRevealOperation(path, method)) ||
     entryDescriptionOperation(path, method) ||
     Boolean(collectionLibraryOperation(path, method)) ||
     collectionStatisticsOperation(path, method) ||
@@ -237,6 +239,10 @@ export function assertRankingReadQuery(
   rawQuery?: string,
 ): void {
   pathname = collectionContractPath(pathname);
+  if (roundRevealOperation(pathname, method)) {
+    if (query.size || hasQueryDelimiter) invalidRoundReveal();
+    return;
+  }
   if (entryDescriptionOperation(pathname, method)) {
     if (query.size || hasQueryDelimiter) invalidEntryDescription();
     return;
@@ -639,6 +645,8 @@ export async function upstreamRequest(
             : 'API request failed',
     });
   }
+  const revealing = roundRevealOperation(pathname, options.method);
+  if (revealing) return roundRevealResponse(revealing, response.status, text);
   if (entryDescriptionOperation(collectionContractPath(path.split('?')[0] || ''), options.method))
     return entryDescriptionResponse(response.status, text);
   if (integration) return collectionIntegrationResponse(integration, response.status, text);

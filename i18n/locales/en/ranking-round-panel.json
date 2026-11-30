@@ -11,5 +11,11 @@
   "discardTitle": "Discard rating draft?",
   "discardHint": "Your unsaved rating will be lost if you leave this selection.",
   "discard": "Discard draft",
-  "stay": "Keep editing"
+  "stay": "Keep editing",
+  "revealHeading": "Reveal ratings",
+  "revealHint": "When everyone is ready, reveal this round’s ratings to all authorized members.",
+  "revealAction": "Reveal ratings to everyone",
+  "revealWarning": "Hidden ratings for this round will become visible to all authorized members. This action cannot be undone. Continue?",
+  "revealUnconfirmed": "Could not confirm the reveal. Check the current state before trying again.",
+  "revealCheck": "Check status"
 }

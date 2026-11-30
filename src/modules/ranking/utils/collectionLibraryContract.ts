@@ -38,6 +38,7 @@ export type LibraryRound = {
   created_at: string;
   updated_at: string | null;
   revealed: boolean | null;
+  can_reveal?: boolean;
 };
 export type LibraryRoundPage = { items: LibraryRound[]; next_cursor: number | null };
 export type LibraryDetail = {
@@ -147,6 +148,9 @@ export function libraryRound(value: unknown): LibraryRound {
     created_at: v.created_at,
     updated_at: v.updated_at,
     revealed: v.revealed,
+    ...(typeof v.can_reveal === 'boolean'
+      ? { can_reveal: v.revealed === false && v.can_reveal }
+      : {}),
   } as LibraryRound;
 }
 export function libraryRoundPage(value: unknown): LibraryRoundPage {

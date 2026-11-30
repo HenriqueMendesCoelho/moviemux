@@ -1,3 +1,4 @@
+import { roundRevealOperation, invalidRoundReveal } from './round-reveal';
 import { createError } from 'nuxt/server';
 import { entryDescriptionOperation, entryDescriptionBody } from './collection-entry-description';
 import {
@@ -25,6 +26,10 @@ export function rankingRequestBody(
   contentType: string | undefined,
 ): string | undefined {
   path = collectionContractPath(path);
+  if (roundRevealOperation(path, method)) {
+    if (body !== undefined && body !== '') invalidRoundReveal();
+    return undefined;
+  }
   if (entryDescriptionOperation(path, method)) return entryDescriptionBody(body, contentType);
   if (method === 'DELETE' && new RegExp(`^/rankings/${uuid}/membership/self$`).test(path)) {
     if (body) throw createError({ status: 400, message: 'Bodyless request required' });

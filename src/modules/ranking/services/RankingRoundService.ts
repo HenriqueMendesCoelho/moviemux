@@ -85,6 +85,14 @@ export default {
     if (status !== 200) return invalid();
     return disclosure(data, scope.roundId);
   },
+  /** Explicit bodyless transition, never call as automatic polling. */
+  async reveal(scope: RoundScope, expectedNumber: number): Promise<RoundDisclosure> {
+    const { status, data } = await api.post(path(scope) + '/reveal');
+    const result = disclosure(data, scope.roundId);
+    if (status !== 200 || result.revealed !== true || result.round_number !== expectedNumber)
+      return invalid();
+    return result;
+  },
   /** Read-only, no timing transition; keep BigInteger sums/counts exact. */
   async aggregate(scope: RoundScope, signal?: AbortSignal): Promise<RoundAggregate> {
     const { status, data } = await api.get(`${path(scope)}/ratings/aggregate`, {

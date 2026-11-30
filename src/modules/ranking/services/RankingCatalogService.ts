@@ -23,6 +23,7 @@ export interface RankingRound {
   created_at: string;
   updated_at: string | null;
   revealed: boolean | null;
+  can_reveal?: boolean;
 }
 export interface Page<T, C> {
   items: T[];

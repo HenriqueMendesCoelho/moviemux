@@ -12,6 +12,7 @@ import { formatRatingMean } from '../utils/formatRatingMean';
 import RankingOwnRating from './RankingOwnRating.vue';
 import RankingRatingCopy from './RankingRatingCopy.vue';
 import CollectionRoundReviewTable from './CollectionRoundReviewTable.vue';
+import RankingManualReveal from './RankingManualReveal.vue';
 
 const props = defineProps<{
   rankingId: string;
@@ -52,15 +53,16 @@ const closeHint = ref(false);
 const reviewRevision = ref(0);
 const ownInteraction = ref<'idle' | 'draft' | 'pending'>('idle');
 const copyInteraction = ref<'idle' | 'draft' | 'pending' | 'uncertain'>('idle');
+const revealInteraction = ref<'idle' | 'draft' | 'pending' | 'uncertain'>('idle');
 watch(
-  [ownInteraction, copyInteraction],
-  ([own, copy]) => {
+  [ownInteraction, copyInteraction, revealInteraction],
+  ([own, copy, reveal]) => {
     markInteraction(
-      own === 'pending' || copy === 'pending'
+      own === 'pending' || copy === 'pending' || reveal === 'pending'
         ? 'pending'
-        : copy === 'uncertain'
+        : copy === 'uncertain' || reveal === 'uncertain'
           ? 'uncertain'
-          : own === 'draft' || copy === 'draft'
+          : own === 'draft' || copy === 'draft' || reveal === 'draft'
             ? 'draft'
             : 'idle',
     );
@@ -89,6 +91,7 @@ function clear() {
   opened.value = false;
   ownInteraction.value = 'idle';
   copyInteraction.value = 'idle';
+  revealInteraction.value = 'idle';
   markInteraction('idle');
   opening.value = false;
   aggregating.value = false;
@@ -224,6 +227,19 @@ function ownScopeLost(status: number) {
   feedback.value = 'unavailable';
   emit('ownScopeLost', status);
 }
+function manuallyRevealed(current: RoundScope) {
+  if (
+    !projection.value ||
+    current.rankingId !== props.rankingId ||
+    current.entryId !== props.entryId ||
+    current.roundId !== props.round.round_id
+  )
+    return;
+  projection.value = { ...projection.value, revealed: true };
+  known = true;
+  emit('transitioned', current);
+  confirmed();
+}
 function confirmed() {
   reviewRevision.value++;
   emit('confirmed');
@@ -268,6 +284,16 @@ function confirmed() {
               )
             }}
           </p>
+          <RankingManualReveal
+            :scope="scope()"
+            :round-number="round.number"
+            :eligible="round.can_reveal === true"
+            :hidden="projection.revealed === false"
+            :blocked="ownInteraction !== 'idle' || copyInteraction !== 'idle' || reconcile"
+            @interaction="revealInteraction = $event"
+            @revealed="manuallyRevealed"
+            @scope-lost="ownScopeLost"
+          />
           <p v-if="aggregating" role="status">{{ t('rankingDetail.loading') }}</p>
           <div v-if="aggregateError" role="alert">
             <p>{{ t('rankingRoundPanel.aggregateError') }}</p>
@@ -287,7 +313,11 @@ function confirmed() {
             </p>
           </template>
           <RankingOwnRating
-            v-if="copyInteraction === 'idle'"
+            v-if="
+              copyInteraction === 'idle' &&
+              revealInteraction !== 'pending' &&
+              revealInteraction !== 'uncertain'
+            "
             :ranking-id="rankingId"
             :entry-id="entryId"
             :auto-status="fullFilm"
@@ -311,7 +341,7 @@ function confirmed() {
           v-if="copyEnabled && canRate && movieId && !reconcile"
           :destination="scope()"
           :movie-id="movieId"
-          :blocked="ownInteraction !== 'idle'"
+          :blocked="ownInteraction !== 'idle' || revealInteraction !== 'idle'"
           @interaction="copyInteraction = $event"
           @scope-lost="ownScopeLost"
           @confirmed="confirmed"

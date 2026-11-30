@@ -736,7 +736,7 @@ async function open(entry: RankingEntry, more = false, refresh = false) {
             rounds.value.some(
               (current) => current.round_id === round.round_id && current.revealed === true,
             )
-              ? { ...round, revealed: true }
+              ? { ...round, revealed: true, can_reveal: false }
               : round,
           ),
         ].map((r) => [r.round_id, r]),
@@ -869,7 +869,7 @@ function roundTransition(scope: RoundScope) {
   const matching = rounds.value.find((round) => round.round_id === scope.roundId);
   if (!matching || matching.revealed !== false) return;
   rounds.value = rounds.value.map((round) =>
-    round.round_id === scope.roundId ? { ...round, revealed: true } : round,
+    round.round_id === scope.roundId ? { ...round, revealed: true, can_reveal: false } : round,
   );
   void refreshAggregate();
 }

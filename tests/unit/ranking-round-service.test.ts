@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-const api = vi.hoisted(() => ({ get: vi.fn() }));
+const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('~/core/http', () => ({ default: api }));
 import service from '../../src/modules/ranking/services/RankingRoundService';
 const scope = {
@@ -76,3 +76,14 @@ test.each(['"1"', '1.0', '1e2', '-1', 'null', '0,"votes":3'])(
     await expect(service.aggregate(scope)).rejects.toThrow();
   },
 );
+
+test('manual reveal posts no body and accepts only matching confirmed receipt', async () => {
+  const receipt = { round_id: scope.roundId, round_number: 1, revealed: true };
+  api.post.mockResolvedValueOnce({ status: 200, data: receipt });
+  expect(await service.reveal(scope, 1)).toEqual(receipt);
+  expect(api.post).toHaveBeenCalledExactlyOnceWith(path + '/reveal');
+  api.post.mockResolvedValueOnce({ status: 200, data: { ...receipt, revealed: false } });
+  await expect(service.reveal(scope, 1)).rejects.toThrow();
+  api.post.mockResolvedValueOnce({ status: 200, data: { ...receipt, round_number: 2 } });
+  await expect(service.reveal(scope, 1)).rejects.toThrow();
+});
