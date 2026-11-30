@@ -4,6 +4,11 @@ import {
   isRatingCopyToken,
   parseRatingCopyPreview,
   parseRatingCopyReceipt,
+  parseBatchBody,
+  parseBatchPreview,
+  parseBatchReceipt,
+  type RatingCopyMapping,
+  type RatingCopyBatchApplyItem,
   ratingCopyErrorCode,
   type RatingCopyOperation,
   type RatingCopyScope,
@@ -13,6 +18,9 @@ export type {
   RatingCopyPreview,
   RatingCopyReceipt,
   RatingCopyScope,
+  RatingCopyMapping,
+  RatingCopyBatchApplyItem,
+  RatingCopyBatchPreviewItem,
 } from '../utils/ratingCopyContract';
 export class RankingRatingCopyError extends Error {
   constructor(
@@ -75,5 +83,42 @@ export default {
     const receipt = parseRatingCopyReceipt(response.data, target.round_id);
     if (response.status !== 201 || !receipt) return invalid();
     return receipt;
+  },
+
+  async batchPreview(
+    destination: string,
+    source: string,
+    items: RatingCopyMapping[],
+    signal?: AbortSignal,
+  ) {
+    if (import.meta.server) return invalid();
+    const id = canonicalCopyId(destination);
+    const body = id && parseBatchBody({ source_ranking_id: source, items }, id, false);
+    if (!id || !body) return invalid();
+    const response = await api
+      .post(`/movies/collections/${id}/ratings/me/copy-bulk-preview`, body, { signal })
+      .catch((error: unknown) => {
+        throw clean('bulk-preview', error);
+      });
+    const result = parseBatchPreview(response.data, items.length);
+    if (response.status !== 200 || !result) return invalid();
+    return result;
+  },
+  async batchApply(destination: string, source: string, items: RatingCopyBatchApplyItem[]) {
+    if (import.meta.server) return invalid();
+    const id = canonicalCopyId(destination);
+    const body = id && parseBatchBody({ source_ranking_id: source, items }, id, true);
+    if (!id || !body) return invalid();
+    const response = await api
+      .post(`/movies/collections/${id}/ratings/me/copy-bulk-apply`, body)
+      .catch((error: unknown) => {
+        throw clean('bulk-apply', error);
+      });
+    const result = parseBatchReceipt(
+      response.data,
+      body.items.map((x) => x.destination_round_id),
+    );
+    if (response.status !== 201 || !result) return invalid();
+    return result;
   },
 };

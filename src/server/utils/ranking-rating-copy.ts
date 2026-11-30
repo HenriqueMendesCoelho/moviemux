@@ -5,8 +5,10 @@ import {
   isRatingCopyToken,
   parseRatingCopyPreview,
   parseRatingCopyReceipt,
+  parseBatchBody,
+  parseBatchPreview,
+  parseBatchReceipt,
   ratingCopyErrorCode,
-  type RatingCopyOperation,
 } from '../../modules/ranking/utils/ratingCopyContract';
 
 const uuid = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
@@ -20,18 +22,21 @@ const jsonString = /"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"/y;
 const ws = /[ \t\r\n]*/y;
 const scalar = /(?:null|0|[1-9][0-9]?)/y;
 
-interface Operation {
-  kind: RatingCopyOperation;
-  round: string;
-}
+type Operation =
+  | { kind: 'preview' | 'apply'; round: string }
+  | { kind: 'bulk-preview' | 'bulk-apply'; destination: string };
+const bulkPath = new RegExp(`^/rankings/(${uuid})/ratings/me/copy-(bulk-preview|bulk-apply)$`);
 export function rankingRatingCopyOperation(path: string, method: string): Operation | undefined {
   if (method !== 'POST') return undefined;
+  const bulk = bulkPath.exec(path);
+  if (bulk?.[1] && bulk[0].length === path.length)
+    return { kind: bulk[2] as 'bulk-preview' | 'bulk-apply', destination: bulk[1] };
   const match = pathPattern.exec(path);
   if (!match?.[1] || match[0].length !== path.length) return undefined;
   return { kind: match[2] === 'preview' ? 'preview' : 'apply', round: match[1] };
 }
 export function ratingCopyBodyLimit(operation: Operation) {
-  return operation.kind === 'preview' ? 1024 : 2048;
+  return operation.kind === 'preview' ? 1024 : operation.kind === 'apply' ? 2048 : 32768;
 }
 export function invalidRatingCopy(): never {
   throw createError({
@@ -76,6 +81,22 @@ function strictObject(raw: string, limit: number): Record<string, unknown> | und
         const nested = depth === 0 ? object(1) : undefined;
         if (!nested) return undefined;
         fields[key] = nested;
+      } else if (raw[pos] === '[' && depth === 0) {
+        pos++;
+        token(ws);
+        const list: Record<string, unknown>[] = [];
+        if (raw[pos] !== ']') {
+          while (list.length < 50) {
+            const item = object(1);
+            if (!item) return undefined;
+            list.push(item);
+            token(ws);
+            if (raw[pos] === ']') break;
+            if (raw[pos++] !== ',' || list.length === 50) return undefined;
+          }
+        }
+        if (raw[pos++] !== ']') return undefined;
+        fields[key] = list;
       } else if (raw[pos] === '"') {
         const value = string();
         if (value === undefined) return undefined;
@@ -99,6 +120,11 @@ function strictObject(raw: string, limit: number): Record<string, unknown> | und
 export function rankingRatingCopyBody(operation: Operation, raw?: string, contentType?: string) {
   if (contentType !== 'application/json' || !raw) return invalidRatingCopy();
   const body = strictObject(raw, ratingCopyBodyLimit(operation));
+  if ('destination' in operation) {
+    const v = parseBatchBody(body, operation.destination, operation.kind === 'bulk-apply');
+    if (!v) return invalidRatingCopy();
+    return JSON.stringify(v);
+  }
   if (operation.kind === 'apply') {
     const v = exactRecord(body, 'preview_token');
     if (!isRatingCopyToken(v?.preview_token)) return invalidRatingCopy();
@@ -118,7 +144,33 @@ export function rankingRatingCopyError(operation: Operation, status: number, raw
     exactRecord(strictObject(raw, 1024), 'code')?.code,
   );
 }
-export function rankingRatingCopyResponse(operation: Operation, status: number, raw: string) {
+export function rankingRatingCopyResponse(
+  operation: Operation,
+  status: number,
+  raw: string,
+  requestBody?: string,
+) {
+  if ('destination' in operation) {
+    const request = parseBatchBody(
+      strictObject(requestBody ?? '', ratingCopyBodyLimit(operation)),
+      operation.destination,
+      operation.kind === 'bulk-apply',
+    );
+    const payload = strictObject(raw, 8192);
+    if (request) {
+      const items =
+        operation.kind === 'bulk-preview' && status === 200
+          ? parseBatchPreview(payload, request.items.length)
+          : operation.kind === 'bulk-apply' && status === 201
+            ? parseBatchReceipt(
+                payload,
+                request.items.map((item) => item.destination_round_id),
+              )
+            : undefined;
+      if (items) return { status, data: { items } };
+    }
+    throw createError({ status: 502, message: 'Unconfirmed rating copy response' });
+  }
   const v = strictObject(raw, 2048);
   if (operation.kind === 'preview') {
     const data = parseRatingCopyPreview(v);

@@ -258,3 +258,90 @@ test('copy remains backend-off when unavailable and never leaks upstream error c
   expect(denial.data).toBeUndefined();
   expect(denial.message).toBe('API request failed');
 });
+
+const bulkBase = '/movies/collections/' + rid + '/ratings/me/copy-bulk-';
+const mapping = {
+  source_entry_id: source.entry_id,
+  source_round_id: source.round_id,
+  destination_entry_id: eid,
+  destination_round_id: round,
+};
+const bulkRequest = { source_ranking_id: source.ranking_id, items: [mapping] };
+const bulkApplyRequest = {
+  source_ranking_id: source.ranking_id,
+  items: [{ destination_entry_id: eid, destination_round_id: round, preview_token: token }],
+};
+test('bulk routes project only exact ordered statuses and receipts for the requested destinations', async () => {
+  for (const base of [bulkBase, bulkBase.replace('/movies/collections/', '/rankings/')]) {
+    for (const operation of ['preview', 'apply']) {
+      const path = base + operation;
+      expect(allowedApiPath(path, 'POST')).toBe(true);
+      expect(allowedApiPath(path, 'GET')).toBe(false);
+      expect(allowedApiPath(path + '/', 'POST')).toBe(false);
+    }
+    const first = { items: [{ index: 0, status: 'READY', source_score: 0 }] };
+    const f = respond(200, JSON.stringify(first));
+    await expect(
+      request(base + 'preview', 'POST', JSON.stringify(bulkRequest)).result,
+    ).resolves.toEqual(first);
+    expect(f).toHaveBeenCalledTimes(1);
+    const second = { items: [{ index: 0, round_id: round, score: 0 }] };
+    respond(201, JSON.stringify(second));
+    await expect(
+      request(base + 'apply', 'POST', JSON.stringify(bulkApplyRequest)).result,
+    ).resolves.toEqual(second);
+  }
+});
+test('bulk transport rejects malformed requests and refuses unverifiable result shapes', async () => {
+  const fetch = respond(200, JSON.stringify({ items: [] }));
+  for (const bad of [
+    { ...bulkRequest, items: [] },
+    { ...bulkRequest, source_ranking_id: rid },
+    { ...bulkRequest, items: [mapping, mapping] },
+    { ...bulkRequest, items: [{ ...mapping, owner_id: rid }] },
+    { ...bulkRequest, items: Array.from({ length: 51 }, () => mapping) },
+  ])
+    await expect(
+      request(bulkBase + 'preview', 'POST', JSON.stringify(bad)).result,
+    ).rejects.toMatchObject(invalid);
+  await expect(
+    request(
+      bulkBase + 'preview',
+      'POST',
+      JSON.stringify(bulkRequest).replace(
+        '"source_entry_id":',
+        '"source_entry_id":"discard","\\u0073ource_entry_id":',
+      ),
+    ).result,
+  ).rejects.toMatchObject(invalid);
+  await expect(
+    request(
+      bulkBase + 'apply',
+      'POST',
+      JSON.stringify({
+        ...bulkApplyRequest,
+        items: [{ ...bulkApplyRequest.items[0], preview_token: 'invalid' }],
+      }),
+    ).result,
+  ).rejects.toMatchObject(invalid);
+  expect(fetch).not.toHaveBeenCalled();
+  for (const bad of [
+    { items: [] },
+    { items: [{ index: 1, round_id: round, score: 0 }] },
+    { items: [{ index: 0, round_id: eid, score: 0 }] },
+    { items: [{ index: 0, round_id: round, score: 11 }] },
+    { items: [{ index: 0, round_id: round, score: 0, preview_token: token }] },
+  ]) {
+    respond(201, JSON.stringify(bad));
+    await expect(
+      request(bulkBase + 'apply', 'POST', JSON.stringify(bulkApplyRequest)).result,
+    ).rejects.toMatchObject({ status: 502, message: 'Unconfirmed rating copy response' });
+  }
+  respond(
+    200,
+    JSON.stringify({ items: [{ index: 0, status: 'DESTINATION_EXISTS', source_score: 10 }] }),
+  );
+  await expect(
+    request(bulkBase + 'preview', 'POST', JSON.stringify(bulkRequest)).result,
+  ).rejects.toMatchObject({ status: 502 });
+});

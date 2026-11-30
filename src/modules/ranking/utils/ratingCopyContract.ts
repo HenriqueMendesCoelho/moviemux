@@ -15,7 +15,7 @@ export interface RatingCopyReceipt {
   round_id: string;
   score: number;
 }
-export type RatingCopyOperation = 'preview' | 'apply';
+export type RatingCopyOperation = 'preview' | 'apply' | 'bulk-preview' | 'bulk-apply';
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export function canonicalCopyId(value: unknown): string | undefined {
@@ -83,10 +83,110 @@ export function ratingCopyErrorCode(operation: RatingCopyOperation, status: numb
   if (status === 404 && code === 'ranking.not_found') return code;
   if (status === 503 && code === 'ranking.rating_copy_unavailable') return code;
   if (
-    operation === 'apply' &&
+    (operation === 'apply' || operation === 'bulk-apply') &&
     status === 409 &&
     (code === 'ranking.rating_copy_stale' || code === 'ranking.rating_exists')
   )
     return code;
   return undefined;
+}
+
+export interface RatingCopyMapping {
+  source_entry_id: string;
+  source_round_id: string;
+  destination_entry_id: string;
+  destination_round_id: string;
+}
+export interface RatingCopyBatchApplyItem {
+  destination_entry_id: string;
+  destination_round_id: string;
+  preview_token: string;
+}
+export type RatingCopyBatchStatus =
+  'READY' | 'UNAVAILABLE' | 'DESTINATION_EXISTS' | 'SOURCE_INELIGIBLE';
+export type RatingCopyBatchPreviewItem = {
+  index: number;
+  status: RatingCopyBatchStatus;
+  source_score: number | null;
+};
+export type RatingCopyBatchReceiptItem = RatingCopyReceipt & { index: number };
+
+export function parseBatchBody(value: unknown, destination: string, apply: boolean) {
+  const body = exactRecord(value, 'source_ranking_id', 'items');
+  const source = canonicalCopyId(body?.source_ranking_id);
+  if (
+    !source ||
+    source === destination ||
+    !Array.isArray(body?.items) ||
+    body.items.length < 1 ||
+    body.items.length > 50
+  )
+    return undefined;
+  const seen = new Set<string>();
+  const items = [];
+  for (const raw of body.items) {
+    const v = apply
+      ? exactRecord(raw, 'destination_entry_id', 'destination_round_id', 'preview_token')
+      : exactRecord(
+          raw,
+          'source_entry_id',
+          'source_round_id',
+          'destination_entry_id',
+          'destination_round_id',
+        );
+    const destination_entry_id = canonicalCopyId(v?.destination_entry_id);
+    const destination_round_id = canonicalCopyId(v?.destination_round_id);
+    if (!destination_entry_id || !destination_round_id || seen.has(destination_round_id))
+      return undefined;
+    seen.add(destination_round_id);
+    if (apply) {
+      if (!isRatingCopyToken(v?.preview_token)) return undefined;
+      items.push({ destination_entry_id, destination_round_id, preview_token: v.preview_token });
+    } else {
+      const source_entry_id = canonicalCopyId(v?.source_entry_id);
+      const source_round_id = canonicalCopyId(v?.source_round_id);
+      if (!source_entry_id || !source_round_id) return undefined;
+      items.push({ source_entry_id, source_round_id, destination_entry_id, destination_round_id });
+    }
+  }
+  return { source_ranking_id: source, items };
+}
+export function parseBatchPreview(
+  value: unknown,
+  count: number,
+): RatingCopyBatchPreviewItem[] | undefined {
+  const body = exactRecord(value, 'items');
+  if (!Array.isArray(body?.items) || body.items.length !== count) return undefined;
+  const result: RatingCopyBatchPreviewItem[] = [];
+  for (const [index, item] of body.items.entries()) {
+    const v = exactRecord(item, 'index', 'status', 'source_score');
+    if (!v || v.index !== index) return undefined;
+    const status = v.status;
+    if (status === 'READY' && score(v.source_score))
+      result.push({ index, status, source_score: v.source_score });
+    else if (
+      (status === 'UNAVAILABLE' ||
+        status === 'DESTINATION_EXISTS' ||
+        status === 'SOURCE_INELIGIBLE') &&
+      v.source_score === null
+    )
+      result.push({ index, status, source_score: null });
+    else return undefined;
+  }
+  return result;
+}
+export function parseBatchReceipt(
+  value: unknown,
+  rounds: string[],
+): RatingCopyBatchReceiptItem[] | undefined {
+  const body = exactRecord(value, 'items');
+  if (!Array.isArray(body?.items) || body.items.length !== rounds.length) return undefined;
+  const result: RatingCopyBatchReceiptItem[] = [];
+  for (const [index, item] of body.items.entries()) {
+    const v = exactRecord(item, 'index', 'round_id', 'score');
+    if (!v || v.index !== index || v.round_id !== rounds[index] || !score(v.score))
+      return undefined;
+    result.push({ index, round_id: v.round_id as string, score: v.score });
+  }
+  return result;
 }

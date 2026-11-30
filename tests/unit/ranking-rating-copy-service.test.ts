@@ -86,3 +86,37 @@ test('honors matching backend default-off status and rejects unverified peer/blo
   api.post.mockResolvedValueOnce({ status: 200, data: { ...ready, status: 'DESTINATION_EXISTS' } });
   await expect(service.preview(dest, source)).rejects.toBeInstanceOf(RankingRatingCopyError);
 });
+
+test('batch service requires exact mapped receipt, rejects duplicates and never replays uncertain writes', async () => {
+  const mapping = {
+    source_entry_id: source.entryId,
+    source_round_id: source.roundId,
+    destination_entry_id: dest.entryId,
+    destination_round_id: dest.roundId,
+  };
+  const item = {
+    destination_entry_id: dest.entryId,
+    destination_round_id: dest.roundId,
+    preview_token: token,
+  };
+  const rows = [{ index: 0, status: 'READY', source_score: 0 }];
+  api.post.mockResolvedValueOnce({ status: 200, data: { items: rows } });
+  await expect(service.batchPreview(dest.rankingId, source.rankingId, [mapping])).resolves.toEqual(
+    rows,
+  );
+  await expect(
+    service.batchPreview(dest.rankingId, source.rankingId, [mapping, mapping]),
+  ).rejects.toBeInstanceOf(RankingRatingCopyError);
+  api.post.mockResolvedValueOnce({
+    status: 201,
+    data: { items: [{ index: 0, round_id: dest.roundId, score: 8 }] },
+  });
+  await expect(service.batchApply(dest.rankingId, source.rankingId, [item])).resolves.toEqual([
+    { index: 0, round_id: dest.roundId, score: 8 },
+  ]);
+  api.post.mockResolvedValueOnce({ status: 201, data: { items: [] } });
+  await expect(service.batchApply(dest.rankingId, source.rankingId, [item])).rejects.toBeInstanceOf(
+    RankingRatingCopyError,
+  );
+  expect(api.post).toHaveBeenCalledTimes(3);
+});
