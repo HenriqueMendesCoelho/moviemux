@@ -179,6 +179,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .mm-public-collection {
   width: min(100% - 32px, 940px);
+  min-height: 100dvh;
   margin: 0 auto;
   padding: clamp(20px, 5vw, 64px) 0;
   overflow-wrap: anywhere;
