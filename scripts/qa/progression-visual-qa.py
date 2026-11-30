@@ -53,6 +53,7 @@ def capture(page, filename, locator=None):
     if locator:
         locator.screenshot(path=str(OUT / filename), animations="disabled")
     else:
+        page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
         page.screenshot(path=str(OUT / filename), animations="disabled", full_page=True)
 
 def assert_geometry(page, width):
@@ -133,6 +134,13 @@ try:
                     prefix=f"{locale}-{theme}-{width}-level{LEVEL}"
                     capture(page, prefix+"-profile.png")
                     dims = assert_geometry(page, width)
+                    tabs = page.locator(".mm-account-tabs button").evaluate_all("""buttons =>
+                      buttons.map(button => ({
+                        nowrap:getComputedStyle(button).whiteSpace,
+                        width:button.clientWidth,scroll:button.scrollWidth
+                      }))
+                    """)
+                    assert all(tab["nowrap"] == "nowrap" and tab["scroll"] <= tab["width"] + 2 for tab in tabs), tabs
                     if width == 1440:
                         capture(page, prefix+"-badges.png", page.locator("section[aria-labelledby=xp-badges-heading]"))
                         capture(page, prefix+"-legacy.png", page.locator(".xp-legacy"))

@@ -78,6 +78,8 @@ watch(tab, async () => {
   background: transparent;
   color: var(--mm-muted);
   min-width: 0;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 .mm-account-tabs .mm-btn[aria-pressed='true'] {
   border-color: var(--mm-tint-border, var(--mm-border));
