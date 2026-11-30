@@ -1,0 +1,135 @@
+name: MovieMux recommendations review QA (isolated)
+on:
+  push:
+    branches:
+      - feat/private-recommendations
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/feat/private-recommendations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Full unit, lint and type gate
+        run: |
+          pnpm test
+          pnpm lint
+          pnpm typecheck
+      - name: Exact production build
+        run: pnpm build
+      - name: Existing isolated smoke suite
+        run: |
+          pnpm test:ssr
+          pnpm test:pwa
+          pnpm test:session
+          pnpm test:socket
+          pnpm test:turnstile
+          pnpm test:health
+          pnpm test:i18n:ssr
+      - name: Record immutable build provenance
+        run: |
+          git rev-parse HEAD > review-source.txt
+          tar -czf review-build.tgz .output
+          sha256sum review-build.tgz > review-build.tgz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exact-integrated-build
+          path: |
+            review-build.tgz
+            review-build.tgz.sha256
+            review-source.txt
+          retention-days: 7
+  browser:
+    needs: verify
+    if: github.ref == 'refs/heads/feat/private-recommendations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        suite:
+          - core-ui
+          - cast
+          - membership
+          - film-refresh
+          - overlays
+          - progression
+          - identity-badges
+          - badge-celebration
+          - mystery-badges
+          - private-tv
+          - rating-copy
+          - realtime
+          - pwa
+          - recommendations
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: exact-integrated-build
+      - name: Verify and unpack the exact reviewed build
+        run: |
+          test "$(cat review-source.txt)" = "$(git rev-parse HEAD)"
+          sha256sum -c review-build.tgz.sha256
+          tar -xzf review-build.tgz
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned Chromium
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - name: Exercise independent synthetic browser suite
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          set -eu
+          case "$SUITE" in
+            core-ui) python scripts/qa/collection-visual-qa.py ;;
+            cast) QA_CAST_ONLY=true python scripts/qa/collection-visual-qa.py ;;
+            membership) python scripts/qa/membership-visual-qa.py ;;
+            film-refresh) QA_EXPECT_STABLE=true python scripts/qa/film-refresh-layout-qa.py ;;
+            overlays) python scripts/qa/overlay-visual-qa.py ;;
+            progression)
+              QA_PROGRESSION_LEVEL=93 QA_PROGRESSION_OUT=qa-artifacts/progression-93 python scripts/qa/progression-visual-qa.py
+              QA_PROGRESSION_LEVEL=1001 QA_PROGRESSION_OUT=qa-artifacts/progression-1001 python scripts/qa/progression-visual-qa.py
+              ;;
+            identity-badges) python scripts/qa/identity-badge-visual-qa.py ;;
+            badge-celebration) python scripts/qa/badge-celebration-visual-qa.py ;;
+            mystery-badges)
+              QA_PROGRESSION_LEVEL=1 QA_MYSTERY_OUT=qa-artifacts/mystery-level1 python scripts/qa/mystery-badge-visual-qa.py
+              QA_PROGRESSION_LEVEL=93 QA_MYSTERY_OUT=qa-artifacts/mystery-level93 python scripts/qa/mystery-badge-visual-qa.py
+              QA_PROGRESSION_LEVEL=1001 QA_MYSTERY_OUT=qa-artifacts/mystery-level1001 python scripts/qa/mystery-badge-visual-qa.py
+              ;;
+            private-tv) python scripts/qa/tv-visual-qa.py ;;
+            rating-copy) python scripts/qa/rating-batch-visual-qa.py ;;
+            realtime) python scripts/qa/realtime-visual-qa.py ;;
+            pwa) python scripts/qa/pwa-native-browser-qa.py ;;
+            recommendations) python scripts/qa/recommendation-visual-qa.py ;;
+            *) exit 1 ;;
+          esac
+      - name: Upload exact-candidate browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integrated-${{ matrix.suite }}-evidence
+          path: |
+            qa-artifacts/
+            review-source.txt
+          if-no-files-found: warn
+          retention-days: 7

@@ -7,6 +7,7 @@ import { useUserStore } from '~/core/stores/UserStore';
 import { useCollectionRealtime } from '../composables/useCollectionRealtime';
 import BaseContainerMain from '~/core/components/BaseContainerMain.vue';
 import BaseIcon from '~/core/components/BaseIcon.vue';
+import RecommendMediaButton from '~/modules/recommendations/components/RecommendMediaButton.vue';
 import BaseContextMenu from '~/core/components/BaseContextMenu.vue';
 import BaseMovieWatchProviders from '~/core/components/BaseMovieWatchProviders.vue';
 import { showError, showSuccess } from '~/core/utils/NotificationUtils';
@@ -1569,6 +1570,14 @@ async function refreshAggregate() {
                 {{ entryTitle(selected, locale, t('rankingDetail.untitled')) }}
               </h2>
             </div>
+          </div>
+          <div v-if="selected.tmdb_id" class="tw:flex tw:justify-end">
+            <RecommendMediaButton
+              media-type="MOVIE"
+              :tmdb-id="selected.tmdb_id"
+              :title="entryTitle(selected, locale, t('rankingDetail.untitled'))"
+              :poster="selected.url_image"
+            />
           </div>
           <BaseMovieCastSection
             :tmdb-id="directDetail ? directDetail.film.tmdb_id : selected.tmdb_id"

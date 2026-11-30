@@ -6,7 +6,7 @@ import en from '../../i18n/locales/en';
 import pt from '../../i18n/locales/pt-BR';
 import { useRuntimeConfig } from './nuxt-stubs';
 
-const auth = vi.hoisted(() => ({ isAdmin: false }));
+const auth = vi.hoisted(() => ({ isAdmin: false, user: { isLoged: true } }));
 vi.mock('~/core/stores/UserStore', () => ({ useUserStore: () => auth }));
 vi.stubGlobal('useRoute', () => ({ path: '/movies/collections' }));
 afterEach(() => vi.stubGlobal('useRuntimeConfig', useRuntimeConfig));
@@ -36,6 +36,7 @@ test.each([
           ...(!active ? ['home'] : []),
           'movie-discover',
           'movie-watchlist-list',
+          'recommendations',
           ...(!active ? ['movie-charts', 'add'] : ['collection-statistics-start']),
           ...(admin ? ['adm'] : []),
         ]);
@@ -95,4 +96,17 @@ test('collection statistics keeps the statistics destination distinct from colle
   expect(wrapper.get('[data-route="collection-start"]').attributes('aria-current')).toBeUndefined();
   wrapper.unmount();
   vi.stubGlobal('useRoute', () => ({ path: '/movies/collections' }));
+});
+
+test('private recommendation link is absent when signed out', () => {
+  auth.user.isLoged = false;
+  const wrapper = mount(BoardLinks, {
+    global: {
+      plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })],
+      stubs: { NuxtLink: { props: ['to'], template: '<a :data-route="to.name"><slot /></a>' } },
+    },
+  });
+  expect(wrapper.find('[data-route="recommendations"]').exists()).toBe(false);
+  wrapper.unmount();
+  auth.user.isLoged = true;
 });

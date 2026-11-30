@@ -8,6 +8,7 @@ import BaseContainerMain from '~/core/components/BaseContainerMain.vue';
 import BaseConfirmDialog from '~/core/components/BaseConfirmDialog.vue';
 import BaseSkeleton from '~/core/components/BaseSkeleton.vue';
 import BaseIcon from '~/core/components/BaseIcon.vue';
+import RecommendMediaButton from '~/modules/recommendations/components/RecommendMediaButton.vue';
 import { tmdbImageUrl } from '~/modules/movie/utils/MovieStateUtils';
 import { useUserStore } from '~/core/stores/UserStore';
 import { tvApi } from './api';
@@ -617,8 +618,17 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
               class="tw:grid tw:h-16 tw:w-11 tw:shrink-0 tw:place-items-center tw:rounded-md tw:bg-sky-500/15"
               ><BaseIcon name="grid"
             /></span>
-            <span class="tw:min-w-0 tw:flex-1">{{ s.name }}</span
-            ><button class="mm-button" :disabled="busy" @click="add(s)">{{ t('tv.add') }}</button>
+            <span class="tw:min-w-0 tw:flex-1">{{ s.name }}</span>
+            <div class="tw:flex tw:flex-wrap tw:justify-end tw:gap-1">
+              <RecommendMediaButton
+                media-type="TV"
+                :tmdb-id="s.tmdb_id"
+                :title="s.name"
+                :poster="s.poster_path"
+              /><button class="mm-button" :disabled="busy" @click="add(s)">
+                {{ t('tv.add') }}
+              </button>
+            </div>
           </div>
           <div v-if="searchTotal > 1" class="tw:flex tw:items-center tw:justify-between tw:gap-2">
             <button
@@ -638,25 +648,31 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
           </div>
         </section>
         <div class="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2 tw:lg:grid-cols-3">
-          <NuxtLink
-            v-for="s in entries"
-            :key="s.entry_id"
-            :to="base + '/' + collectionId + '/' + s.entry_id"
-            class="mm-panel tw:flex tw:items-center tw:gap-3 tw:p-3 tw:hover:border-sky-500/40"
-          >
-            <img
-              v-if="poster(s)"
-              :src="poster(s)"
-              @error="failedPosters.add(s.tmdb_id)"
-              alt=""
-              class="tw:h-24 tw:w-16 tw:shrink-0 tw:rounded-lg tw:object-cover"
-              loading="lazy"
-            /><span
-              v-else
-              class="tw:grid tw:h-24 tw:w-16 tw:shrink-0 tw:place-items-center tw:rounded-lg tw:bg-sky-500/15"
-              ><BaseIcon name="grid" /></span
-            ><strong class="tw:min-w-0">{{ s.name }}</strong>
-          </NuxtLink>
+          <article v-for="s in entries" :key="s.entry_id" class="mm-panel tw:grid tw:gap-2 tw:p-3">
+            <NuxtLink
+              :to="base + '/' + collectionId + '/' + s.entry_id"
+              class="tw:flex tw:items-center tw:gap-3 tw:min-w-0 tw:rounded-lg"
+            >
+              <img
+                v-if="poster(s)"
+                :src="poster(s)"
+                @error="failedPosters.add(s.tmdb_id)"
+                alt=""
+                class="tw:h-24 tw:w-16 tw:shrink-0 tw:rounded-lg tw:object-cover"
+                loading="lazy"
+              /><span
+                v-else
+                class="tw:grid tw:h-24 tw:w-16 tw:shrink-0 tw:place-items-center tw:rounded-lg tw:bg-sky-500/15"
+                ><BaseIcon name="grid" /></span
+              ><strong class="tw:min-w-0">{{ s.name }}</strong>
+            </NuxtLink>
+            <RecommendMediaButton
+              media-type="TV"
+              :tmdb-id="s.tmdb_id"
+              :title="s.name"
+              :poster="s.poster_path"
+            />
+          </article>
         </div>
         <p v-if="!entries.length" class="mm-panel tw:p-8 tw:text-center">{{ t('tv.noSeries') }}</p>
         <button v-if="cursor" class="mm-button tw:self-center" :disabled="busy" @click="more">

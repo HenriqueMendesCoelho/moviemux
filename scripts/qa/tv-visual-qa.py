@@ -51,6 +51,18 @@ try:
                     page.get_by_role('link',name='Séries da madrugada',exact=False).click()
                     expect(page.get_by_role('link',name='Entre constelações')).to_be_visible()
                     shot(page,locale,theme,width,'collection')
+                    page.wait_for_function("() => Boolean(document.querySelector('#__nuxt')?.__vue_app__)")
+                    page.locator('.mm-recommend-media').click()
+                    form=page.locator('dialog[open] .mm-recommend-form');expect(form).to_be_visible()
+                    expect(form.get_by_text('Colega de QA')).to_be_visible()
+                    form.locator('input[type=radio]').check()
+                    form.locator('textarea').fill('Synthetic TV recommendation')
+                    shot(page,locale,theme,width,'recommend-series')
+                    with page.expect_response(lambda r:r.url.endswith('/api/recommendations') and r.request.method=='POST') as sent:
+                        form.locator('button[type=submit]').click()
+                    assert sent.value.status==201, sent.value.status
+                    expect(form).not_to_be_visible()
+
                     page.get_by_role('button',name=l['settings'],exact=True).click()
                     expect(page.get_by_role('heading',name=l['members'],exact=True)).to_be_visible()
                     expect(page.locator('strong').filter(has_text='QA TV').locator('.mm-identity-badge-art')).to_have_count(2)

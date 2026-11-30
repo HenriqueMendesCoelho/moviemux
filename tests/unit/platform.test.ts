@@ -141,6 +141,7 @@ describe('migration contracts', () => {
         'profile',
         'progression',
         'ranking',
+        'recommendations',
         'tv',
       ].sort(),
     );
@@ -151,6 +152,7 @@ describe('migration contracts', () => {
       ['home', 'home', 'movie-home/MovieHomeView'],
       ['adm', 'adm', 'administrator/AdministratorView'],
       ['profile', 'profile', 'profile/ProfileView'],
+      ['recommendations', 'recommendations', 'recommendations/RecommendationInboxView'],
       ['movie/[id]', 'movie', 'movie/MovieView'],
       ['movie/add', 'add', 'movie/MovieAddView'],
       ['movie/edit/[id]', 'movie-edit', 'movie/MovieEditView'],

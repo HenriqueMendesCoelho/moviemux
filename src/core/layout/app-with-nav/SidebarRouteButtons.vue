@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 import { computed } from 'vue';
+import { useRecommendationUnread } from '~/modules/recommendations/unread';
 import { rankingIdPattern } from '~/modules/ranking/services/RankingService';
 const { t } = useI18n();
 import { useUserStore } from '~/core/stores/UserStore';
@@ -8,6 +9,7 @@ import { isLegacyBoardPage } from '~/core/legacy-board-retirement';
 import { useLegacyBoardAvailable } from '~/core/useLegacyBoardAvailable';
 defineProps<{ showTextsSideBar?: boolean }>();
 const user = useUserStore();
+const { count: recommendationCount } = useRecommendationUnread();
 const route = useRoute();
 const legacyBoardAvailable = useLegacyBoardAvailable();
 const statisticsDestination = computed(() => {
@@ -43,6 +45,7 @@ const links = [
     label: 'shell.watchlists',
     path: 'M8 5h13 M8 12h13 M8 19h13 M3 5h.01 M3 12h.01 M3 19h.01',
   },
+  { name: 'recommendations', label: 'recommendations.title', path: 'M3 5h18v13H3z M3 6l9 7 9-7' },
   { name: 'movie-charts', label: 'shell.statistics', path: 'M4 20V10 M10 20V4 M16 20v-7 M22 20V7' },
   {
     name: 'collection-statistics-start',
@@ -66,11 +69,18 @@ const links = [
   <nav :aria-label="t('shell.navigation')">
     <template v-for="link in links" :key="link.name"
       ><NuxtLink
-        v-if="!link.admin || user.isAdmin"
+        v-if="
+          (!link.admin || user.isAdmin) && (link.name !== 'recommendations' || user.user.isLoged)
+        "
         :to="
           link.name === 'collection-statistics-start' ? statisticsDestination : { name: link.name }
         "
         class="mm-nav-link"
+        :aria-label="
+          link.name === 'recommendations' && recommendationCount
+            ? t('recommendations.unreadLabel', { count: recommendationCount })
+            : undefined
+        "
         :class="{
           'mm-nav-context-active': link.name === 'collection-start' && contextualCollectionActive,
         }"
@@ -89,8 +99,29 @@ const links = [
           aria-hidden="true"
         >
           <path :d="link.path" /></svg
-        >{{ t(link.label) }}</NuxtLink
+        >{{ t(link.label)
+        }}<small
+          v-if="link.name === 'recommendations' && recommendationCount"
+          class="mm-recommendation-nav-count"
+          aria-hidden="true"
+          >{{ recommendationCount > 99 ? '99+' : recommendationCount }}</small
+        ></NuxtLink
       ></template
     >
   </nav>
 </template>
+
+<style scoped>
+.mm-recommendation-nav-count {
+  margin-inline-start: auto;
+  min-width: 1.5rem;
+  padding: 0.12rem 0.4rem;
+  border: 1px solid var(--mm-tint-border);
+  border-radius: 999px;
+  background: var(--mm-tint);
+  color: var(--mm-link);
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+</style>

@@ -82,6 +82,46 @@ createServer(async (req, res) => {
     return json({ access_token: token });
   }
   if (!req.headers.authorization?.startsWith('Bearer ')) return json({}, 401);
+  if (path === '/recommendations/unread-count' && method === 'GET') return json({ count: 0 });
+  const recPeer = {
+    recipient_id: '73000000-0000-4000-8000-000000000002',
+    display_name: 'Colega de QA',
+    avatar_url: null,
+    progression_badge: { highest_level_badge: 10, legacy_badge: false },
+  };
+  if (path === '/recommendations/recipients' && method === 'GET')
+    return json({ items: [recPeer], next_cursor: null });
+  if (path === '/recommendations' && method === 'POST') {
+    const draft = JSON.parse(raw);
+    if (
+      draft.recipient_id !== recPeer.recipient_id ||
+      draft.media_type !== 'TV' ||
+      draft.tmdb_id !== series.tmdb_id
+    )
+      return json({}, 400);
+    const counterpart = {
+      display_name: recPeer.display_name,
+      avatar_url: null,
+      progression_badge: recPeer.progression_badge,
+    };
+    return json(
+      {
+        recommendation_id: '73000000-0000-4000-8000-000000000003',
+        direction: 'OUTGOING',
+        counterpart,
+        media_type: 'TV',
+        tmdb_id: draft.tmdb_id,
+        title: draft.title,
+        poster_path: draft.poster_path,
+        message: draft.message,
+        created_at: new Date().toISOString(),
+        unread: false,
+        response: null,
+        responded_at: null,
+      },
+      201,
+    );
+  }
   if (path === '/user') return json({ id: 'qa-tv-user', name: 'QA TV', roles: ['USER'] });
   if (path === base && method === 'GET') return json({ items: [summary()], next_cursor: null });
   if (path === base && method === 'POST') return json(summary(), 201);

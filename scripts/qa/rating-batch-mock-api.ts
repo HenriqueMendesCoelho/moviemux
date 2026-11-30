@@ -92,6 +92,7 @@ createServer(async (req, res) => {
   } else if (path === '/qa/count') data = { apply_count: applyCount };
   else if (path === '/login')
     data = { access_token: token, expires: new Date(Date.now() + 86400000).toISOString() };
+  else if (path === '/recommendations/unread-count') data = { count: 0 };
   else if (path === '/user') data = user;
   else if (path === '/user/movie-collection-preference') data = { ranking_id: dest };
   else if (path === '/ranking-invitations/incoming') data = { items: [], next_cursor: null };

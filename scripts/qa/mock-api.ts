@@ -219,6 +219,7 @@ const server = createServer(async (req, res) => {
     };
   else if (path === '/qa/token')
     data = { token: token(), warning: 'Local QA fixture only; not valid for any real backend' };
+  else if (path === '/recommendations/unread-count') data = { count: 0 };
   else if (path === '/movie/genres' || path === '/movie/genres-with-movies') data = genres;
   else if (path === '/statistic/movies')
     data =

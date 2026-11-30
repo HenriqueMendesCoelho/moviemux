@@ -14,6 +14,43 @@ const qaLegacy = new Map<string, boolean>([
   [qaProgressOther, false],
 ]);
 let qaNavigationCount = 0;
+const qaRecommendations = process.env.QA_RECOMMENDATIONS === 'true';
+const recId = (n: number) => '73000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const recPeer = {
+  display_name: 'Marina QA',
+  avatar_url: null,
+  progression_badge: { highest_level_badge: 10, legacy_badge: true },
+};
+type FixtureRecommendation = {
+  recommendation_id: string;
+  direction: 'INCOMING' | 'OUTGOING';
+  counterpart: typeof recPeer;
+  media_type: 'MOVIE' | 'TV';
+  tmdb_id: number;
+  title: string;
+  poster_path: string | null;
+  message: string | null;
+  created_at: string;
+  unread: boolean;
+  response: string | null;
+  responded_at: string | null;
+};
+const seededRec = (): FixtureRecommendation => ({
+  recommendation_id: recId(1),
+  direction: 'INCOMING',
+  counterpart: recPeer,
+  media_type: 'MOVIE',
+  tmdb_id: 104,
+  title: 'Entre estrelas',
+  poster_path: '/film4.png',
+  message: 'Acho que você vai gostar deste filme.',
+  created_at: now,
+  unread: true,
+  response: null,
+  responded_at: null,
+});
+let recommendations: FixtureRecommendation[] = [seededRec()];
+
 const qaCelebration = process.env.QA_BADGE_CELEBRATION === 'true';
 let qaAcknowledgedLevel: number | null = null;
 let qaAcknowledgedLegacy = false;
@@ -383,6 +420,65 @@ const server = createServer(async (req, res) => {
     } catch {
       body = Object.fromEntries(new URLSearchParams(raw));
     }
+  }
+  if (path === '/qa/recommendations/reset' && qaRecommendations && req.method === 'POST') {
+    recommendations = [seededRec()];
+    for (const list of lists)
+      list.movies_wishlists = list.movies_wishlists.filter((item) => item.tmdb_id !== 104);
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+  if (path.startsWith('/recommendations')) {
+    const send = (status: number, value?: unknown) => {
+      res.statusCode = status;
+      res.setHeader('content-type', 'application/json');
+      res.end(value === undefined ? undefined : JSON.stringify(value));
+    };
+    if (!req.headers.authorization?.startsWith('Bearer ')) return send(401, {});
+    if (path === '/recommendations/unread-count' && req.method === 'GET')
+      return send(200, {
+        count: qaRecommendations ? recommendations.filter((r) => r.unread).length : 0,
+      });
+    if (!qaRecommendations) return send(404, {});
+    if (path === '/recommendations/recipients' && req.method === 'GET')
+      return send(200, { items: [{ recipient_id: recId(2), ...recPeer }], next_cursor: null });
+    if (path === '/recommendations' && req.method === 'GET')
+      return send(200, {
+        items: recommendations.filter((r) => r.direction === url.searchParams.get('direction')),
+        next_cursor: null,
+      });
+    if (path === '/recommendations' && req.method === 'POST') {
+      if (body.recipient_id !== recId(2)) return send(404, {});
+      const item: FixtureRecommendation = {
+        recommendation_id: recId(recommendations.length + 10),
+        direction: 'OUTGOING',
+        counterpart: recPeer,
+        media_type: body.media_type as 'MOVIE' | 'TV',
+        tmdb_id: Number(body.tmdb_id),
+        title: String(body.title),
+        poster_path: body.poster_path as string | null,
+        message: body.message as string | null,
+        created_at: now,
+        unread: false,
+        response: null,
+        responded_at: null,
+      };
+      recommendations.unshift(item);
+      return send(201, item);
+    }
+    const action = /^\/recommendations\/([^/]+)\/(read|respond)$/.exec(path);
+    const item = action && recommendations.find((r) => r.recommendation_id === action[1]);
+    if (!item || req.method !== 'POST') return send(404, {});
+    if (action?.[2] === 'read') {
+      item.unread = false;
+      return send(204);
+    }
+    if (item.direction !== 'INCOMING') return send(404, {});
+    item.response = String(body.response);
+    item.responded_at = now;
+    item.unread = false;
+    return send(200, item);
   }
   if (membershipFixtures) {
     const respond = (status: number, data?: unknown) => {

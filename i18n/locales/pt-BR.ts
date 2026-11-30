@@ -1,3 +1,4 @@
+import recommendations from './pt-BR/recommendations.json';
 import progression from './pt-BR/progression.json';
 import tv from './pt-BR/tv.json';
 import collectionStatistics from './pt-BR/collection-statistics.json';
@@ -27,6 +28,7 @@ import rankingVisibility from './pt-BR/ranking-visibility.json';
 import rankingRatingCopy from './pt-BR/ranking-rating-copy.json';
 import rankingIntegrations from './pt-BR/ranking-integrations.json';
 export default {
+  recommendations,
   progression,
   tv,
   collectionStatistics,

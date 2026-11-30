@@ -94,6 +94,12 @@
         <h3>{{ t('components.synopsis') }}</h3>
         <p class="mm-synopsis">{{ movie.description || t('components.noSynopsis') }}</p>
         <div class="mm-actions">
+          <RecommendMediaButton
+            media-type="MOVIE"
+            :tmdb-id="movieId"
+            :title="movie.portuguese_title || movie.original_title"
+            :poster="movie.url_image"
+          />
           <a
             v-if="movie.tmdb_id"
             :href="`https://www.themoviedb.org/movie/${movie.tmdb_id}`"
@@ -163,6 +169,7 @@ function genreLabel(name: string) {
   return id && te(key) ? t(key) : name;
 }
 import BaseIcon from './BaseIcon.vue';
+import RecommendMediaButton from '~/modules/recommendations/components/RecommendMediaButton.vue';
 import { useUserStore } from 'src/core/stores/UserStore';
 import { tmdbImageUrl, tmdbPosterSrcset } from 'src/modules/movie/utils/MovieStateUtils';
 import { useRuntimeConfig } from '#imports';
