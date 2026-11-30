@@ -11,6 +11,7 @@ import BaseMovieWatchProviders from '~/core/components/BaseMovieWatchProviders.v
 import { showError, showSuccess } from '~/core/utils/NotificationUtils';
 import CollectionEntryDescription from '../components/CollectionEntryDescription.vue';
 import CollectionFilmMetadata from '../components/CollectionFilmMetadata.vue';
+import BaseMovieCastSection from '~/core/components/BaseMovieCastSection.vue';
 import CollectionFilmTrailers from '../components/CollectionFilmTrailers.vue';
 import MoviePageSkeleton from '~/modules/movie/components/MoviePageSkeleton.vue';
 import library from '../services/CollectionLibraryService';
@@ -1364,6 +1365,9 @@ async function refreshAggregate() {
               </h2>
             </div>
           </div>
+          <BaseMovieCastSection
+            :tmdb-id="directDetail ? directDetail.film.tmdb_id : selected.tmdb_id"
+          />
           <CollectionEntryDescription
             v-if="
               entryId &&

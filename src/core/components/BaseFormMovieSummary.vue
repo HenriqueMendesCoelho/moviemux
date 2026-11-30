@@ -40,7 +40,6 @@
           :alt="t('components.posterOf', { title: movie.portuguese_title })"
         />
         <div v-else class="mm-empty">{{ t('components.posterUnavailable') }}</div>
-        <BaseBtnDialogCast :movie-id="movieId" />
       </div>
       <div class="mm-summary-info">
         <p class="mm-eyebrow">{{ t('components.movieInformation') }}</p>
@@ -111,6 +110,7 @@
             >IMDb {{ movie.imdb_id }} <BaseIcon name="arrow"
           /></a>
         </div>
+        <BaseMovieCastSection :tmdb-id="movie.tmdb_id" />
         <BaseMovieWatchProviders :tmdb-id="movieId" />
         <section
           v-if="movie.portuguese_url_trailer || movie.english_url_trailer"
@@ -171,7 +171,7 @@ import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import Movie from 'src/core/domain/movie/movie';
 import KitService from 'src/core/services/KitService';
 import StringUtils from 'src/core/utils/StringUtils';
-import BaseBtnDialogCast from './BaseBtnDialogCast.vue';
+import BaseMovieCastSection from './BaseMovieCastSection.vue';
 import BaseMovieWatchProviders from './BaseMovieWatchProviders.vue';
 const props = defineProps<{
   movieId: number;
