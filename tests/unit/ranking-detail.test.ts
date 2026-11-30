@@ -15,6 +15,10 @@ import Issuer from '../../src/modules/ranking/components/RankingInvitationIssuer
 const messages = { en, 'pt-BR': pt };
 const mocks = vi.hoisted(() => ({
   summary: vi.fn(),
+  integrationList: vi.fn(),
+  integrationConfigure: vi.fn(),
+  integrationDisconnect: vi.fn(),
+  integrationDiagnostics: vi.fn(),
   libraryDetail: vi.fn(),
   recentRounds: vi.fn(),
   reviews: vi.fn(),
@@ -86,6 +90,14 @@ vi.mock('../../src/modules/ranking/services/RankingVisibilityService', () => ({
   default: { settings: mocks.visibilitySettings, save: mocks.visibilitySave },
 }));
 vi.mock('~/core/stores/UserStore', () => ({ useUserStore: () => mocks.user }));
+vi.mock('../../src/modules/ranking/services/RankingIntegrationsService', () => ({
+  default: {
+    list: mocks.integrationList,
+    configure: mocks.integrationConfigure,
+    disconnect: mocks.integrationDisconnect,
+    diagnostics: mocks.integrationDiagnostics,
+  },
+}));
 vi.mock('../../src/modules/ranking/services/CollectionLibraryService', () => ({
   default: { detail: mocks.libraryDetail, rounds: mocks.recentRounds },
 }));
@@ -120,9 +132,18 @@ const round = {
   revealed: false,
 };
 let w: VueWrapper;
-async function render(locale = 'en', attachTo?: HTMLElement, entryId?: string) {
+async function render(
+  locale = 'en',
+  attachTo?: HTMLElement,
+  entryId?: string,
+  initialPane?: 'settings',
+) {
   w = mount(View, {
-    props: { rankingId: id, ...(entryId ? { entryId } : {}) },
+    props: {
+      rankingId: id,
+      ...(entryId ? { entryId } : {}),
+      ...(initialPane ? { initialPane } : {}),
+    },
     attachTo,
     global: {
       plugins: [
@@ -166,6 +187,10 @@ function deferred() {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.pickerEnabled = false;
+  mocks.integrationList.mockReset().mockRejectedValue({ response: { status: 404 } });
+  mocks.integrationConfigure.mockReset();
+  mocks.integrationDisconnect.mockReset();
+  mocks.integrationDiagnostics.mockReset();
   mocks.visibilitySettings.mockReset().mockRejectedValue({ response: { status: 404 } });
   mocks.visibilitySave.mockReset();
   mocks.repeatSettings.mockReset().mockRejectedValue({ response: { status: 404 } });
@@ -746,6 +771,75 @@ test('collection catalog is the default view; settings are separate and film bac
   await flushPromises();
   expect(catalog.isVisible()).toBe(true);
   expect(w.find('.mm-detail-panel').exists()).toBe(false);
+});
+
+test('dedicated owner settings expose one navigation, aligned recovery and pending integration guard', async () => {
+  mocks.summary.mockResolvedValue({
+    ranking_id: id,
+    name: 'Authorized collection',
+    visibility: 'PRIVATE',
+    admission: 'INVITATION',
+    capabilities: ['READ', 'REMOVE_ENTRY'],
+    can_manage_settings: true,
+  });
+  mocks.integrationList.mockResolvedValue(false);
+  const page = await render('en', document.body, undefined, 'settings');
+  const nav = page.get('.mm-settings-tabs');
+  const pick = async (label: string) => {
+    await nav
+      .findAll('button')
+      .find((button) => button.text() === label)!
+      .trigger('click');
+    await flushPromises();
+  };
+  expect(page.findAll('#collection-settings-general')).toHaveLength(1);
+  expect(page.get('#collection-settings-general').isVisible()).toBe(true);
+  expect(mocks.integrationList).not.toHaveBeenCalled();
+  await pick('Integrations');
+  expect(page.get('#collection-settings-general').isVisible()).toBe(false);
+  expect(page.get('#collection-settings-integrations').isVisible()).toBe(true);
+  expect(page.get('.mm-integration-form').isVisible()).toBe(true);
+  expect(page.findAll('button').filter((button) => button.text() === 'Integrations')).toHaveLength(
+    1,
+  );
+  const write = Promise.withResolvers<boolean>();
+  mocks.integrationConfigure.mockReturnValueOnce(write.promise);
+  await page
+    .get('.mm-integration-form input')
+    .setValue(
+      'https://discord.com/api/webhooks/123456789012345678/synthetic_token_not_a_real_secret',
+    );
+  await page.get('.mm-integration-form').trigger('submit');
+  await pick('General');
+  expect(nav.get('[aria-pressed="true"]').text()).toBe('Integrations');
+  expect(await mocks.leave?.()).toBe(false);
+  expect(page.text()).toContain(enLocale.rankingIntegrations.busy);
+  write.resolve(true);
+  await flushPromises();
+  await pick('General');
+  expect(nav.get('[aria-pressed="true"]').text()).toBe('General');
+  expect(page.get('#collection-settings-general').isVisible()).toBe(true);
+  await pick(enLocale.rankingDetail.tab_recovery);
+  const workspace = page.get('.mm-settings-workspace');
+  expect(workspace.get('#collection-settings-recovery').isVisible()).toBe(true);
+  expect(workspace.get('#collection-settings-general').isVisible()).toBe(false);
+  expect(page.findAll('#collection-settings-recovery')).toHaveLength(1);
+});
+
+test('dedicated member settings do not offer owner integrations', async () => {
+  mocks.summary.mockResolvedValue({
+    ranking_id: id,
+    name: 'Member collection',
+    visibility: 'PRIVATE',
+    admission: 'INVITATION',
+    capabilities: ['READ'],
+    can_manage_settings: false,
+  });
+  const page = await render('en', document.body, undefined, 'settings');
+  expect(page.get('.mm-settings-tabs').text()).not.toContain('Integrations');
+  expect(page.get('#collection-settings-members').isVisible()).toBe(true);
+  expect(page.find('.mm-integration-form').exists()).toBe(false);
+  expect(mocks.integrationList).not.toHaveBeenCalled();
 });
 
 test('direct contextual film page loads metadata and revealed review table without a catalog scan', async () => {

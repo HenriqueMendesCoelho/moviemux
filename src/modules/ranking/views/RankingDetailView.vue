@@ -190,6 +190,7 @@ const canAdd = ref(false);
 const manageSettings = ref(false);
 const canLeave = ref(false);
 const leavePending = ref(false);
+const integrationPending = ref(false);
 const pickerEpoch = ref(0);
 const pickerNotice = ref('');
 const pickerInteraction = ref<'idle' | 'draft' | 'pending' | 'uncertain'>('idle');
@@ -260,9 +261,9 @@ function repeatPolicyStale() {
 const interactions = ref(new Map<string, 'draft' | 'pending' | 'uncertain'>());
 const pollingRevision = ref(0);
 let visiblePoll: ReturnType<typeof setInterval> | undefined;
-const guardBusy = ref<'rating' | 'picker' | 'repeat' | 'visibility' | 'recovery' | 'roster' | null>(
-  null,
-);
+const guardBusy = ref<
+  'rating' | 'picker' | 'repeat' | 'visibility' | 'recovery' | 'roster' | 'integration' | null
+>(null);
 const dialogKey = ref(0);
 const discardDialog = ref<InstanceType<typeof BaseConfirmDialog>>();
 let decision: ((allow: boolean) => void) | undefined;
@@ -274,6 +275,7 @@ function settle(allow: boolean) {
     allow &&
       rosterState.value !== 'pending' &&
       recoveryState.value === 'idle' &&
+      !integrationPending.value &&
       !hasRatingRequest() &&
       !hasRepeatRequest() &&
       visibilityState.value !== 'pending' &&
@@ -331,8 +333,19 @@ watch(
   },
   { flush: 'sync' },
 );
+watch(
+  integrationPending,
+  (pending) => {
+    if (!pending && guardBusy.value === 'integration') guardBusy.value = null;
+  },
+  { flush: 'sync' },
+);
 function allowInterruption(entryOnly = false): boolean | Promise<boolean> {
   if (leavePending.value) return false;
+  if (user.user.isLoged && integrationPending.value) {
+    guardBusy.value = 'integration';
+    return false;
+  }
   if (user.user.isLoged && rosterState.value === 'pending') {
     guardBusy.value = 'roster';
     return false;
@@ -554,6 +567,7 @@ function reset() {
   manualUncertain.value = false;
   pane.value = props.initialPane || 'catalog';
   settingsTab.value = 'general';
+  integrationPending.value = false;
   directDetail.value = null;
   visibilityState.value = 'idle';
   nameState.value = 'idle';
@@ -717,6 +731,7 @@ function invalidateScope() {
   manualUncertain.value = false;
   pane.value = props.initialPane || 'catalog';
   settingsTab.value = 'general';
+  integrationPending.value = false;
   directDetail.value = null;
   visibilityState.value = 'idle';
   nameState.value = 'idle';
@@ -868,17 +883,19 @@ async function refreshAggregate() {
     <p v-if="guardBusy" role="status">
       {{
         t(
-          guardBusy === 'roster'
-            ? 'rankingMemberRoster.busy'
-            : guardBusy === 'recovery'
-              ? 'rankingEntryRecovery.busy'
-              : guardBusy === 'visibility'
-                ? 'rankingVisibility.busy'
-                : guardBusy === 'repeat'
-                  ? 'rankingRepeatedRounds.busy'
-                  : guardBusy === 'picker'
-                    ? 'rankingTmdbPicker.busyLeave'
-                    : 'rankingRoundPanel.busy',
+          guardBusy === 'integration'
+            ? 'rankingIntegrations.busy'
+            : guardBusy === 'roster'
+              ? 'rankingMemberRoster.busy'
+              : guardBusy === 'recovery'
+                ? 'rankingEntryRecovery.busy'
+                : guardBusy === 'visibility'
+                  ? 'rankingVisibility.busy'
+                  : guardBusy === 'repeat'
+                    ? 'rankingRepeatedRounds.busy'
+                    : guardBusy === 'picker'
+                      ? 'rankingTmdbPicker.busyLeave'
+                      : 'rankingRoundPanel.busy',
         )
       }}
     </p>
@@ -957,535 +974,558 @@ async function refreshAggregate() {
       {{ t('rankingDetail.empty') }}
     </p>
     <div
-      v-show="pane === 'settings' && !selected"
-      class="mm-collection-settings"
-      :class="{ 'mm-settings-page': initialPane === 'settings' }"
+      class="mm-collection-workspace"
+      :class="{ 'mm-settings-workspace': pane === 'settings' && !selected }"
     >
-      <nav class="mm-settings-tabs" :aria-label="t('rankingDetail.settings')">
-        <button
-          v-for="tab in !initialPane || manageSettings
-            ? (['general', 'members', 'integrations', 'recovery'] as const)
-            : ([
-                'members',
-                ...(recoveryGrant.includes('REMOVE_') ? (['recovery'] as const) : []),
-              ] as const)"
-          :key="tab"
-          class="mm-button"
-          type="button"
-          :aria-pressed="settingsTab === tab"
-          @click="switchSettings(tab)"
+      <div v-show="pane === 'settings' && !selected" class="mm-collection-settings">
+        <nav class="mm-settings-tabs" :aria-label="t('rankingDetail.settings')">
+          <button
+            v-for="tab in !initialPane || manageSettings
+              ? (['general', 'members', 'integrations', 'recovery'] as const)
+              : ([
+                  'members',
+                  ...(recoveryGrant.includes('REMOVE_') ? (['recovery'] as const) : []),
+                ] as const)"
+            :key="tab"
+            class="mm-button"
+            type="button"
+            :aria-pressed="settingsTab === tab"
+            :aria-controls="`collection-settings-${tab}`"
+            @click="switchSettings(tab)"
+          >
+            {{ t('rankingDetail.tab_' + tab) }}
+          </button>
+        </nav>
+        <section
+          id="collection-settings-members"
+          v-show="settingsTab === 'members'"
+          class="mm-settings-section"
+          :aria-label="t('rankingDetail.tab_members')"
         >
-          {{ t('rankingDetail.tab_' + tab) }}
-        </button>
-      </nav>
-      <section v-show="settingsTab === 'members'" class="mm-settings-section">
-        <div
-          v-if="initialPane === 'settings' && !manageSettings && !canInvite && !canLeave"
-          class="mm-empty"
+          <div
+            v-if="initialPane === 'settings' && !manageSettings && !canInvite && !canLeave"
+            class="mm-empty"
+          >
+            {{ t('rankingDetail.settingsReadOnly') }}
+          </div>
+          <p v-if="invitationUnavailable" role="alert">
+            {{ t('rankingInvitationIssuer.unavailable') }}
+          </p>
+          <RankingInvitationIssuer
+            v-if="
+              !entryId &&
+              (!initialPane || (pane === 'settings' && settingsTab === 'members')) &&
+              canInvite &&
+              user.user.isLoged
+            "
+            class="mm-detail-issuer"
+            :ranking-id="rankingId"
+            :can-invite="canInvite"
+            @access-lost="lostInvitationAccess"
+          />
+          <RankingMemberRoster
+            v-if="
+              !entryId &&
+              (!initialPane ||
+                (pane === 'settings' && settingsTab === 'members' && manageSettings)) &&
+              rankingName !== undefined &&
+              user.user.isLoged
+            "
+            :ranking-id="rankingId"
+            :block-write="
+              recoveryState !== 'idle' ||
+              pickerInteraction !== 'idle' ||
+              repeatSettingsState !== 'idle' ||
+              visibilityState !== 'idle' ||
+              newRoundState !== 'idle' ||
+              interactions.size > 0
+            "
+            @interaction="rosterState = $event"
+            @session-lost="lostProtectedSession"
+          />
+          <RankingLeaveButton
+            v-if="initialPane === 'settings' && settingsTab === 'members' && canLeave"
+            :ranking-id="rankingId"
+            :allowed="canLeave"
+            @pending="leavePending = $event"
+            @scope-lost="lostRepeatOwner"
+          />
+        </section>
+        <section
+          id="collection-settings-general"
+          v-show="settingsTab === 'general'"
+          class="mm-settings-section"
+          :aria-label="t('rankingDetail.tab_general')"
         >
-          {{ t('rankingDetail.settingsReadOnly') }}
-        </div>
-        <p v-if="invitationUnavailable" role="alert">
-          {{ t('rankingInvitationIssuer.unavailable') }}
-        </p>
-        <RankingInvitationIssuer
-          v-if="
-            !entryId &&
-            (!initialPane || (pane === 'settings' && settingsTab === 'members')) &&
-            canInvite &&
-            user.user.isLoged
-          "
-          class="mm-detail-issuer"
-          :ranking-id="rankingId"
-          :can-invite="canInvite"
-          @access-lost="lostInvitationAccess"
-        />
-        <RankingMemberRoster
-          v-if="
-            !entryId &&
-            (!initialPane ||
-              (pane === 'settings' && settingsTab === 'members' && manageSettings)) &&
-            rankingName !== undefined &&
-            user.user.isLoged
-          "
-          :ranking-id="rankingId"
-          :block-write="
-            recoveryState !== 'idle' ||
-            pickerInteraction !== 'idle' ||
-            repeatSettingsState !== 'idle' ||
-            visibilityState !== 'idle' ||
-            newRoundState !== 'idle' ||
-            interactions.size > 0
-          "
-          @interaction="rosterState = $event"
-          @session-lost="lostProtectedSession"
-        />
-        <RankingLeaveButton
-          v-if="initialPane === 'settings' && settingsTab === 'members' && canLeave"
-          :ranking-id="rankingId"
-          :allowed="canLeave"
-          @pending="leavePending = $event"
-          @scope-lost="lostRepeatOwner"
-        />
-      </section>
-      <section v-show="settingsTab === 'general'" class="mm-settings-section">
-        <RankingNameSettings
-          v-if="
-            pane === 'settings' &&
-            settingsTab === 'general' &&
-            rankingName !== undefined &&
-            user.user.isLoged &&
-            (!initialPane || manageSettings)
-          "
-          :ranking-id="rankingId"
-          :block-write="
-            rosterState !== 'idle' ||
-            recoveryState !== 'idle' ||
-            hasRepeatRequest() ||
-            hasRatingRequest() ||
-            pickerInteraction === 'pending' ||
-            visibilityState !== 'idle'
-          "
-          @saved="rankingName = $event"
-          @scope-lost="lostRepeatOwner"
-          @interaction="nameState = $event"
-        />
-        <RankingVisibilitySettings
-          v-if="
-            !entryId &&
-            (!initialPane ||
-              (pane === 'settings' && settingsTab === 'general' && manageSettings)) &&
-            rankingName !== undefined &&
-            user.user.isLoged
-          "
-          :ranking-id="rankingId"
-          :block-write="
-            rosterState !== 'idle' ||
-            recoveryState !== 'idle' ||
-            hasRepeatRequest() ||
-            hasRatingRequest() ||
-            pickerInteraction === 'pending'
-          "
-          @scope-lost="lostRepeatOwner"
-          @interaction="visibilityState = $event"
-        />
-      </section>
-      <section v-show="settingsTab === 'integrations'" class="mm-settings-section">
-        <RankingIntegrationsSettings
-          v-if="
-            !entryId &&
-            (!initialPane ||
-              (pane === 'settings' && settingsTab === 'integrations' && manageSettings)) &&
-            rankingName !== undefined &&
-            user.user.isLoged
-          "
-          :ranking-id="rankingId"
-        />
-      </section>
-      <section v-show="settingsTab === 'general'" class="mm-settings-section">
-        <RankingRepeatedRoundsSettings
-          v-if="
-            !entryId &&
-            (!initialPane ||
-              (pane === 'settings' && settingsTab === 'general' && manageSettings)) &&
-            rankingName !== undefined &&
-            user.user.isLoged
-          "
-          :ranking-id="rankingId"
-          :revision="repeatPolicyRevision"
-          :block-write="
-            rosterState !== 'idle' ||
-            recoveryState !== 'idle' ||
-            newRoundState !== 'idle' ||
-            visibilityState !== 'idle' ||
-            hasRatingRequest() ||
-            pickerInteraction === 'pending'
-          "
-          @settings="rememberRepeatSettings"
-          @scope-lost="lostRepeatOwner"
-          @interaction="repeatSettingsState = $event"
-        />
-        <RankingArchiveButton
-          v-if="initialPane === 'settings' && settingsTab === 'general' && manageSettings"
-          :ranking-id="rankingId"
-          :allowed="manageSettings"
-          :block-write="
-            interactions.size > 0 ||
-            nameState !== 'idle' ||
-            visibilityState !== 'idle' ||
-            repeatSettingsState !== 'idle'
-          "
-          @pending="leavePending = $event"
-        />
-      </section>
-    </div>
-    <section v-show="pane === 'add' && !selected" class="mm-add-panel">
-      <div v-if="lastAddedEntry && initialPane === 'add'" class="mm-add-success" role="status">
-        <p>{{ t('rankingCatalogPicker.added') }}</p>
-        <NuxtLink
-          class="mm-button mm-button-primary"
-          :to="`/movies/collections/${rankingId}/films/${lastAddedEntry}`"
-          >{{ t('rankingCatalogPicker.viewFilm') }}</NuxtLink
+          <RankingNameSettings
+            v-if="
+              pane === 'settings' &&
+              settingsTab === 'general' &&
+              rankingName !== undefined &&
+              user.user.isLoged &&
+              (!initialPane || manageSettings)
+            "
+            :ranking-id="rankingId"
+            :block-write="
+              rosterState !== 'idle' ||
+              recoveryState !== 'idle' ||
+              hasRepeatRequest() ||
+              hasRatingRequest() ||
+              pickerInteraction === 'pending' ||
+              visibilityState !== 'idle'
+            "
+            @saved="rankingName = $event"
+            @scope-lost="lostRepeatOwner"
+            @interaction="nameState = $event"
+          />
+          <RankingVisibilitySettings
+            v-if="
+              !entryId &&
+              (!initialPane ||
+                (pane === 'settings' && settingsTab === 'general' && manageSettings)) &&
+              rankingName !== undefined &&
+              user.user.isLoged
+            "
+            :ranking-id="rankingId"
+            :block-write="
+              rosterState !== 'idle' ||
+              recoveryState !== 'idle' ||
+              hasRepeatRequest() ||
+              hasRatingRequest() ||
+              pickerInteraction === 'pending'
+            "
+            @scope-lost="lostRepeatOwner"
+            @interaction="visibilityState = $event"
+          />
+          <RankingRepeatedRoundsSettings
+            v-if="
+              !entryId &&
+              (!initialPane ||
+                (pane === 'settings' && settingsTab === 'general' && manageSettings)) &&
+              rankingName !== undefined &&
+              user.user.isLoged
+            "
+            :ranking-id="rankingId"
+            :revision="repeatPolicyRevision"
+            :block-write="
+              rosterState !== 'idle' ||
+              recoveryState !== 'idle' ||
+              newRoundState !== 'idle' ||
+              visibilityState !== 'idle' ||
+              hasRatingRequest() ||
+              pickerInteraction === 'pending'
+            "
+            @settings="rememberRepeatSettings"
+            @scope-lost="lostRepeatOwner"
+            @interaction="repeatSettingsState = $event"
+          />
+          <RankingArchiveButton
+            v-if="initialPane === 'settings' && settingsTab === 'general' && manageSettings"
+            :ranking-id="rankingId"
+            :allowed="manageSettings"
+            :block-write="
+              interactions.size > 0 ||
+              nameState !== 'idle' ||
+              visibilityState !== 'idle' ||
+              repeatSettingsState !== 'idle'
+            "
+            @pending="leavePending = $event"
+          />
+        </section>
+        <section
+          id="collection-settings-integrations"
+          v-show="settingsTab === 'integrations'"
+          class="mm-settings-section"
+          :aria-label="t('rankingDetail.tab_integrations')"
         >
-        <button
-          class="mm-button"
-          @click="
-            lastAddedEntry = null;
-            pickerEpoch++;
-          "
-        >
-          {{ t('rankingCatalogPicker.addAnother') }}
-        </button>
+          <RankingIntegrationsSettings
+            v-if="
+              !entryId &&
+              pane === 'settings' &&
+              (!initialPane || manageSettings) &&
+              rankingName !== undefined &&
+              user.user.isLoged
+            "
+            :ranking-id="rankingId"
+            :active="settingsTab === 'integrations'"
+            @pending="integrationPending = $event"
+          />
+        </section>
       </div>
-      <h2 v-if="!initialPane">{{ t('catalog.addMovie') }}</h2>
-      <p v-if="pickerNotice" role="alert">{{ t(`rankingTmdbPicker.${pickerNotice}`) }}</p>
-      <button
-        v-if="user.isAdmin && canAdd && initialPane === 'add'"
-        type="button"
-        class="mm-button"
-        :disabled="manualAttaching || manualLocked"
-        @click="manualOpen = !manualOpen"
-      >
-        {{ t('rankingDetail.manualCatalog') }}
-      </button>
-      <section v-if="manualOpen && user.isAdmin && canAdd" class="mm-manual-catalog">
-        <AdministratorManualMovieTab
-          :active="manualOpen"
-          @created="
-            manualMovie = $event;
-            manualUncertain = false;
-          "
-          @locked="manualLocked = $event"
-        />
-        <p v-if="manualMovie">{{ t('rankingDetail.manualCreated') }}</p>
-        <button
-          v-if="manualMovie"
-          class="mm-button mm-button-primary"
-          :disabled="manualAttaching || manualUncertain"
-          @click="addManualMovie"
-        >
-          {{ t('catalog.addMovie') }}
-        </button>
-        <p v-if="manualUncertain" role="alert">{{ t('rankingDetail.manualAttachUncertain') }}</p>
-      </section>
-      <RankingCatalogPicker
-        v-if="!entryId && (!initialPane || pane === 'add') && canAdd && user.user.isLoged"
-        :key="pickerEpoch"
-        class="mm-detail-picker"
-        :ranking-id="rankingId"
-        :can-add="canAdd"
-        :provider-enabled="pickerEnabled"
-        :auto-open="initialPane === 'add'"
-        @imported="refreshAfterImport"
-        @scope-lost="lostPickerAccess"
-        @interaction="markPickerInteraction"
-      />
-    </section>
-    <div class="mm-detail-layout">
-      <section
-        v-show="!entryId && !initialPane && pane === 'catalog' && !selected"
-        ref="catalogRegion"
-        :aria-label="t('rankingDetail.catalog')"
-        :aria-busy="loading"
-      >
-        <header class="mm-section-header">
-          <h2>{{ t('catalog.allMovies') }}</h2>
-        </header>
-        <ul class="mm-detail-catalog">
-          <li v-for="entry in entries" :key="entry.entry_id" :data-entry-id="entry.entry_id">
-            <RankingEntryCard
-              :entry="entry"
-              :selected="selected?.entry_id === entry.entry_id"
-              @select="selectEntry(entry)"
-            />
-          </li>
-        </ul>
-        <div v-if="cursor" class="mm-collection-more">
-          <button class="mm-button" :disabled="loading" @click="load(true)">
-            {{ t('rankingDetail.more') }}
-          </button>
-        </div>
-      </section>
-      <section
-        v-show="
-          (pane === 'settings' && settingsTab === 'recovery') ||
-          (pane === 'catalog' && !!selected && (!entryId || showFilmRecovery))
-        "
-        ref="recoveryPanel"
-        class="mm-recovery-panel"
-      >
-        <RankingEntryRecovery
-          v-if="recoveryGrant.includes('REMOVE_') && user.user.isLoged"
-          :key="recoveryGrant"
-          :ranking-id="rankingId"
-          :entry="
-            selected && !detailError
-              ? {
-                  id: selected.entry_id,
-                  title: entryTitle(selected, locale, t('rankingDetail.untitled')),
-                }
-              : null
-          "
-          :block-write="
-            rosterState !== 'idle' ||
-            loading ||
-            detailLoading ||
-            interactions.size > 0 ||
-            pickerInteraction !== 'idle' ||
-            repeatSettingsState !== 'idle' ||
-            visibilityState !== 'idle' ||
-            newRoundState !== 'idle'
-          "
-          @changed="entryLifecycleChanged"
-          @reconcile="reconcileRecovery"
-          @session-lost="lostProtectedSession"
-          @interaction="recoveryState = $event"
-        />
-      </section>
-      <section
-        v-if="selected"
-        class="mm-detail-panel"
-        :aria-busy="detailLoading"
-        :aria-label="t('rankingDetail.rounds')"
-      >
-        <button
-          v-if="!entryId"
-          type="button"
-          class="mm-button mm-back-film"
-          @click="switchPane('catalog')"
-        >
-          {{ t('rankingDetail.backToFilms') }}
-        </button>
-        <CollectionFilmMetadata v-if="directDetail" :detail="directDetail" />
-        <div v-else class="mm-film-heading">
-          <div class="mm-film-poster">
-            <RankingEntryCard :entry="selected" :selected="false" poster-only />
-          </div>
-          <div class="mm-film-title">
-            <span class="mm-eyebrow">{{ rankingName || t('rankings.unnamed') }}</span>
-            <h2 ref="filmHeading" tabindex="-1">
-              {{ entryTitle(selected, locale, t('rankingDetail.untitled')) }}
-            </h2>
-          </div>
-        </div>
-        <p v-if="detailLoading" role="status">{{ t('rankingDetail.loading') }}</p>
-        <div v-if="detailError" role="alert">
-          <p>{{ t(`rankingDetail.${detailError}`) }}</p>
-          <button class="mm-button" :disabled="detailLoading" @click="selectEntry(selected, true)">
-            {{ t('rankingDetail.retry') }}
-          </button>
-        </div>
-        <div v-if="entryId" class="mm-film-toolbar">
-          <BaseContextMenu
-            :label="
-              t('catalog.optionsOf', {
-                title: selected && entryTitle(selected, locale, t('rankingDetail.untitled')),
-              })
+      <section v-show="pane === 'add' && !selected" class="mm-add-panel">
+        <div v-if="lastAddedEntry && initialPane === 'add'" class="mm-add-success" role="status">
+          <p>{{ t('rankingCatalogPicker.added') }}</p>
+          <NuxtLink
+            class="mm-button mm-button-primary"
+            :to="`/movies/collections/${rankingId}/films/${lastAddedEntry}`"
+            >{{ t('rankingCatalogPicker.viewFilm') }}</NuxtLink
+          >
+          <button
+            class="mm-button"
+            @click="
+              lastAddedEntry = null;
+              pickerEpoch++;
             "
           >
-            <button @click="copyFilmLink">{{ t('catalog.copyMovieLink') }}</button>
-            <NuxtLink
-              v-if="user.isAdmin"
-              :to="`/movies/collections/${rankingId}/edit/${entryId}`"
-              >{{ t('rankingDetail.globalEdit') }}</NuxtLink
-            >
-            <button
-              v-if="recoveryGrant.includes('REMOVE_')"
-              class="mm-danger-action"
-              @click="revealRecovery"
-            >
-              {{ t('rankingEntryRecovery.remove') }}
-            </button>
-          </BaseContextMenu>
-          <button
-            type="button"
-            class="mm-button"
-            :disabled="detailLoading || hasRatingRequest()"
-            @click="refreshFilm"
-          >
-            {{ t('library.refresh') }}
+            {{ t('rankingCatalogPicker.addAnother') }}
           </button>
         </div>
-        <div v-if="aggregate" class="mm-film-average mm-glass-panel">
-          <p v-if="aggregate.partial">{{ t('rankingDetail.partial') }}</p>
-          <p v-if="aggregate.votes === 0n">
-            {{ t(aggregate.partial ? 'rankingDetail.unratedPartial' : 'rankingDetail.unrated') }}
-          </p>
-          <p v-else>
-            {{ t(aggregate.partial ? 'rankingDetail.partialMean' : 'rankingDetail.mean') }}:
-            <strong>{{ formatRatingMean(aggregate.total, aggregate.votes, locale) }}</strong>
-            <small class="mm-detail-exact"
-              >{{ t('rankingDetail.exactRatio') }} {{ aggregate.total.toString() }} /
-              {{ aggregate.votes.toString() }}</small
-            >
-          </p>
-        </div>
-        <p v-if="!detailLoading && !detailError && !rounds.length">
-          {{ t('rankingDetail.noRounds') }}
-        </p>
-        <RankingNewRoundForm
-          v-if="!entryId && repeatSettings !== null && !detailError"
-          :key="selected.entry_id"
-          v-model:intent="repeatIntent"
-          :ranking-id="rankingId"
-          :entry-id="selected.entry_id"
-          :owner-authorized="repeatSettings !== null"
-          :repeat-enabled="repeatSettings === true"
-          :block-write="
-            rosterState !== 'idle' ||
-            recoveryState !== 'idle' ||
-            repeatSettingsState !== 'idle' ||
-            visibilityState !== 'idle' ||
-            hasRatingRequest() ||
-            pickerInteraction === 'pending'
-          "
-          @created="confirmedRepeatedRound"
-          @settings="rememberRepeatSettings"
-          @policy-stale="repeatPolicyStale"
-          @scope-lost="lostRepeatOwner"
-          @interaction="newRoundState = $event"
-        />
-        <div
-          v-if="entryId"
-          class="mm-film-ratings-layout"
-          :class="{ 'mm-with-rounds': repeatAllowed }"
+        <h2 v-if="!initialPane">{{ t('catalog.addMovie') }}</h2>
+        <p v-if="pickerNotice" role="alert">{{ t(`rankingTmdbPicker.${pickerNotice}`) }}</p>
+        <button
+          v-if="user.isAdmin && canAdd && initialPane === 'add'"
+          type="button"
+          class="mm-button"
+          :disabled="manualAttaching || manualLocked"
+          @click="manualOpen = !manualOpen"
         >
-          <aside
-            v-if="repeatAllowed"
-            class="mm-round-sidebar"
-            :aria-label="t('rankingDetail.rounds')"
+          {{ t('rankingDetail.manualCatalog') }}
+        </button>
+        <section v-if="manualOpen && user.isAdmin && canAdd" class="mm-manual-catalog">
+          <AdministratorManualMovieTab
+            :active="manualOpen"
+            @created="
+              manualMovie = $event;
+              manualUncertain = false;
+            "
+            @locked="manualLocked = $event"
+          />
+          <p v-if="manualMovie">{{ t('rankingDetail.manualCreated') }}</p>
+          <button
+            v-if="manualMovie"
+            class="mm-button mm-button-primary"
+            :disabled="manualAttaching || manualUncertain"
+            @click="addManualMovie"
           >
-            <header>
-              <h2>{{ t('rankingDetail.rounds') }}</h2>
-              <p>
-                {{
-                  t('rankingDetail.roundCount', {
-                    count: directDetail?.film.round_count ?? rounds.length,
-                  })
-                }}
-              </p>
-            </header>
-            <div class="mm-round-list">
-              <button
-                v-for="r in rounds"
-                :key="r.round_id"
-                type="button"
-                class="mm-round-choice"
-                :aria-pressed="activeRoundId === r.round_id"
-                @click="chooseRound(r.round_id)"
-              >
-                <span class="mm-round-ordinal">{{ r.number }}</span
-                ><span class="mm-round-label"
-                  ><strong>{{ t('rankingDetail.round', { number: r.number }) }}</strong
-                  ><small v-if="r.description">{{ r.description }}</small>
-                  <small
-                    >{{ new Date(r.created_at).toLocaleDateString(locale) }} ·
-                    {{
-                      t(r.revealed ? 'rankingDetail.revealedRound' : 'rankingDetail.hiddenRound')
-                    }}</small
-                  ></span
-                >
-              </button>
+            {{ t('catalog.addMovie') }}
+          </button>
+          <p v-if="manualUncertain" role="alert">{{ t('rankingDetail.manualAttachUncertain') }}</p>
+        </section>
+        <RankingCatalogPicker
+          v-if="!entryId && (!initialPane || pane === 'add') && canAdd && user.user.isLoged"
+          :key="pickerEpoch"
+          class="mm-detail-picker"
+          :ranking-id="rankingId"
+          :can-add="canAdd"
+          :provider-enabled="pickerEnabled"
+          :auto-open="initialPane === 'add'"
+          @imported="refreshAfterImport"
+          @scope-lost="lostPickerAccess"
+          @interaction="markPickerInteraction"
+        />
+      </section>
+      <div class="mm-detail-layout">
+        <section
+          v-show="!entryId && !initialPane && pane === 'catalog' && !selected"
+          ref="catalogRegion"
+          :aria-label="t('rankingDetail.catalog')"
+          :aria-busy="loading"
+        >
+          <header class="mm-section-header">
+            <h2>{{ t('catalog.allMovies') }}</h2>
+          </header>
+          <ul class="mm-detail-catalog">
+            <li v-for="entry in entries" :key="entry.entry_id" :data-entry-id="entry.entry_id">
+              <RankingEntryCard
+                :entry="entry"
+                :selected="selected?.entry_id === entry.entry_id"
+                @select="selectEntry(entry)"
+              />
+            </li>
+          </ul>
+          <div v-if="cursor" class="mm-collection-more">
+            <button class="mm-button" :disabled="loading" @click="load(true)">
+              {{ t('rankingDetail.more') }}
+            </button>
+          </div>
+        </section>
+        <section
+          v-show="
+            (pane === 'settings' && settingsTab === 'recovery') ||
+            (pane === 'catalog' && !!selected && (!entryId || showFilmRecovery))
+          "
+          id="collection-settings-recovery"
+          ref="recoveryPanel"
+          class="mm-recovery-panel"
+          :aria-label="t('rankingDetail.tab_recovery')"
+        >
+          <RankingEntryRecovery
+            v-if="recoveryGrant.includes('REMOVE_') && user.user.isLoged"
+            :key="recoveryGrant"
+            :ranking-id="rankingId"
+            :entry="
+              selected && !detailError
+                ? {
+                    id: selected.entry_id,
+                    title: entryTitle(selected, locale, t('rankingDetail.untitled')),
+                  }
+                : null
+            "
+            :block-write="
+              rosterState !== 'idle' ||
+              loading ||
+              detailLoading ||
+              interactions.size > 0 ||
+              pickerInteraction !== 'idle' ||
+              repeatSettingsState !== 'idle' ||
+              visibilityState !== 'idle' ||
+              newRoundState !== 'idle'
+            "
+            @changed="entryLifecycleChanged"
+            @reconcile="reconcileRecovery"
+            @session-lost="lostProtectedSession"
+            @interaction="recoveryState = $event"
+          />
+        </section>
+        <section
+          v-if="selected"
+          class="mm-detail-panel"
+          :aria-busy="detailLoading"
+          :aria-label="t('rankingDetail.rounds')"
+        >
+          <button
+            v-if="!entryId"
+            type="button"
+            class="mm-button mm-back-film"
+            @click="switchPane('catalog')"
+          >
+            {{ t('rankingDetail.backToFilms') }}
+          </button>
+          <CollectionFilmMetadata v-if="directDetail" :detail="directDetail" />
+          <div v-else class="mm-film-heading">
+            <div class="mm-film-poster">
+              <RankingEntryCard :entry="selected" :selected="false" poster-only />
             </div>
+            <div class="mm-film-title">
+              <span class="mm-eyebrow">{{ rankingName || t('rankings.unnamed') }}</span>
+              <h2 ref="filmHeading" tabindex="-1">
+                {{ entryTitle(selected, locale, t('rankingDetail.untitled')) }}
+              </h2>
+            </div>
+          </div>
+          <p v-if="detailLoading" role="status">{{ t('rankingDetail.loading') }}</p>
+          <div v-if="detailError" role="alert">
+            <p>{{ t(`rankingDetail.${detailError}`) }}</p>
+            <button
+              class="mm-button"
+              :disabled="detailLoading"
+              @click="selectEntry(selected, true)"
+            >
+              {{ t('rankingDetail.retry') }}
+            </button>
+          </div>
+          <div v-if="entryId" class="mm-film-toolbar">
+            <BaseContextMenu
+              :label="
+                t('catalog.optionsOf', {
+                  title: selected && entryTitle(selected, locale, t('rankingDetail.untitled')),
+                })
+              "
+            >
+              <button @click="copyFilmLink">{{ t('catalog.copyMovieLink') }}</button>
+              <NuxtLink
+                v-if="user.isAdmin"
+                :to="`/movies/collections/${rankingId}/edit/${entryId}`"
+                >{{ t('rankingDetail.globalEdit') }}</NuxtLink
+              >
+              <button
+                v-if="recoveryGrant.includes('REMOVE_')"
+                class="mm-danger-action"
+                @click="revealRecovery"
+              >
+                {{ t('rankingEntryRecovery.remove') }}
+              </button>
+            </BaseContextMenu>
+            <button
+              type="button"
+              class="mm-button"
+              :disabled="detailLoading || hasRatingRequest()"
+              @click="refreshFilm"
+            >
+              {{ t('library.refresh') }}
+            </button>
+          </div>
+          <div v-if="aggregate" class="mm-film-average mm-glass-panel">
+            <p v-if="aggregate.partial">{{ t('rankingDetail.partial') }}</p>
+            <p v-if="aggregate.votes === 0n">
+              {{ t(aggregate.partial ? 'rankingDetail.unratedPartial' : 'rankingDetail.unrated') }}
+            </p>
+            <p v-else>
+              {{ t(aggregate.partial ? 'rankingDetail.partialMean' : 'rankingDetail.mean') }}:
+              <strong>{{ formatRatingMean(aggregate.total, aggregate.votes, locale) }}</strong>
+              <small class="mm-detail-exact"
+                >{{ t('rankingDetail.exactRatio') }} {{ aggregate.total.toString() }} /
+                {{ aggregate.votes.toString() }}</small
+              >
+            </p>
+          </div>
+          <p v-if="!detailLoading && !detailError && !rounds.length">
+            {{ t('rankingDetail.noRounds') }}
+          </p>
+          <RankingNewRoundForm
+            v-if="!entryId && repeatSettings !== null && !detailError"
+            :key="selected.entry_id"
+            v-model:intent="repeatIntent"
+            :ranking-id="rankingId"
+            :entry-id="selected.entry_id"
+            :owner-authorized="repeatSettings !== null"
+            :repeat-enabled="repeatSettings === true"
+            :block-write="
+              rosterState !== 'idle' ||
+              recoveryState !== 'idle' ||
+              repeatSettingsState !== 'idle' ||
+              visibilityState !== 'idle' ||
+              hasRatingRequest() ||
+              pickerInteraction === 'pending'
+            "
+            @created="confirmedRepeatedRound"
+            @settings="rememberRepeatSettings"
+            @policy-stale="repeatPolicyStale"
+            @scope-lost="lostRepeatOwner"
+            @interaction="newRoundState = $event"
+          />
+          <div
+            v-if="entryId"
+            class="mm-film-ratings-layout"
+            :class="{ 'mm-with-rounds': repeatAllowed }"
+          >
+            <aside
+              v-if="repeatAllowed"
+              class="mm-round-sidebar"
+              :aria-label="t('rankingDetail.rounds')"
+            >
+              <header>
+                <h2>{{ t('rankingDetail.rounds') }}</h2>
+                <p>
+                  {{
+                    t('rankingDetail.roundCount', {
+                      count: directDetail?.film.round_count ?? rounds.length,
+                    })
+                  }}
+                </p>
+              </header>
+              <div class="mm-round-list">
+                <button
+                  v-for="r in rounds"
+                  :key="r.round_id"
+                  type="button"
+                  class="mm-round-choice"
+                  :aria-pressed="activeRoundId === r.round_id"
+                  @click="chooseRound(r.round_id)"
+                >
+                  <span class="mm-round-ordinal">{{ r.number }}</span
+                  ><span class="mm-round-label"
+                    ><strong>{{ t('rankingDetail.round', { number: r.number }) }}</strong
+                    ><small v-if="r.description">{{ r.description }}</small>
+                    <small
+                      >{{ new Date(r.created_at).toLocaleDateString(locale) }} ·
+                      {{
+                        t(r.revealed ? 'rankingDetail.revealedRound' : 'rankingDetail.hiddenRound')
+                      }}</small
+                    ></span
+                  >
+                </button>
+              </div>
+              <button
+                v-if="roundCursor !== null"
+                type="button"
+                class="mm-button"
+                :disabled="detailLoading"
+                @click="open(selected, true)"
+              >
+                {{ t('rankingDetail.moreRounds') }}
+              </button>
+              <RankingNewRoundForm
+                v-if="repeatSettings === true && !detailError"
+                :key="selected.entry_id"
+                v-model:intent="repeatIntent"
+                :ranking-id="rankingId"
+                :entry-id="selected.entry_id"
+                :owner-authorized="true"
+                :repeat-enabled="true"
+                :block-write="
+                  rosterState !== 'idle' ||
+                  recoveryState !== 'idle' ||
+                  repeatSettingsState !== 'idle' ||
+                  visibilityState !== 'idle' ||
+                  hasRatingRequest() ||
+                  pickerInteraction === 'pending'
+                "
+                @created="confirmedRepeatedRound"
+                @settings="rememberRepeatSettings"
+                @policy-stale="repeatPolicyStale"
+                @scope-lost="lostRepeatOwner"
+                @interaction="newRoundState = $event"
+              />
+            </aside>
+            <div
+              v-for="shownRound in activeRound ? [activeRound] : []"
+              :key="shownRound.round_id"
+              class="mm-film-review-panel"
+            >
+              <RankingRoundPanel
+                :key="shownRound.round_id"
+                :ranking-id="rankingId"
+                :entry-id="selected.entry_id"
+                :movie-id="selected.movie_id"
+                :copy-enabled="copyEnabled"
+                :full-film="true"
+                :polling-revision="pollingRevision"
+                :auto-open="true"
+                :hide-round-header="!repeatAllowed"
+                :entry-title="entryTitle(selected, locale, t('rankingDetail.untitled'))"
+                :round="shownRound"
+                :can-rate="canRate"
+                :reconcile="uncertain.has(shownRound.round_id)"
+                @scope-lost="lostRoundScope"
+                @own-scope-lost="lostScope"
+                @interaction="markInteraction(shownRound.round_id, $event)"
+                @transitioned="roundTransition"
+                @reconciliation="markReconcile(shownRound.round_id, $event)"
+                @confirmed="refreshAggregate"
+              />
+            </div>
+          </div>
+          <template v-else>
+            <ol class="mm-detail-rounds">
+              <li v-for="round in rounds" :key="round.round_id">
+                <RankingRoundPanel
+                  :ranking-id="rankingId"
+                  :entry-id="selected.entry_id"
+                  :movie-id="selected.movie_id"
+                  :copy-enabled="copyEnabled"
+                  :full-film="Boolean(entryId)"
+                  :auto-open="Boolean(entryId && directDetail?.film.round_count === 1)"
+                  :entry-title="entryTitle(selected, locale, t('rankingDetail.untitled'))"
+                  :round="round"
+                  :can-rate="canRate"
+                  :reconcile="uncertain.has(round.round_id)"
+                  @scope-lost="lostRoundScope"
+                  @own-scope-lost="lostScope"
+                  @interaction="markInteraction(round.round_id, $event)"
+                  @transitioned="roundTransition"
+                  @reconciliation="markReconcile(round.round_id, $event)"
+                  @confirmed="refreshAggregate"
+                />
+              </li>
+            </ol>
             <button
               v-if="roundCursor !== null"
-              type="button"
               class="mm-button"
               :disabled="detailLoading"
               @click="open(selected, true)"
             >
               {{ t('rankingDetail.moreRounds') }}
             </button>
-            <RankingNewRoundForm
-              v-if="repeatSettings === true && !detailError"
-              :key="selected.entry_id"
-              v-model:intent="repeatIntent"
-              :ranking-id="rankingId"
-              :entry-id="selected.entry_id"
-              :owner-authorized="true"
-              :repeat-enabled="true"
-              :block-write="
-                rosterState !== 'idle' ||
-                recoveryState !== 'idle' ||
-                repeatSettingsState !== 'idle' ||
-                visibilityState !== 'idle' ||
-                hasRatingRequest() ||
-                pickerInteraction === 'pending'
-              "
-              @created="confirmedRepeatedRound"
-              @settings="rememberRepeatSettings"
-              @policy-stale="repeatPolicyStale"
-              @scope-lost="lostRepeatOwner"
-              @interaction="newRoundState = $event"
-            />
-          </aside>
-          <div
-            v-for="shownRound in activeRound ? [activeRound] : []"
-            :key="shownRound.round_id"
-            class="mm-film-review-panel"
-          >
-            <RankingRoundPanel
-              :key="shownRound.round_id"
-              :ranking-id="rankingId"
-              :entry-id="selected.entry_id"
-              :movie-id="selected.movie_id"
-              :copy-enabled="copyEnabled"
-              :full-film="true"
-              :polling-revision="pollingRevision"
-              :auto-open="true"
-              :hide-round-header="!repeatAllowed"
-              :entry-title="entryTitle(selected, locale, t('rankingDetail.untitled'))"
-              :round="shownRound"
-              :can-rate="canRate"
-              :reconcile="uncertain.has(shownRound.round_id)"
-              @scope-lost="lostRoundScope"
-              @own-scope-lost="lostScope"
-              @interaction="markInteraction(shownRound.round_id, $event)"
-              @transitioned="roundTransition"
-              @reconciliation="markReconcile(shownRound.round_id, $event)"
-              @confirmed="refreshAggregate"
-            />
-          </div>
-        </div>
-        <template v-else>
-          <ol class="mm-detail-rounds">
-            <li v-for="round in rounds" :key="round.round_id">
-              <RankingRoundPanel
-                :ranking-id="rankingId"
-                :entry-id="selected.entry_id"
-                :movie-id="selected.movie_id"
-                :copy-enabled="copyEnabled"
-                :full-film="Boolean(entryId)"
-                :auto-open="Boolean(entryId && directDetail?.film.round_count === 1)"
-                :entry-title="entryTitle(selected, locale, t('rankingDetail.untitled'))"
-                :round="round"
-                :can-rate="canRate"
-                :reconcile="uncertain.has(round.round_id)"
-                @scope-lost="lostRoundScope"
-                @own-scope-lost="lostScope"
-                @interaction="markInteraction(round.round_id, $event)"
-                @transitioned="roundTransition"
-                @reconciliation="markReconcile(round.round_id, $event)"
-                @confirmed="refreshAggregate"
-              />
-            </li>
-          </ol>
-          <button
-            v-if="roundCursor !== null"
-            class="mm-button"
-            :disabled="detailLoading"
-            @click="open(selected, true)"
-          >
-            {{ t('rankingDetail.moreRounds') }}
-          </button>
-        </template>
-        <BaseMovieWatchProviders
-          v-if="directDetail?.film.tmdb_id"
-          class="mm-film-providers"
-          :tmdb-id="directDetail.film.tmdb_id"
-        />
-        <CollectionFilmTrailers v-if="directDetail" :detail="directDetail" />
-      </section>
+          </template>
+          <BaseMovieWatchProviders
+            v-if="directDetail?.film.tmdb_id"
+            class="mm-film-providers"
+            :tmdb-id="directDetail.film.tmdb_id"
+          />
+          <CollectionFilmTrailers v-if="directDetail" :detail="directDetail" />
+        </section>
+      </div>
     </div>
   </BaseContainerMain>
 </template>
@@ -1600,77 +1640,110 @@ async function refreshAggregate() {
   margin: 0 auto 30px;
   width: min(100%, 56rem);
 }
-.mm-settings-page {
+.mm-settings-workspace {
   width: min(100%, 72rem);
-  margin-inline: 0;
   display: grid;
-  grid-template-columns: minmax(170px, 220px) minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: minmax(170px, 210px) minmax(0, 1fr);
+  gap: clamp(1rem, 2.5vw, 1.5rem);
   align-items: start;
+  min-width: 0;
+  margin-bottom: 30px;
 }
-.mm-settings-page .mm-settings-tabs {
+.mm-settings-workspace .mm-collection-settings,
+.mm-settings-workspace .mm-detail-layout {
+  display: contents;
+}
+.mm-settings-workspace .mm-settings-tabs {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   grid-column: 1;
-  grid-row: 1/5;
+  grid-row: 1;
   position: sticky;
-  top: 80px;
+  top: calc(var(--mm-sticky-top, 68px) + 12px);
   border: 1px solid var(--mm-border);
-  border-radius: 16px;
-  padding: 10px;
-  background: var(--mm-surface);
+  border-radius: var(--mm-radius, 18px);
+  padding: 7px;
+  background: var(--mm-glass, var(--mm-surface));
+  box-shadow: var(--mm-shadow-panel, none);
   margin: 0;
+  gap: 5px;
+  min-width: 0;
 }
-.mm-settings-page .mm-settings-tabs button {
+.mm-settings-workspace .mm-settings-tabs button {
   justify-content: flex-start;
   text-align: start;
   min-height: 44px;
-}
-.mm-settings-page .mm-settings-section {
-  grid-column: 2;
+  width: 100%;
   min-width: 0;
-  margin-bottom: 0;
-  gap: 24px;
+  white-space: normal;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--mm-muted);
 }
-.mm-settings-page .mm-settings-tabs button[aria-pressed='true'] {
-  background: var(--mm-raised);
+.mm-settings-workspace .mm-settings-tabs button:hover {
+  background: var(--mm-tint, var(--mm-raised));
+  color: var(--mm-text);
 }
-@media (max-width: 900px) {
-  .mm-settings-page {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-  .mm-settings-page .mm-settings-tabs {
-    position: static;
-    grid-row: 1;
-    flex-direction: row;
-    min-width: 0;
-    overflow: auto;
-    flex-wrap: wrap;
-  }
-  .mm-settings-page .mm-settings-tabs button {
-    flex: 1 1 auto;
-    justify-content: center;
-    text-align: center;
-  }
-  .mm-settings-page .mm-settings-section {
-    grid-column: 1;
-  }
-}
-.mm-settings-tabs {
-  padding: 0 0 24px;
-  border-bottom: 1px solid var(--mm-border);
-  margin-bottom: 24px;
-}
-.mm-settings-tabs button[aria-pressed='true'] {
+.mm-settings-workspace .mm-settings-tabs button[aria-pressed='true'] {
+  background: var(--mm-tint, var(--mm-raised));
   color: var(--mm-link);
-  border-color: var(--mm-link);
+  border-color: var(--mm-tint-border, var(--mm-border));
+}
+.mm-settings-workspace .mm-settings-section,
+.mm-settings-workspace .mm-recovery-panel {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  margin: 0;
+}
+.mm-settings-workspace .mm-settings-section {
+  gap: 18px;
+}
+.mm-settings-workspace .mm-settings-section > :deep(section),
+.mm-settings-workspace .mm-recovery-panel > :deep(section) {
+  background: var(--mm-glass, var(--mm-surface));
+  border-radius: var(--mm-radius, 18px);
+  box-shadow: var(--mm-shadow-panel, none);
+  margin: 0;
+  padding: clamp(1rem, 2.5vw, 1.65rem);
+}
+.mm-settings-workspace .mm-settings-section > :deep(section > h2),
+.mm-settings-workspace .mm-recovery-panel > :deep(section > h2) {
+  margin: 0 0 0.8rem;
+  font-size: clamp(1.15rem, 2vw, 1.4rem);
+  letter-spacing: -0.025em;
 }
 .mm-settings-section {
   display: grid;
-  gap: 22px;
+  gap: 18px;
   margin-bottom: 22px;
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  .mm-settings-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .mm-settings-workspace .mm-settings-tabs {
+    position: static;
+    grid-column: 1;
+    grid-row: 1;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .mm-settings-workspace .mm-settings-tabs button {
+    flex: 1 1 min(100%, 130px);
+    width: auto;
+    justify-content: center;
+    text-align: center;
+  }
+  .mm-settings-workspace .mm-settings-section,
+  .mm-settings-workspace .mm-recovery-panel {
+    grid-column: 1;
+    grid-row: 2;
+  }
 }
 .mm-recovery-panel {
   order: 2;

@@ -25,5 +25,8 @@
   "disabled": "Disabled",
   "pending": "Pending",
   "reserved": "Reserved",
-  "exhausted": "Needs attention"
+  "exhausted": "Needs attention",
+  "checking": "Checking connection…",
+  "notAuthorized": "This integration is not available with the current permissions.",
+  "busy": "Wait until the integration update or confirmation finishes."
 }

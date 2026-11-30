@@ -25,5 +25,8 @@
   "disabled": "Desativado",
   "pending": "Pendentes",
   "reserved": "Reservadas",
-  "exhausted": "Precisam de atenção"
+  "exhausted": "Precisam de atenção",
+  "checking": "Verificando conexão…",
+  "notAuthorized": "Esta integração não está disponível com as permissões atuais.",
+  "busy": "Aguarde a conclusão da alteração ou confirmação da integração."
 }

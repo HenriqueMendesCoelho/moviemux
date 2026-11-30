@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
 import BaseConfirmDialog from '~/core/components/BaseConfirmDialog.vue';
 import service from '../services/RankingIntegrationsService';
 
-const props = defineProps<{ rankingId: string }>();
+const props = withDefaults(defineProps<{ rankingId: string; active?: boolean }>(), {
+  active: true,
+});
+const emit = defineEmits<{ pending: [value: boolean] }>();
 const { t } = useI18n();
 const user = useUserStore();
 const owner = ref(false);
@@ -15,7 +18,15 @@ const diagnosing = ref(false),
   diagnosticError = ref(false);
 let diagnosticRequest: AbortController | undefined;
 async function diagnose() {
-  if (!owner.value || diagnosing.value || writing.value) return;
+  if (
+    !props.active ||
+    !owner.value ||
+    diagnosing.value ||
+    writing.value ||
+    checking.value ||
+    confirming.value
+  )
+    return;
   const start = epoch;
   diagnosticRequest?.abort();
   const req = new AbortController();
@@ -27,7 +38,7 @@ async function diagnose() {
     if (start === epoch && !req.signal.aborted) diagnostic.value = value;
   } catch (error) {
     if (start === epoch && !req.signal.aborted) {
-      if ([401, 403, 404].includes(status(error) ?? 0)) clear();
+      if ([401, 403, 404].includes(status(error) ?? 0)) deny();
       else diagnosticError.value = true;
     }
   } finally {
@@ -35,9 +46,12 @@ async function diagnose() {
   }
 }
 
-const open = ref(false);
 const webhook = ref('');
 const writing = ref(false);
+const confirming = ref(false);
+const denied = ref(false);
+const pending = computed(() => writing.value || confirming.value);
+watch(pending, (value) => emit('pending', value), { flush: 'sync' });
 const checking = ref(false);
 const notice = ref('');
 const uncertain = ref(false);
@@ -56,32 +70,60 @@ function clear() {
   webhook.value = '';
   owner.value = false;
   current.value = null;
-  open.value = false;
+  denied.value = false;
+  confirming.value = false;
   writing.value = false;
   checking.value = false;
   uncertain.value = false;
   notice.value = '';
 }
+function deny() {
+  clear();
+  denied.value = true;
+}
+function suspend() {
+  // The settings navigation guards pending writes; ordinary tab switches must
+  // not retain an unsent credential or a stale read/diagnostic on screen.
+  epoch++;
+  request?.abort();
+  diagnosticRequest?.abort();
+  webhook.value = '';
+  diagnostic.value = undefined;
+  diagnosing.value = false;
+  diagnosticError.value = false;
+  checking.value = false;
+  owner.value = false;
+  current.value = null;
+  denied.value = false;
+  if (!uncertain.value) notice.value = '';
+}
 function status(error: unknown): number | undefined {
   return (error as { response?: { status?: number } })?.response?.status;
 }
 async function read() {
-  if (!user.user.isLoged || writing.value || checking.value) return;
+  if (!props.active || !user.user.isLoged || writing.value || checking.value || confirming.value)
+    return;
   const started = epoch;
   request?.abort();
   request = new AbortController();
   checking.value = true;
+  denied.value = false;
   try {
     const value = await service.list(props.rankingId, request.signal);
     if (started !== epoch) return;
     owner.value = true;
     current.value = value;
     if (uncertain.value) notice.value = 'checked';
+    else if (notice.value === 'readFailed') notice.value = '';
     uncertain.value = false;
   } catch (error) {
     if (started !== epoch) return;
-    if ([401, 403, 404].includes(status(error) ?? 0)) clear();
-    else if (owner.value) notice.value = 'readFailed';
+    if ([401, 403, 404].includes(status(error) ?? 0)) deny();
+    else {
+      owner.value = false;
+      current.value = null;
+      notice.value = 'readFailed';
+    }
   } finally {
     if (started === epoch) checking.value = false;
   }
@@ -90,23 +132,37 @@ watch(
   [() => props.rankingId, () => user.user.generation, () => user.user.isLoged],
   () => {
     clear();
-    if (mounted) void read();
+    if (mounted && props.active) void read();
   },
   { flush: 'sync' },
 );
-watch(open, (value) => {
-  if (!value) webhook.value = '';
-});
+watch(
+  () => props.active,
+  (value) => {
+    if (value) {
+      if (mounted) void read();
+    } else if (!pending.value) suspend();
+  },
+  { flush: 'sync' },
+);
 onMounted(() => {
   mounted = true;
-  void read();
+  if (props.active) void read();
 });
 onBeforeUnmount(() => {
   mounted = false;
   clear();
 });
 async function save(disconnect = false) {
-  if (!owner.value || !user.user.isLoged || writing.value || checking.value || uncertain.value)
+  if (
+    !props.active ||
+    !owner.value ||
+    !user.user.isLoged ||
+    writing.value ||
+    checking.value ||
+    uncertain.value ||
+    (!disconnect && confirming.value)
+  )
     return;
   if (
     !disconnect &&
@@ -134,7 +190,7 @@ async function save(disconnect = false) {
   } catch (error) {
     if (started !== epoch) return;
     const code = status(error);
-    if ([401, 403, 404].includes(code ?? 0)) clear();
+    if ([401, 403, 404].includes(code ?? 0)) deny();
     else if (code === 400) notice.value = 'invalid';
     else if (code === 409) notice.value = 'archived';
     else if (code === 503) notice.value = 'unavailable';
@@ -148,7 +204,16 @@ async function save(disconnect = false) {
   }
 }
 function confirmDisconnect() {
-  if (!dialog.value || !current.value || writing.value || checking.value) return;
+  if (
+    !props.active ||
+    !dialog.value ||
+    !current.value ||
+    writing.value ||
+    checking.value ||
+    confirming.value
+  )
+    return;
+  confirming.value = true;
   void dialog.value.show({
     title: () => t('rankingIntegrations.disconnect'),
     message: () => t('rankingIntegrations.disconnectHint'),
@@ -157,155 +222,319 @@ function confirmDisconnect() {
     persistent: false,
   });
 }
+function confirmedDisconnect() {
+  // Keep the pending guard set continuously through confirmation -> mutation.
+  void save(true);
+  confirming.value = false;
+}
 </script>
 <template>
-  <section v-if="owner" class="mm-integrations-settings" :aria-busy="writing || checking">
-    <button
-      type="button"
-      class="mm-button mm-integrations-tab"
-      :aria-expanded="open"
-      @click="open = !open"
-    >
-      {{ t('rankingIntegrations.title') }}
-    </button>
-    <div v-if="open" class="mm-integrations-panel">
-      <h2>Discord</h2>
-      <p>{{ t('rankingIntegrations.hint') }}</p>
-      <p v-if="current !== null" role="status">
-        {{ t(current ? 'rankingIntegrations.connected' : 'rankingIntegrations.disconnected') }}
-      </p>
-      <form v-if="current !== null" @submit.prevent="save()">
-        <label for="collection-discord-webhook">{{ t('rankingIntegrations.webhook') }}</label>
-        <input
-          id="collection-discord-webhook"
-          v-model="webhook"
-          type="password"
-          autocomplete="new-password"
-          maxlength="300"
-          inputmode="url"
-          spellcheck="false"
-          :disabled="writing || checking || uncertain"
-        />
-        <button
-          type="submit"
-          class="mm-button mm-button-primary"
-          :disabled="writing || checking || uncertain || !webhook"
-        >
-          {{ t(current ? 'rankingIntegrations.replace' : 'rankingIntegrations.connect') }}
-        </button>
-        <button
-          v-if="current"
-          type="button"
-          class="mm-button"
-          :disabled="writing || checking"
-          @click="confirmDisconnect"
-        >
-          {{ t('rankingIntegrations.disconnect') }}
-        </button>
-      </form>
-      <p
-        v-if="notice"
-        :role="['saved', 'disconnectedNotice', 'checked'].includes(notice) ? 'status' : 'alert'"
+  <section
+    v-if="active && user.user.isLoged"
+    class="mm-integrations-settings"
+    :aria-busy="writing || checking"
+  >
+    <header class="mm-integration-heading">
+      <div class="mm-integration-brand">
+        <div class="mm-provider-icon" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            width="25"
+            height="25"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="3" y="4" width="18" height="14" rx="4" />
+            <path d="m7 18-2 3v-3m4-7h.01m6 0h.01m-6 3c2 1 4 1 6 0" />
+          </svg>
+        </div>
+        <h2>Discord</h2>
+      </div>
+      <span
+        v-if="owner && current !== null"
+        class="mm-integration-status"
+        :class="{ 'mm-integration-status-connected': current }"
+        role="status"
       >
+        <span aria-hidden="true" />
+        {{ t(current ? 'rankingIntegrations.connected' : 'rankingIntegrations.disconnected') }}
+      </span>
+    </header>
+    <p v-if="checking && !owner" role="status" class="mm-integration-help">
+      {{ t('rankingIntegrations.checking') }}
+    </p>
+    <p v-if="denied" role="alert" class="mm-integration-help">
+      {{ t('rankingIntegrations.notAuthorized') }}
+    </p>
+    <template v-if="owner">
+      <p class="mm-integration-help">{{ t('rankingIntegrations.hint') }}</p>
+      <form v-if="current !== null" class="mm-integration-form" @submit.prevent="save()">
+        <div class="mm-integration-field">
+          <label for="collection-discord-webhook">{{ t('rankingIntegrations.webhook') }}</label>
+          <input
+            id="collection-discord-webhook"
+            v-model="webhook"
+            class="mm-input"
+            type="password"
+            autocomplete="new-password"
+            maxlength="300"
+            inputmode="url"
+            spellcheck="false"
+            :disabled="writing || checking || uncertain || confirming"
+          />
+        </div>
+        <div class="mm-integration-actions">
+          <button
+            type="submit"
+            class="mm-button mm-button-primary"
+            :disabled="writing || checking || uncertain || confirming || !webhook"
+          >
+            {{ t(current ? 'rankingIntegrations.replace' : 'rankingIntegrations.connect') }}
+          </button>
+          <button
+            v-if="current"
+            type="button"
+            class="mm-button mm-integration-disconnect"
+            :disabled="writing || checking || uncertain || confirming"
+            @click="confirmDisconnect"
+          >
+            {{ t('rankingIntegrations.disconnect') }}
+          </button>
+        </div>
+      </form>
+    </template>
+    <div v-if="notice" class="mm-integration-feedback">
+      <p :role="['saved', 'disconnectedNotice', 'checked'].includes(notice) ? 'status' : 'alert'">
         {{ t(`rankingIntegrations.${notice}`) }}
       </p>
       <button
         v-if="uncertain || notice === 'readFailed'"
         type="button"
         class="mm-button"
-        :disabled="checking || writing"
+        :disabled="checking || writing || confirming"
         @click="read"
       >
         {{ t('rankingIntegrations.check') }}
       </button>
-      <section class="mm-diagnostics">
-        <h3>{{ t('rankingIntegrations.diagnostics') }}</h3>
-        <p>{{ t('rankingIntegrations.diagnosticsHelp') }}</p>
-        <button class="mm-button" :disabled="diagnosing || writing" @click="diagnose">
+    </div>
+    <section v-if="owner" class="mm-diagnostics">
+      <div class="mm-diagnostics-heading">
+        <div>
+          <h3>{{ t('rankingIntegrations.diagnostics') }}</h3>
+          <p class="mm-integration-help">{{ t('rankingIntegrations.diagnosticsHelp') }}</p>
+        </div>
+        <button
+          type="button"
+          class="mm-button"
+          :disabled="diagnosing || writing || confirming || checking"
+          @click="diagnose"
+        >
           {{ t('rankingIntegrations.checkDiagnostics') }}
         </button>
-        <p v-if="diagnosticError" role="alert">{{ t('rankingIntegrations.readFailed') }}</p>
-        <dl v-if="diagnostic" class="mm-diagnostic-results">
-          <div>
-            <dt>{{ t('rankingIntegrations.dispatch') }}</dt>
-            <dd>
-              {{
-                t(
-                  diagnostic.dispatch_enabled
-                    ? 'rankingIntegrations.enabled'
-                    : 'rankingIntegrations.disabled',
-                )
-              }}
-            </dd>
-          </div>
-          <div>
-            <dt>{{ t('rankingIntegrations.pending') }}</dt>
-            <dd>{{ diagnostic.pending_count }}</dd>
-          </div>
-          <div>
-            <dt>{{ t('rankingIntegrations.reserved') }}</dt>
-            <dd>{{ diagnostic.reserved_count }}</dd>
-          </div>
-          <div>
-            <dt>{{ t('rankingIntegrations.exhausted') }}</dt>
-            <dd>{{ diagnostic.exhausted_count }}</dd>
-          </div>
-        </dl>
-      </section>
-      <BaseConfirmDialog ref="dialog" :key="epoch" @ok="save(true)" />
-    </div>
+      </div>
+      <p v-if="diagnosticError" role="alert">{{ t('rankingIntegrations.readFailed') }}</p>
+      <dl v-if="diagnostic" class="mm-diagnostic-results">
+        <div>
+          <dt>{{ t('rankingIntegrations.dispatch') }}</dt>
+          <dd>
+            {{
+              t(
+                diagnostic.dispatch_enabled
+                  ? 'rankingIntegrations.enabled'
+                  : 'rankingIntegrations.disabled',
+              )
+            }}
+          </dd>
+        </div>
+        <div>
+          <dt>{{ t('rankingIntegrations.pending') }}</dt>
+          <dd>{{ diagnostic.pending_count }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('rankingIntegrations.reserved') }}</dt>
+          <dd>{{ diagnostic.reserved_count }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('rankingIntegrations.exhausted') }}</dt>
+          <dd>{{ diagnostic.exhausted_count }}</dd>
+        </div>
+      </dl>
+    </section>
+    <BaseConfirmDialog
+      v-if="owner"
+      ref="dialog"
+      :key="epoch"
+      @ok="confirmedDisconnect"
+      @cancel="confirming = false"
+    />
   </section>
 </template>
 <style scoped>
+.mm-integrations-settings {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: 18px;
+  padding: clamp(1rem, 3vw, 1.65rem);
+  border: 1px solid var(--mm-border);
+  border-radius: var(--mm-radius, 18px);
+  background: var(--mm-glass, var(--mm-surface));
+  box-shadow: var(--mm-shadow-panel, none);
+}
+.mm-integration-heading,
+.mm-integration-brand,
+.mm-integration-actions,
+.mm-diagnostics-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.mm-integration-heading,
+.mm-diagnostics-heading {
+  justify-content: space-between;
+}
+.mm-integration-brand {
+  min-width: 0;
+}
+.mm-integration-brand h2,
+.mm-diagnostics-heading h3 {
+  font-size: clamp(1.1rem, 2vw, 1.4rem);
+  margin: 0;
+  letter-spacing: -0.025em;
+}
+.mm-provider-icon {
+  display: grid;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: var(--mm-control-radius, 12px);
+  color: var(--mm-link);
+  background: var(--mm-tint, var(--mm-raised));
+  border: 1px solid var(--mm-tint-border, var(--mm-border));
+}
+.mm-integration-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0.45rem 0.7rem;
+  color: var(--mm-muted);
+  border: 1px solid var(--mm-border);
+  background: var(--mm-control-bg, var(--mm-surface));
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+.mm-integration-status span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+.mm-integration-status-connected {
+  color: var(--mm-link);
+  border-color: var(--mm-tint-border, var(--mm-border));
+  background: var(--mm-tint, var(--mm-raised));
+}
+.mm-integration-help {
+  color: var(--mm-muted);
+  line-height: 1.6;
+  margin: 0;
+}
+.mm-integration-form {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  background: var(--mm-control-bg, var(--mm-surface));
+  border: 1px solid var(--mm-border);
+  border-radius: var(--mm-control-radius, 12px);
+  padding: clamp(12px, 2vw, 18px);
+}
+.mm-integration-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.mm-integration-field label {
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--mm-muted);
+}
+.mm-integration-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  max-width: 100%;
+}
+.mm-integration-actions {
+  align-items: stretch;
+}
+.mm-integration-disconnect {
+  color: var(--mm-danger-text);
+}
+.mm-integration-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.mm-integration-feedback p {
+  color: var(--mm-muted);
+  margin: 0;
+  line-height: 1.5;
+}
+.mm-integration-feedback p[role='alert'] {
+  color: var(--mm-danger-text);
+}
 .mm-diagnostics {
-  margin-top: 24px;
+  display: grid;
+  gap: 14px;
   padding-top: 18px;
   border-top: 1px solid var(--mm-border);
+  min-width: 0;
+}
+.mm-diagnostics-heading {
+  align-items: flex-start;
+}
+.mm-diagnostics-heading > div {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.mm-diagnostics-heading h3 {
+  font-size: 1.05rem;
+  margin-bottom: 7px;
 }
 .mm-diagnostic-results {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr));
+  gap: 10px;
+  margin: 0;
 }
 .mm-diagnostic-results div {
   padding: 12px;
-  background: var(--mm-raised);
-  border-radius: 10px;
+  background: var(--mm-tint, var(--mm-raised));
+  border: 1px solid var(--mm-border);
+  border-radius: var(--mm-control-radius, 12px);
+  min-width: 0;
 }
 .mm-diagnostic-results dt {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--mm-muted);
 }
 .mm-diagnostic-results dd {
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   margin: 8px 0 0;
 }
-.mm-integrations-settings {
-  min-width: 0;
-  padding: 16px;
-  border: 1px solid var(--mm-border);
-  border-radius: 16px;
-  background: var(--mm-surface);
-}
-.mm-integrations-tab {
-  width: 100%;
-  text-align: left;
-}
-.mm-integrations-panel {
-  margin-top: 16px;
-  overflow-wrap: anywhere;
-}
-.mm-integrations-panel form {
-  display: grid;
-  gap: 12px;
-}
-.mm-integrations-panel input {
-  width: 100%;
-  min-width: 0;
-  background: var(--mm-surface);
-  color: var(--mm-text);
-  border: 1px solid var(--mm-border);
-  padding: 12px;
-  border-radius: 10px;
+@media (max-width: 550px) {
+  .mm-integration-actions > button,
+  .mm-diagnostics-heading > button {
+    flex: 1 1 100%;
+  }
 }
 </style>
