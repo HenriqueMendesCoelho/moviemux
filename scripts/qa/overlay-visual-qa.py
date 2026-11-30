@@ -164,7 +164,7 @@ try:
                 # Explicit destructive confirmation, never confirm or send a command.
                 page.goto(ORIGIN+HOME+"/settings",wait_until="domcontentloaded")
                 expect(page.locator("#collection-name")).to_be_visible()
-                page.locator(".mm-archive-zone button").click()
+                page.locator(".mm-archive-zone > button").click()
                 dialog=page.locator("dialog.mm-modal[open]")
                 glass(page,dialog,theme,width,"dense-confirm",minimum=.88)
                 dialog.get_by_role("button",name=labels["rankings"]["stay"],exact=True).click()
