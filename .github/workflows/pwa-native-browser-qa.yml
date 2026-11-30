@@ -1,0 +1,39 @@
+name: Native browser PWA acceptance (isolated)
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - test/pwa-native-browser-acceptance
+permissions:
+  contents: read
+jobs:
+  pwa-native:
+    if: github.ref == 'refs/heads/test/pwa-native-browser-acceptance'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test:pwa
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - name: Native offline and cache verification
+        run: python scripts/qa/pwa-native-browser-qa.py
+      - name: Upload native browser PWA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pwa-native-browser-evidence
+          path: qa-artifacts/pwa-native
+          if-no-files-found: warn
+          retention-days: 7
