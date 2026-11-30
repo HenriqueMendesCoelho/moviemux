@@ -38,9 +38,13 @@ def network(route):
  else:route.abort()
 def capture(page,name):
  page.evaluate("document.fonts.ready")
+ page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
  page.screenshot(path=str(OUT/name),full_page=True,animations="disabled")
 def choose(page,index,label=None):
- page.get_by_role("combobox").nth(index).click()
+ trigger=page.get_by_role("combobox").nth(index)
+ expect(trigger).to_be_enabled(timeout=12000)
+ trigger.click()
+ expect(trigger).to_have_attribute("aria-expanded","true",timeout=5000)
  option=page.get_by_role("option")
  (option.filter(has_text=label).first if label else option.first).click()
 def count():
@@ -62,6 +66,7 @@ try:
      page=ctx.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
      page.goto(ORIGIN+"/movies/collections/"+DEST+"/rating-copy",wait_until="domcontentloaded")
      expect(page.get_by_role("heading",name=messages["title"])).to_be_visible()
+     page.wait_for_function("Boolean(document.querySelector('#__nuxt')?.__vue_app__)")
      expect(page.get_by_role("combobox")).to_have_count(1)
      page.wait_for_function("document.documentElement.dataset.theme === "+json.dumps(theme))
      choose(page,0,"Cineminha oficial")
@@ -85,6 +90,8 @@ try:
      capture(page,prefix+"-confirm.png")
      geometry=page.evaluate("() => ({doc:document.documentElement.scrollWidth,body:document.body.scrollWidth})")
      assert geometry["doc"]<=width+2 and geometry["body"]<=width+2,geometry
+     copy_widths=page.locator(".rating-batch-row-copy").evaluate_all("(els) => els.map(el => el.clientWidth)")
+     assert all(w>=180 for w in copy_widths),copy_widths
      confirm.click()
      expect(page.get_by_text(messages["copiedBatch"].format(count=1),exact=True)).to_be_visible()
      assert count()==1

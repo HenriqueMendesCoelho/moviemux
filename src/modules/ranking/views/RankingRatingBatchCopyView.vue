@@ -542,7 +542,7 @@ onBeforeUnmount(() => {
       </p>
       <template v-if="authorized && !uncertain">
         <section
-          class="tw:rounded-mm-panel tw:border tw:border-mm-border tw:bg-mm-glass tw:p-5 tw:space-y-4 tw:backdrop-blur-xl"
+          class="tw:relative tw:z-10 tw:rounded-mm-panel tw:border tw:border-mm-border tw:bg-mm-glass tw:p-5 tw:space-y-4 tw:backdrop-blur-xl"
           :aria-busy="busy"
         >
           <h2 class="tw:text-lg tw:font-semibold">{{ t('rankingRatingCopy.batch.stepOne') }}</h2>
@@ -665,9 +665,9 @@ onBeforeUnmount(() => {
             <li
               v-for="(row, i) in rows"
               :key="row.mapping.destination_round_id"
-              class="tw:rounded-mm-control tw:border tw:border-mm-border tw:bg-mm-glass-raised tw:p-3 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3"
+              class="rating-batch-row tw:rounded-mm-control tw:border tw:border-mm-border tw:bg-mm-glass-raised tw:p-3 tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-[minmax(0,1fr)_auto] tw:sm:items-center"
             >
-              <div class="tw:min-w-0 tw:flex-1">
+              <div class="rating-batch-row-copy tw:min-w-0 tw:w-full">
                 <strong class="tw:block tw:break-words">{{ row.title }}</strong>
                 <span class="tw:text-sm tw:text-mm-muted">{{
                   t('rankingRatingCopy.batch.roundMap', { from: row.from, to: row.to })
@@ -686,34 +686,36 @@ onBeforeUnmount(() => {
                   }}
                 </p>
               </div>
-              <button
-                v-if="previews[i]?.status === 'READY'"
-                type="button"
-                class="mm-button"
-                :aria-pressed="selected.includes(row.mapping.destination_round_id)"
-                :class="
-                  selected.includes(row.mapping.destination_round_id) ? 'mm-button-primary' : ''
-                "
-                :disabled="!canEdit"
-                @click="toggle(i)"
-              >
-                {{
-                  t(
-                    selected.includes(row.mapping.destination_round_id)
-                      ? 'rankingRatingCopy.batch.selected'
-                      : 'rankingRatingCopy.batch.select',
-                  )
-                }}
-              </button>
-              <button
-                type="button"
-                class="mm-button"
-                :disabled="!canEdit"
-                :aria-label="t('rankingRatingCopy.batch.removeNamed', { title: row.title })"
-                @click="remove(i)"
-              >
-                {{ t('rankingRatingCopy.batch.remove') }}
-              </button>
+              <div class="tw:flex tw:flex-wrap tw:gap-2 tw:items-center">
+                <button
+                  v-if="previews[i]?.status === 'READY'"
+                  type="button"
+                  class="mm-button"
+                  :aria-pressed="selected.includes(row.mapping.destination_round_id)"
+                  :class="
+                    selected.includes(row.mapping.destination_round_id) ? 'mm-button-primary' : ''
+                  "
+                  :disabled="!canEdit"
+                  @click="toggle(i)"
+                >
+                  {{
+                    t(
+                      selected.includes(row.mapping.destination_round_id)
+                        ? 'rankingRatingCopy.batch.selected'
+                        : 'rankingRatingCopy.batch.select',
+                    )
+                  }}
+                </button>
+                <button
+                  type="button"
+                  class="mm-button"
+                  :disabled="!canEdit"
+                  :aria-label="t('rankingRatingCopy.batch.removeNamed', { title: row.title })"
+                  @click="remove(i)"
+                >
+                  {{ t('rankingRatingCopy.batch.remove') }}
+                </button>
+              </div>
             </li>
           </ul>
           <div class="tw:flex tw:flex-wrap tw:gap-3">
@@ -789,8 +791,10 @@ onBeforeUnmount(() => {
             {{ item.row.title }} ·
             {{ t('rankingRatingCopy.batch.roundMap', { from: item.row.from, to: item.row.to }) }} ·
             {{
-              item.available && item.score !== null
-                ? t('rankingRatingCopy.current', { score: item.score })
+              item.available
+                ? item.score === null
+                  ? t('rankingRatingCopy.unrated')
+                  : t('rankingRatingCopy.current', { score: item.score })
                 : t('rankingRatingCopy.unverified')
             }}
           </li>
