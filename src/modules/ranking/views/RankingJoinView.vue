@@ -142,9 +142,9 @@ async function recheck() {
       aria-labelledby="ranking-join-title"
       :aria-busy="phase === 'joining' || phase === 'checking'"
     >
-      <NuxtLink to="/movies/collections" class="mm-join-back" no-prefetch>{{
-        t('rankingJoin.back')
-      }}</NuxtLink>
+      <NuxtLink to="/movies/collections" class="mm-contextual-back mm-join-back" no-prefetch
+        ><BaseIcon name="chevron-left" />{{ t('rankingJoin.back') }}</NuxtLink
+      >
       <h1 id="ranking-join-title">{{ t('rankingJoin.title') }}</h1>
       <p v-if="!rankingId" role="alert">{{ t('rankingJoin.unavailable') }}</p>
       <template v-else-if="user.user.isLoged">
@@ -204,7 +204,6 @@ async function recheck() {
   line-height: 1.6;
 }
 .mm-join-back {
-  display: inline-block;
-  padding: 8px 0;
+  margin-bottom: 12px;
 }
 </style>

@@ -479,9 +479,9 @@ watch(locale, () => {
 </script>
 <template>
   <BaseContainerMain>
-    <NuxtLink class="mm-collection-back" to="/movies/collections">{{
-      t('rankingDetail.back')
-    }}</NuxtLink>
+    <NuxtLink class="mm-contextual-back" to="/movies/collections"
+      ><BaseIcon name="chevron-left" />{{ t('rankingDetail.back') }}</NuxtLink
+    >
     <header class="mm-collection-heading">
       <h1 tabindex="-1">
         <CollectionSwitcher
@@ -745,11 +745,6 @@ watch(locale, () => {
   </BaseContainerMain>
 </template>
 <style scoped>
-.mm-collection-back {
-  display: inline-block;
-  padding: 10px 0;
-  color: var(--mm-muted);
-}
 .mm-collection-heading {
   display: flex;
   align-items: center;

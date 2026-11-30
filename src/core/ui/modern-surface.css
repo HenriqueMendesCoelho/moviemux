@@ -277,3 +277,23 @@ textarea {
     backdrop-filter: none;
   }
 }
+
+.mm-contextual-back {
+  @apply tw:inline-flex tw:items-center tw:gap-2 tw:min-h-11 tw:rounded-mm-control tw:border tw:border-transparent;
+  color: var(--mm-muted);
+  font-weight: 600;
+  width: fit-content;
+  max-width: 100%;
+  padding: 8px 12px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.mm-contextual-back:hover,
+.mm-contextual-back:focus-visible {
+  color: var(--mm-link);
+  background: var(--mm-tint);
+  border-color: var(--mm-tint-border);
+}
+.mm-contextual-back:active {
+  color: var(--mm-text);
+}

@@ -125,7 +125,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <BaseContainerMain>
-    <NuxtLink :to="href" class="mm-stats-back"
+    <NuxtLink :to="href" class="mm-contextual-back mm-stats-back"
       ><BaseIcon name="chevron-left" /> {{ name || t('catalog.collection') }}</NuxtLink
     >
     <header class="mm-stats-heading">
@@ -231,13 +231,7 @@ onBeforeUnmount(() => {
 </template>
 <style scoped>
 .mm-stats-back {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  color: var(--mm-muted);
-  text-decoration: none;
   margin-bottom: 18px;
-  min-height: 44px;
 }
 .mm-stats-heading {
   display: flex;

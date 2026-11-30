@@ -115,7 +115,9 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <BaseContainerMain>
-    <NuxtLink :to="href" class="mm-button">{{ t('rankingDetail.backToFilms') }}</NuxtLink>
+    <NuxtLink :to="href" class="mm-contextual-back"
+      ><BaseIcon name="chevron-left" />{{ t('rankingDetail.backToFilms') }}</NuxtLink
+    >
     <h1>{{ t('rankingDetail.globalEdit') }}</h1>
     <p class="mm-muted">{{ t('rankingDetail.globalEditHelp') }}</p>
     <p v-if="loading" role="status">{{ t('rankingDetail.loading') }}</p>

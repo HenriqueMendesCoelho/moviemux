@@ -902,12 +902,12 @@ async function refreshAggregate() {
     <NuxtLink
       v-if="initialPane || entryId"
       :to="`/movies/collections/${rankingId}`"
-      class="mm-button mm-detail-back"
-      >{{ t('rankingDetail.backToFilms') }}</NuxtLink
+      class="mm-contextual-back mm-detail-back"
+      ><BaseIcon name="chevron-left" />{{ t('rankingDetail.backToFilms') }}</NuxtLink
     >
-    <NuxtLink v-else to="/movies/collections" class="mm-detail-back">{{
-      t('rankingDetail.back')
-    }}</NuxtLink>
+    <NuxtLink v-else to="/movies/collections" class="mm-contextual-back mm-detail-back"
+      ><BaseIcon name="chevron-left" />{{ t('rankingDetail.back') }}</NuxtLink
+    >
     <header v-show="!selected && !entryId" class="mm-collection-header">
       <div class="mm-collection-title">
         <span class="mm-eyebrow">{{
@@ -1286,10 +1286,10 @@ async function refreshAggregate() {
           <button
             v-if="!entryId"
             type="button"
-            class="mm-button mm-back-film"
+            class="mm-contextual-back mm-back-film"
             @click="switchPane('catalog')"
           >
-            {{ t('rankingDetail.backToFilms') }}
+            <BaseIcon name="chevron-left" />{{ t('rankingDetail.backToFilms') }}
           </button>
           <CollectionFilmMetadata v-if="directDetail" :detail="directDetail" />
           <div v-else class="mm-film-heading">
@@ -1580,12 +1580,6 @@ async function refreshAggregate() {
   padding-inline: 6px;
 }
 
-.mm-detail-back {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 10px 16px;
-}
 .mm-detail-issuer,
 .mm-detail-picker {
   margin-bottom: 20px;
