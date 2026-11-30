@@ -5,6 +5,7 @@ import BaseContainerMain from '~/core/components/BaseContainerMain.vue';
 import BaseConfirmDialog from '~/core/components/BaseConfirmDialog.vue';
 import BaseSkeleton from '~/core/components/BaseSkeleton.vue';
 import BaseIcon from '~/core/components/BaseIcon.vue';
+import { tmdbImageUrl } from '~/modules/movie/utils/MovieStateUtils';
 import { useUserStore } from '~/core/stores/UserStore';
 import { tvApi } from './api';
 import { tvUuid, tvCapabilities, isScore } from './contract';
@@ -22,6 +23,8 @@ import type {
   Series,
 } from './contract';
 const { t, locale } = useI18n();
+const imageBase = String(useRuntimeConfig().public.tmdbImageBase || '');
+const failedPosters = ref(new Set<number>());
 const route = useRoute(),
   router = useRouter(),
   user = useUserStore();
@@ -375,7 +378,9 @@ function reveal() {
   );
 }
 const poster = (s: Series) =>
-  s.poster_path ? 'https://image.tmdb.org/t/p/w185' + s.poster_path : '';
+  failedPosters.value.has(s.tmdb_id)
+    ? ''
+    : tmdbImageUrl(imageBase, s.poster_path ?? undefined, 'w185');
 let stopWatch: (() => void) | undefined;
 onMounted(() => {
   stopWatch = watch(
@@ -401,14 +406,14 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
             v-if="collectionId"
             :to="entryId ? base + '/' + collectionId : base"
             class="mm-text-button tw:inline-flex tw:items-center tw:gap-2"
-            >← {{ t('tv.back') }}</NuxtLink
+            ><BaseIcon name="chevron-left" /> {{ t('tv.back') }}</NuxtLink
           >
           <h1>{{ collection?.name || t('tv.title') }}</h1>
           <p class="mm-muted">{{ t('tv.subtitle') }}</p>
         </div>
         <NuxtLink to="/movies/collections" class="mm-button">{{ t('tv.movies') }}</NuxtLink>
       </header>
-      <BaseSkeleton v-if="loading" class="tw:h-32" />
+      <BaseSkeleton v-if="loading" shape="block" height="8rem" />
       <div
         v-else-if="error"
         role="alert"
@@ -508,7 +513,7 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
             {{ t('tv.settings') }}
           </button>
         </div>
-        <section v-if="settings" class="mm-panel tw:grid tw:gap-5 tw:p-5">
+        <section v-if="settings" class="mm-panel mm-glass-panel tw:grid tw:gap-5 tw:p-5">
           <form
             v-if="collection.admission === 'INVITATION' && has('INVITE_MEMBER')"
             class="tw:grid tw:gap-2"
@@ -581,7 +586,10 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
             </div>
           </div>
         </section>
-        <section v-if="searchOpen && has('ADD_ENTRY')" class="mm-panel tw:grid tw:gap-4 tw:p-5">
+        <section
+          v-if="searchOpen && has('ADD_ENTRY')"
+          class="mm-panel mm-glass-panel tw:grid tw:gap-4 tw:p-5"
+        >
           <form class="tw:flex tw:flex-wrap tw:items-end tw:gap-2" @submit.prevent="search()">
             <label class="tw:min-w-0 tw:flex-1"
               >{{ t('tv.search')
@@ -594,6 +602,7 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
             <img
               v-if="poster(s)"
               :src="poster(s)"
+              @error="failedPosters.add(s.tmdb_id)"
               alt=""
               class="tw:h-16 tw:w-11 tw:rounded-md tw:object-cover"
               loading="lazy"
@@ -632,6 +641,7 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
             <img
               v-if="poster(s)"
               :src="poster(s)"
+              @error="failedPosters.add(s.tmdb_id)"
               alt=""
               class="tw:h-24 tw:w-16 tw:shrink-0 tw:rounded-lg tw:object-cover"
               loading="lazy"
@@ -648,7 +658,7 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
         </button>
       </template>
       <template v-if="collection && !loading && !error && entryId">
-        <section class="mm-panel tw:grid tw:gap-3 tw:p-4">
+        <section class="mm-panel mm-glass-panel tw:grid tw:gap-3 tw:p-4">
           <h2>{{ t('tv.seasons') }}</h2>
           <div
             v-for="s in seasons"
@@ -670,7 +680,7 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
             </button>
           </div>
         </section>
-        <section v-if="selectedSeason" class="mm-panel tw:grid tw:gap-3 tw:p-4">
+        <section v-if="selectedSeason" class="mm-panel mm-glass-panel tw:grid tw:gap-3 tw:p-4">
           <h2>{{ t('tv.episodes') }}</h2>
           <p v-if="!episodes.length" class="mm-muted">{{ t('tv.noEpisodes') }}</p>
           <button
@@ -684,7 +694,7 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
             ><span v-if="e.own_score !== null">{{ t('tv.ownScore') }}: {{ e.own_score }}</span>
           </button>
         </section>
-        <section v-if="selectedEpisode" class="mm-panel tw:grid tw:gap-4 tw:p-5">
+        <section v-if="selectedEpisode" class="mm-panel mm-glass-panel tw:grid tw:gap-4 tw:p-5">
           <h2>{{ t('tv.episode') }} {{ selectedEpisode.episode_number }}</h2>
           <div v-if="has('RATE_OWN')" class="tw:grid tw:gap-2">
             <span>{{ t('tv.ownScore') }}</span>
