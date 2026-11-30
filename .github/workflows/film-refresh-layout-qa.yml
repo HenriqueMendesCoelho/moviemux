@@ -1,0 +1,40 @@
+name: Film refresh layout QA (isolated)
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - fix/stabilize-film-background-refresh
+permissions:
+  contents: read
+jobs:
+  film-refresh:
+    if: github.ref == 'refs/heads/fix/stabilize-film-background-refresh'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - name: Measure browser layout
+        env:
+          QA_EXPECT_STABLE: 'false'
+        run: python scripts/qa/film-refresh-layout-qa.py
+      - name: Upload layout measurements and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: film-refresh-layout
+          path: qa-artifacts/film-refresh
+          if-no-files-found: warn
+          retention-days: 7
