@@ -46,6 +46,11 @@ def capture(page,locale,theme,width,label,target):
     page.locator(target).first.scroll_into_view_if_needed()
     page.wait_for_timeout(180)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 2'),f'horizontal overflow on {label}'
+    if label == 'public-directory':
+        assert page.locator('.mm-public-directory').evaluate('el => el.getBoundingClientRect().height >= innerHeight - 2')
+        assert page.locator('.mm-public-directory-list li a').evaluate_all('links => links.every(el => getComputedStyle(el).whiteSpace === "nowrap" && el.scrollWidth <= el.clientWidth + 2 && el.getBoundingClientRect().height >= 44)')
+    if label == 'shared-anonymous':
+        assert page.locator('.mm-public-collection').evaluate('el => el.getBoundingClientRect().height >= innerHeight - 2')
     page.screenshot(path=str(OUT/f'{locale}-{theme}-{width}-{label}.png'),animations='disabled')
     results.append({'locale':locale,'theme':theme,'width':width,'capture':label,'passed':True})
 def open_tab(page,label):

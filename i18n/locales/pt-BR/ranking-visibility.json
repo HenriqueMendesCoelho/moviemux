@@ -19,7 +19,7 @@
   "makeUnlisted": "Tornar coleção não listada",
   "unlistedDisclosure": "Só quem tem o link secreto pode visualizar a coleção e as médias das rodadas reveladas. Ela não aparece na descoberta. Qualquer pessoa com o link pode repassá-lo. Não altera a entrada, participantes ou convites.",
   "shareTitle": "Link privado de compartilhamento",
-  "shareHint": "O link permite visualizar, não participar. Compartilhe apenas com quem confia; gerar outro link invalida o anterior.",
+  "shareHint": "O link permite visualizar a coleção. A participação continua seguindo a política de entrada. Compartilhe apenas com quem confia; gerar outro link invalida o anterior.",
   "copyShare": "Copiar link de compartilhamento",
   "rotate": "Gerar novo link",
   "rotateTitle": "Gerar um novo link de compartilhamento?",

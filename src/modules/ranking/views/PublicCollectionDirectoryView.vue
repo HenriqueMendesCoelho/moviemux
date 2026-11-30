@@ -148,6 +148,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .mm-public-directory {
   width: min(100% - 32px, 1020px);
+  min-height: 100dvh;
   margin: 0 auto;
   padding: clamp(24px, 5vw, 68px) 0;
 }
@@ -188,6 +189,11 @@ onBeforeUnmount(() => {
   gap: 10px;
   color: var(--mm-link);
 }
+.mm-public-directory-list li a {
+  min-height: 44px;
+  justify-content: center;
+  white-space: nowrap;
+}
 .mm-public-directory-list h2 {
   margin: 0;
   font-size: 1rem;
@@ -205,7 +211,12 @@ onBeforeUnmount(() => {
     flex: 1 1 100%;
   }
   .mm-public-directory-list li a {
-    flex: 1;
+    flex: 1 1 0;
+  }
+}
+@media (max-width: 420px) {
+  .mm-public-directory-list li a {
+    flex: 1 1 100%;
   }
 }
 </style>

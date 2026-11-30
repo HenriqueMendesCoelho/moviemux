@@ -19,7 +19,7 @@
   "makeUnlisted": "Make collection unlisted",
   "unlistedDisclosure": "Only people with the secret share link can view the collection and averages from revealed rounds. It is not listed in discovery. Anyone with that link can pass it on. Admission, members and invitations do not change.",
   "shareTitle": "Private share link",
-  "shareHint": "The link grants read access, not membership. Share only with people you trust; rotating it invalidates the old link.",
+  "shareHint": "The link lets people view this collection. Membership still follows its admission policy. Share only with people you trust; rotating the link invalidates the old one.",
   "copyShare": "Copy share link",
   "rotate": "Rotate share link",
   "rotateTitle": "Rotate this share link?",

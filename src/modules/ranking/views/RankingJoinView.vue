@@ -254,6 +254,7 @@ async function recheck() {
   <component :is="embedded ? 'div' : BaseContainerMain">
     <section
       class="mm-join-ranking"
+      :class="{ 'mm-join-ranking-embedded': embedded }"
       aria-labelledby="ranking-join-title"
       :aria-busy="phase === 'joining' || phase === 'checking'"
     >
@@ -381,6 +382,10 @@ async function recheck() {
   border-radius: 16px;
   background: var(--mm-surface);
   overflow-wrap: anywhere;
+}
+.mm-join-ranking-embedded {
+  max-width: none;
+  width: 100%;
 }
 .mm-join-ranking h1,
 .mm-join-ranking h2 {
