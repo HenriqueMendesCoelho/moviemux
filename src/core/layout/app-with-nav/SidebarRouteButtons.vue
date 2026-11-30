@@ -22,6 +22,7 @@ const contextualCollectionActive = computed(
     !route.path?.endsWith('/statistics'),
 );
 const links = [
+  { name: 'tv-collections', label: 'tv.title', path: 'M3 5h18v14H3z M9 22h6 M12 19v3' },
   {
     name: 'collection-start',
     label: 'rankings.title',

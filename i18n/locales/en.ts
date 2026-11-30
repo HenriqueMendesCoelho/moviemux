@@ -1,3 +1,4 @@
+import tv from './en/tv.json';
 import collectionStatistics from './en/collection-statistics.json';
 import pages from './en/pages.json';
 import shell from './en/shell.json';
@@ -25,6 +26,7 @@ import rankingVisibility from './en/ranking-visibility.json';
 import rankingRatingCopy from './en/ranking-rating-copy.json';
 import rankingIntegrations from './en/ranking-integrations.json';
 export default {
+  tv,
   collectionStatistics,
   rankingIntegrations,
   rankingRatingCopy,
