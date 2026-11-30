@@ -33,18 +33,18 @@ onMounted(() => void store.load());
   >
     <div
       aria-hidden="true"
-      class="tw:pointer-events-none tw:absolute tw:-top-36 tw:right-[-9rem] tw:h-80 tw:w-80 tw:rounded-full tw:bg-violet-500/10 tw:blur-[90px]"
+      class="tw:pointer-events-none tw:absolute tw:-top-36 tw:right-0 tw:h-80 tw:w-80 tw:max-w-full tw:rounded-full tw:bg-violet-500/10 tw:blur-[90px]"
     />
     <header class="tw:relative tw:mb-5 tw:flex tw:items-center tw:justify-between tw:gap-3">
       <div>
-        <p class="mm-eyebrow">{{ t('progression.eyebrow') }}</p>
+        <p class="mm-eyebrow tw:mb-0 tw:mt-0">{{ t('progression.eyebrow') }}</p>
         <h2
           id="xp-hero-heading"
-          class="tw:mt-1 tw:text-xl tw:font-bold tw:tracking-tight tw:sm:text-2xl"
+          class="tw:mt-1 tw:text-xl tw:font-bold tw:tracking-tight tw:sm:text-2xl tw:mb-0"
         >
           {{ t('progression.title') }}
         </h2>
-        <p class="mm-muted tw:mt-1 tw:text-sm">{{ t('progression.subtitle') }}</p>
+        <p class="mm-muted tw:mt-1 tw:text-sm tw:mb-0">{{ t('progression.subtitle') }}</p>
       </div>
       <span
         v-if="progress"
@@ -53,10 +53,12 @@ onMounted(() => void store.load());
       >
     </header>
     <div v-if="!progress">
-      <p v-if="store.error" role="alert" class="mm-muted tw:text-sm">
+      <p v-if="store.error" role="alert" class="mm-muted tw:text-sm tw:mb-0 tw:mt-0">
         {{ t('progression.failed') }}
       </p>
-      <p v-else role="status" class="mm-muted tw:text-sm">{{ t('progression.loading') }}</p>
+      <p v-else role="status" class="mm-muted tw:text-sm tw:mb-0 tw:mt-0">
+        {{ t('progression.loading') }}
+      </p>
       <button v-if="store.error" class="mm-btn tw:mt-3" @click="store.load">
         {{ t('progression.retry') }}
       </button>
@@ -145,7 +147,7 @@ onMounted(() => void store.load());
                 class="xp-ticks tw:pointer-events-none tw:absolute tw:inset-0"
               />
             </div>
-            <p class="mm-muted tw:mt-2 tw:text-xs">
+            <p class="mm-muted tw:mt-2 tw:text-xs tw:mb-0">
               {{ t('progression.remaining', { xp: fmt(progress.xp_to_next_level) }) }}
             </p>
           </div>
@@ -154,34 +156,44 @@ onMounted(() => void store.load());
           class="tw:mt-5 tw:grid tw:grid-cols-2 tw:gap-3 tw:border-t tw:border-violet-500/15 tw:pt-4 tw:sm:grid-cols-3"
         >
           <div class="tw:min-w-0">
-            <p class="mm-muted tw:text-xs">{{ t('progression.totalXp') }}</p>
-            <p class="tw:mt-1 tw:break-all tw:text-lg tw:font-extrabold tw:tabular-nums">
+            <p class="mm-muted tw:text-xs tw:mb-0 tw:mt-0">{{ t('progression.totalXp') }}</p>
+            <p class="tw:mt-1 tw:break-all tw:text-lg tw:font-extrabold tw:tabular-nums tw:mb-0">
               {{ fmt(progress.total_xp) }} <span class="tw:text-xs xp-accent">XP</span>
             </p>
           </div>
           <div class="tw:min-w-0">
-            <p class="mm-muted tw:text-xs">{{ t('progression.badgesEarned') }}</p>
-            <p class="tw:mt-1 tw:text-lg tw:font-extrabold tw:tabular-nums">
+            <p class="mm-muted tw:text-xs tw:mb-0 tw:mt-0">{{ t('progression.badgesEarned') }}</p>
+            <p class="tw:mt-1 tw:text-lg tw:font-extrabold tw:tabular-nums tw:mb-0">
               {{ earnedCount }}
               <span class="mm-muted tw:text-sm tw:font-normal">/ {{ badgeArtwork.length }}</span>
             </p>
           </div>
           <div class="tw:col-span-2 tw:sm:col-span-1">
-            <p class="mm-muted tw:text-xs">{{ t('progression.nextBadge') }}</p>
-            <p v-if="nextBadge" class="tw:mt-1 tw:text-lg tw:font-extrabold tw:tabular-nums">
+            <p class="mm-muted tw:text-xs tw:mb-0 tw:mt-0">{{ t('progression.nextBadge') }}</p>
+            <p
+              v-if="nextBadge"
+              class="tw:mt-1 tw:text-lg tw:font-extrabold tw:tabular-nums tw:mb-0"
+            >
               {{ t('progression.level', { level: levelNumber(nextBadge.milestone) }) }}
             </p>
-            <p v-else class="tw:mt-1 tw:text-sm tw:font-bold">{{ t('progression.allEarned') }}</p>
+            <p v-else class="tw:mt-1 tw:text-sm tw:font-bold tw:mb-0">
+              {{ t('progression.allEarned') }}
+            </p>
           </div>
         </div>
       </div>
       <section class="tw:relative tw:mt-7 tw:min-w-0" aria-labelledby="xp-badges-heading">
         <div class="tw:mb-3 tw:flex tw:flex-wrap tw:items-baseline tw:justify-between tw:gap-2">
           <div>
-            <h3 id="xp-badges-heading" class="tw:text-lg tw:font-bold tw:tracking-tight">
+            <h3
+              id="xp-badges-heading"
+              class="tw:text-lg tw:font-bold tw:tracking-tight tw:mb-0 tw:mt-0"
+            >
               {{ t('progression.milestones') }}
             </h3>
-            <p class="mm-muted tw:mt-1 tw:text-sm">{{ t('progression.milestoneSubtitle') }}</p>
+            <p class="mm-muted tw:mt-1 tw:text-sm tw:mb-0">
+              {{ t('progression.milestoneSubtitle') }}
+            </p>
           </div>
           <span class="mm-muted tw:text-xs tw:font-semibold tw:tabular-nums"
             >{{ earnedCount }}/{{ badgeArtwork.length }}</span
@@ -197,10 +209,12 @@ onMounted(() => void store.load());
             :class="badge.milestone <= progress.level ? 'xp-earned' : 'xp-locked'"
           >
             <LevelBadge :artwork="badge" :earned="badge.milestone <= progress.level" />
-            <p class="tw:mt-1 tw:w-full tw:break-words tw:text-sm tw:font-bold tw:leading-tight">
+            <p
+              class="tw:mt-1 tw:w-full tw:break-words tw:text-sm tw:font-bold tw:leading-tight tw:mb-0"
+            >
               {{ t('progression.badges.' + badge.name) }}
             </p>
-            <p class="mm-muted tw:mt-1 tw:text-xs tw:tabular-nums">
+            <p class="mm-muted tw:mt-1 tw:text-xs tw:tabular-nums tw:mb-0">
               {{ t('progression.level', { level: levelNumber(badge.milestone) }) }}
             </p>
             <span
@@ -240,25 +254,34 @@ onMounted(() => void store.load());
         </ul>
       </section>
       <section class="tw:relative tw:mt-7" aria-labelledby="xp-achievements-heading">
-        <h3 id="xp-achievements-heading" class="tw:text-lg tw:font-bold tw:tracking-tight">
+        <h3
+          id="xp-achievements-heading"
+          class="tw:text-lg tw:font-bold tw:tracking-tight tw:mb-0 tw:mt-0"
+        >
           {{ t('progression.achievements') }}
         </h3>
-        <p class="mm-muted tw:mt-1 tw:text-sm">{{ t('progression.achievementsSubtitle') }}</p>
+        <p class="mm-muted tw:mt-1 tw:text-sm tw:mb-0">
+          {{ t('progression.achievementsSubtitle') }}
+        </p>
         <div
           class="xp-legacy tw:mt-3 tw:flex tw:max-w-xl tw:items-center tw:gap-3 tw:rounded-xl tw:border tw:p-4 tw:sm:gap-5"
           :class="progress.legacy_badge ? 'xp-earned' : 'xp-locked'"
         >
           <LegacyMedal :earned="progress.legacy_badge" />
           <div class="tw:min-w-0">
-            <p class="tw:text-xs tw:font-bold tw:uppercase tw:tracking-[.1em] xp-medal-accent">
+            <p
+              class="tw:text-xs tw:font-bold tw:uppercase tw:tracking-[.1em] xp-medal-accent tw:mb-0 tw:mt-0"
+            >
               {{ t('progression.rareAchievement') }}
             </p>
-            <p class="tw:mt-1 tw:text-xl tw:font-extrabold tw:tracking-tight">
+            <p class="tw:mt-1 tw:text-xl tw:font-extrabold tw:tracking-tight tw:mb-0">
               {{ t('progression.legacy') }}
             </p>
-            <p class="mm-muted tw:mt-1 tw:text-sm">{{ t('progression.legacyDescription') }}</p>
+            <p class="mm-muted tw:mt-1 tw:text-sm tw:mb-0">
+              {{ t('progression.legacyDescription') }}
+            </p>
             <p
-              class="tw:mt-2 tw:text-xs tw:font-bold"
+              class="tw:mt-2 tw:text-xs tw:font-bold tw:mb-0"
               :class="progress.legacy_badge ? 'xp-success' : 'mm-muted'"
             >
               {{ progress.legacy_badge ? t('progression.earned') : t('progression.locked') }}
