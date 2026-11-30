@@ -665,7 +665,9 @@ watch(
 );
 useCollectionRealtime(
   computed(() => (props.entryId && selected.value && directDetail.value ? props.rankingId : null)),
-  () => refreshFilm(true),
+  // Realtime has its own coalescing; do not discard a fresh committed event
+  // merely because focus polling just completed. Draft/scope guards still apply.
+  () => (mayRefreshFilm() ? refreshFilm(false) : false),
 );
 function pollVisible() {
   if (

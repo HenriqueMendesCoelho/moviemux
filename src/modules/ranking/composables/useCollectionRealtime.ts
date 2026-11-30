@@ -18,7 +18,7 @@ import { useUserStore } from '~/core/stores/UserStore';
 export function createCollectionRealtime(
   id: string,
   csrf: string,
-  refresh: () => void | Promise<void>,
+  refresh: () => void | boolean | Promise<void | boolean>,
   visible = () => document.visibilityState === 'visible',
 ) {
   if (!collectionRealtimeId(id) || !csrf) return undefined;
@@ -37,32 +37,51 @@ export function createCollectionRealtime(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let refreshing = false;
   let pending = false;
+  let retries = 0;
+  const maxRetries = 5;
   function cancelPending() {
     clearTimeout(timer);
     timer = undefined;
     pending = false;
+    retries = 0;
   }
-  function schedule() {
+  function schedule(fresh = true) {
     if (!live || !ready || !visible()) return;
+    if (fresh) retries = 0;
     pending = true;
     if (timer || refreshing) return;
-    timer = setTimeout(async () => {
-      timer = undefined;
-      if (!live || !ready || !visible()) {
+    timer = setTimeout(
+      async () => {
+        timer = undefined;
+        if (!live || !ready || !visible()) {
+          pending = false;
+          return;
+        }
         pending = false;
-        return;
-      }
-      pending = false;
-      refreshing = true;
-      try {
-        await refresh();
-      } catch {
-        // REST owns visible error/revocation state; polling remains the fallback.
-      } finally {
-        refreshing = false;
-        if (pending) schedule();
-      }
-    }, 180);
+        refreshing = true;
+        const attempt = epoch;
+        try {
+          const accepted = await refresh();
+          if (
+            accepted === false &&
+            live &&
+            ready &&
+            visible() &&
+            attempt === epoch &&
+            retries < maxRetries
+          ) {
+            retries++;
+            pending = true;
+          } else if (accepted !== false) retries = 0;
+        } catch {
+          // REST owns visible error/revocation state; polling remains the fallback.
+        } finally {
+          refreshing = false;
+          if (pending) schedule(false);
+        }
+      },
+      retries > 0 ? 500 : 180,
+    );
   }
   function invalidate() {
     epoch++;
@@ -121,7 +140,7 @@ export function createCollectionRealtime(
 /** One disposable subscription per mounted authorized, private collection view. */
 export function useCollectionRealtime(
   target: ComputedRef<string | null>,
-  refresh: () => void | Promise<void>,
+  refresh: () => void | boolean | Promise<void | boolean>,
 ) {
   const user = useUserStore();
   let mounted = false;

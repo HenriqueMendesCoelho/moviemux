@@ -134,3 +134,32 @@ test('refresh burst during in-flight operation only schedules one follow-up', as
   expect(refresh).toHaveBeenCalledTimes(2);
   connection?.stop();
 });
+
+test('temporarily blocked current read retries without losing the invalidation', async () => {
+  const refresh = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(undefined);
+  const connection = createCollectionRealtime(id, 'fixture-csrf', refresh, () => true);
+  await flush();
+  mocks.socket.fire('collection:invalidate', { collection_id: id });
+  await vi.advanceTimersByTimeAsync(180);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(refresh).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(refresh).toHaveBeenCalledTimes(2);
+  connection?.stop();
+});
+test('blocked retry is bounded and canceled immediately on disconnect', async () => {
+  const refresh = vi.fn().mockResolvedValue(false);
+  const connection = createCollectionRealtime(id, 'fixture-csrf', refresh, () => true);
+  await flush();
+  mocks.socket.fire('collection:invalidate', { collection_id: id });
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(refresh).toHaveBeenCalledTimes(6);
+  mocks.socket.fire('collection:invalidate', { collection_id: id });
+  await vi.advanceTimersByTimeAsync(180);
+  expect(refresh).toHaveBeenCalledTimes(7);
+  mocks.socket.fire('bridge:upstream', { connected: false });
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(refresh).toHaveBeenCalledTimes(7);
+  connection?.stop();
+});
