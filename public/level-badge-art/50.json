@@ -1,0 +1,10 @@
+{
+  "milestone": 50,
+  "name": "projector",
+  "primary": "#C7D9E8",
+  "shine": "#FFFFFF",
+  "shadow": "#627991",
+  "field": "#283D4C",
+  "silhouette": "hexagon",
+  "motif": "M31 49h44v28H31z M75 55h10v16H75 M37 33a11 11 0 1 0 0 22 11 11 0 0 0 0-22z M63 28a14 14 0 1 0 0 28 14 14 0 0 0 0-28z M85 55l12-6m-12 14h14m-14 8 12 6 M42 77l-5 13m29-13 5 13 M43 62h20"
+}

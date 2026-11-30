@@ -4,7 +4,9 @@ import { createPinia, setActivePinia } from 'pinia';
 import { useUserStore } from '../../src/core/stores/UserStore';
 import { ProgressionService } from '../../src/modules/progression/services/ProgressionService';
 import { useProgressionStore } from '../../src/modules/progression/utils/progressionStore';
-import { badgeArtwork } from '../../src/modules/progression/utils/badgeArtwork';
+import { readFileSync } from 'node:fs';
+import * as artworkLoader from '../../src/modules/progression/utils/badgeArtwork';
+import type { BadgeArtwork } from '../../src/modules/progression/utils/badgeArtwork';
 import {
   navigationForRoute,
   milestones,
@@ -25,6 +27,9 @@ const me = {
   legacy_badge: true,
 };
 const uuid = '28a4a317-4772-4f87-9ee2-60b4c68311bb';
+const badgeArtwork: BadgeArtwork[] = milestones.map((level) =>
+  JSON.parse(readFileSync(`public/level-badge-art/${level}.json`, 'utf8')),
+);
 let pinia: ReturnType<typeof createPinia>;
 beforeEach(() => {
   pinia = createPinia();
@@ -33,6 +38,9 @@ beforeEach(() => {
   session.user.generation = 'fixture';
   session.user.isLoged = true;
   vi.spyOn(ProgressionService, 'get').mockResolvedValue(me);
+  vi.spyOn(artworkLoader, 'loadBadgeArtwork').mockImplementation(async (level) =>
+    badgeArtwork.find((item) => item.milestone === level),
+  );
 });
 afterEach(() => vi.restoreAllMocks());
 test('all original milestone art is finite and individually distinct, level is not limited', () => {
@@ -52,6 +60,18 @@ test('profile presents progress, explicit locked/earned status and independent L
   expect(w.findAll('.xp-badge')).toHaveLength(19);
   expect(w.findAll('.xp-badge.xp-earned')).toHaveLength(9);
   expect(w.findAll('.xp-badge.xp-locked')).toHaveLength(10);
+  expect(w.findAll('.xp-badge.xp-earned .xp-real-art')).toHaveLength(9);
+  const locked = w.findAll('.xp-badge.xp-locked');
+  expect(new Set(locked.map((tile) => tile.get('.xp-mystery').html())).size).toBe(1);
+  for (const tile of locked) {
+    expect(tile.find('.xp-real-art').exists()).toBe(false);
+    expect(tile.find('.xp-badge-name').exists()).toBe(false);
+    expect(tile.find('[title], [alt]').exists()).toBe(false);
+    expect(tile.text()).toContain(pt.progression.locked);
+  }
+  expect(vi.mocked(artworkLoader.loadBadgeArtwork).mock.calls.map(([level]) => level)).toEqual(
+    milestones.filter((level) => level <= 93),
+  );
   expect(w.get('.xp-legacy').text()).toContain(pt.progression.earned);
   expect(w.get('.xp-legacy').classes()).toContain('xp-earned');
   expect(w.text()).toContain('12.345,6');
@@ -183,5 +203,63 @@ test('a profile refresh retains the last verified level instead of flashing an e
   await flushPromises();
   expect(w.get('[role=alert]').text()).toContain(pt.progression.refreshFailed);
   expect(w.findAll('.xp-badge')).toHaveLength(19);
+  w.unmount();
+});
+
+test('a beginning account never requests artwork and all future badges remain identical mysteries', async () => {
+  vi.mocked(ProgressionService.get).mockResolvedValueOnce({
+    ...me,
+    level: 1,
+    highest_level_badge: null,
+  });
+  const w = mount(ProfileProgression, { global: { plugins: [pinia] } });
+  await flushPromises();
+  expect(artworkLoader.loadBadgeArtwork).not.toHaveBeenCalled();
+  expect(w.findAll('.xp-badge.xp-locked .xp-mystery')).toHaveLength(19);
+  expect(w.findAll('.xp-badge .xp-real-art')).toHaveLength(0);
+  expect(w.findAll('.xp-badge .xp-badge-name')).toHaveLength(0);
+  w.unmount();
+});
+
+test('newly earned milestone alone unlocks its artwork; future levels remain unrequested', async () => {
+  const w = mount(ProfileProgression, { global: { plugins: [pinia] } });
+  await flushPromises();
+  vi.mocked(artworkLoader.loadBadgeArtwork).mockClear();
+  vi.mocked(ProgressionService.get).mockResolvedValueOnce({
+    ...me,
+    level: 100,
+    highest_level_badge: 100,
+  });
+  await useProgressionStore().load();
+  await flushPromises();
+  expect(artworkLoader.loadBadgeArtwork).toHaveBeenCalledOnce();
+  expect(artworkLoader.loadBadgeArtwork).toHaveBeenCalledWith(100);
+  expect(w.findAll('.xp-badge.xp-earned .xp-real-art')).toHaveLength(10);
+  expect(w.findAll('.xp-badge.xp-locked .xp-mystery')).toHaveLength(9);
+  w.unmount();
+});
+
+test('late artwork from previous account never reveals a locked milestone', async () => {
+  let finish!: (value: BadgeArtwork | undefined) => void;
+  vi.mocked(artworkLoader.loadBadgeArtwork).mockImplementation((level) =>
+    level === 90
+      ? new Promise((resolve) => {
+          finish = resolve;
+        })
+      : Promise.resolve(badgeArtwork.find((item) => item.milestone === level)),
+  );
+  const w = mount(ProfileProgression, { global: { plugins: [pinia] } });
+  await flushPromises();
+  useUserStore().user.generation = 'next-account';
+  vi.mocked(ProgressionService.get).mockResolvedValueOnce({
+    ...me,
+    level: 1,
+    highest_level_badge: null,
+  });
+  await useProgressionStore().load();
+  finish(badgeArtwork.find((item) => item.milestone === 90));
+  await flushPromises();
+  expect(w.findAll('.xp-badge.xp-locked .xp-mystery')).toHaveLength(19);
+  expect(w.findAll('.xp-badge .xp-real-art')).toHaveLength(0);
   w.unmount();
 });

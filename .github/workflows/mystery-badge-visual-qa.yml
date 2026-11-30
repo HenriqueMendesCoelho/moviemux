@@ -1,0 +1,65 @@
+name: Mystery badge visual QA (isolated)
+on:
+  push:
+    branches:
+      - fix/conceal-unearned-level-insignias
+permissions:
+  contents: read
+jobs:
+  visual:
+    if: github.ref == 'refs/heads/fix/conceal-unearned-level-insignias'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          pnpm typecheck
+          pnpm exec vitest run tests/unit/progression-profile.test.ts tests/unit/level-badge-artwork.test.ts
+          pnpm build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - name: New account, all artwork mysterious
+        run: python scripts/qa/mystery-badge-visual-qa.py
+        env:
+          QA_PROGRESSION_LEVEL: '1'
+          QA_MYSTERY_OUT: qa-artifacts/mystery-1
+      - name: Mixed achievement and mystery gallery
+        run: python scripts/qa/mystery-badge-visual-qa.py
+        env:
+          QA_PROGRESSION_LEVEL: '93'
+          QA_MYSTERY_OUT: qa-artifacts/mystery-93
+      - name: All original unlocked artwork beyond level 1000
+        run: python scripts/qa/mystery-badge-visual-qa.py
+        env:
+          QA_PROGRESSION_LEVEL: '1001'
+          QA_MYSTERY_OUT: qa-artifacts/mystery-1001
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mystery-badge-report
+          path: |
+            qa-artifacts/mystery-*/report.json
+            qa-artifacts/mystery-*/*.log
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mystery-badge-pt-BR
+          path: qa-artifacts/mystery-*/pt-BR-*.png
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mystery-badge-en
+          path: qa-artifacts/mystery-*/en-*.png
+          retention-days: 7

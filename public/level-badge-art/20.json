@@ -1,0 +1,10 @@
+{
+  "milestone": 20,
+  "name": "ticket",
+  "primary": "#D49C68",
+  "shine": "#FFE1B5",
+  "shadow": "#845034",
+  "field": "#442C21",
+  "silhouette": "shield",
+  "motif": "M27 45q10 0 10-9h46q0 9 10 9v23q-10 0-10 9H37q0-9-10-9z M72 36v41 M48 44l5 9 10 1-7 7 2 10-10-5-9 5 2-10-7-7 10-1z"
+}

@@ -1,0 +1,10 @@
+{
+  "milestone": 200,
+  "name": "sapphire",
+  "primary": "#78C9FF",
+  "shine": "#D2F1FF",
+  "shadow": "#2B67B6",
+  "field": "#132E53",
+  "silhouette": "diamond",
+  "motif": "M60 25l28 27-28 35-28-35z M32 52h56 M60 25L45 52l15 35 15-35z M45 52h30 M60 25v62"
+}

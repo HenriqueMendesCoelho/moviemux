@@ -1,0 +1,10 @@
+{
+  "milestone": 90,
+  "name": "trophy",
+  "primary": "#F4CA62",
+  "shine": "#FFF6C4",
+  "shadow": "#A36B21",
+  "field": "#533A19",
+  "silhouette": "crest",
+  "motif": "M42 29h36v23q0 24-18 24T42 52z M42 37H27v12q0 17 18 17m33-29h15v12q0 17-18 17 M60 76v12m-15 0h30 M60 38l4 7 8 1-6 6 2 8-8-4-8 4 2-8-6-6 8-1z"
+}

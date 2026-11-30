@@ -1,27 +1,53 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useProgressionStore } from '../utils/progressionStore';
-import { badgeArtwork } from '../utils/badgeArtwork';
-import { formatXp, progressRatio } from '../utils/progressionContract';
+import { loadBadgeArtwork, type BadgeArtwork } from '../utils/badgeArtwork';
+import { useUserStore } from '~/core/stores/UserStore';
+import { formatXp, milestones, progressRatio, type Milestone } from '../utils/progressionContract';
 import LevelBadge from './LevelBadge.vue';
 import LegacyMedal from './LegacyMedal.vue';
+import MysteryLevelBadge from './MysteryLevelBadge.vue';
 
 const { t, locale } = useI18n();
 const store = useProgressionStore();
+const session = useUserStore();
+const artwork = shallowRef<Partial<Record<Milestone, BadgeArtwork>>>({});
+let artworkRequest = 0;
 const progress = computed(() => store.data);
 const percent = computed(() => (progress.value ? progressRatio(progress.value) : 0));
 const earnedCount = computed(
-  () => badgeArtwork.filter((badge) => badge.milestone <= (progress.value?.level ?? 1)).length,
+  () => milestones.filter((level) => level <= (progress.value?.level ?? 1)).length,
 );
-const nextBadge = computed(() =>
-  badgeArtwork.find((badge) => badge.milestone > (progress.value?.level ?? 1)),
-);
+const nextBadge = computed(() => milestones.find((level) => level > (progress.value?.level ?? 1)));
 const fmt = (value: string) => formatXp(value, locale.value);
 const levelNumber = (level: number) => new Intl.NumberFormat(locale.value).format(level);
-const currentBadge = computed(() =>
-  badgeArtwork.find((badge) => badge.milestone === progress.value?.highest_level_badge),
+const currentBadge = computed(() => {
+  const level = progress.value?.highest_level_badge;
+  return level ? artwork.value[level] : undefined;
+});
+watch(
+  [() => progress.value?.level, () => session.user.generation],
+  ([level, generation], old) => {
+    const request = ++artworkRequest;
+    const previous = old?.[1] === generation ? artwork.value : {};
+    const earned = level === undefined ? [] : milestones.filter((threshold) => threshold <= level);
+    artwork.value = Object.fromEntries(
+      earned.flatMap((threshold) =>
+        previous[threshold] ? [[threshold, previous[threshold]]] : [],
+      ),
+    );
+    for (const threshold of earned) {
+      if (artwork.value[threshold]) continue;
+      void loadBadgeArtwork(threshold).then((asset) => {
+        if (!asset || request !== artworkRequest) return;
+        artwork.value = { ...artwork.value, [threshold]: asset };
+      });
+    }
+  },
+  { immediate: true, flush: 'sync' },
 );
+onBeforeUnmount(() => artworkRequest++);
 onMounted(() => void store.load());
 </script>
 
@@ -173,7 +199,7 @@ onMounted(() => void store.load());
             <p class="mm-muted tw:text-xs tw:mb-0 tw:mt-0">{{ t('progression.badgesEarned') }}</p>
             <p class="tw:mt-1 tw:text-lg tw:font-extrabold tw:tabular-nums tw:mb-0">
               {{ earnedCount }}
-              <span class="mm-muted tw:text-sm tw:font-normal">/ {{ badgeArtwork.length }}</span>
+              <span class="mm-muted tw:text-sm tw:font-normal">/ {{ milestones.length }}</span>
             </p>
           </div>
           <div class="tw:col-span-2 tw:sm:col-span-1">
@@ -182,7 +208,7 @@ onMounted(() => void store.load());
               v-if="nextBadge"
               class="tw:mt-1 tw:text-lg tw:font-extrabold tw:tabular-nums tw:mb-0"
             >
-              {{ t('progression.level', { level: levelNumber(nextBadge.milestone) }) }}
+              {{ t('progression.level', { level: levelNumber(nextBadge) }) }}
             </p>
             <p v-else class="tw:mt-1 tw:text-sm tw:font-bold tw:mb-0">
               {{ t('progression.allEarned') }}
@@ -204,33 +230,39 @@ onMounted(() => void store.load());
             </p>
           </div>
           <span class="mm-muted tw:text-xs tw:font-semibold tw:tabular-nums"
-            >{{ earnedCount }}/{{ badgeArtwork.length }}</span
+            >{{ earnedCount }}/{{ milestones.length }}</span
           >
         </div>
         <ul
           class="tw:m-0 tw:grid tw:list-none tw:grid-cols-2 tw:gap-2 tw:p-0 tw:min-[420px]:grid-cols-3 tw:sm:grid-cols-4 tw:md:grid-cols-5 tw:lg:grid-cols-6 tw:xl:grid-cols-7"
         >
           <li
-            v-for="badge in badgeArtwork"
-            :key="badge.milestone"
+            v-for="milestone in milestones"
+            :key="milestone"
             class="xp-badge tw:flex tw:min-w-0 tw:flex-col tw:items-center tw:justify-start tw:rounded-xl tw:border tw:p-2.5 tw:text-center tw:sm:p-3"
-            :class="badge.milestone <= progress.level ? 'xp-earned' : 'xp-locked'"
+            :class="milestone <= progress.level ? 'xp-earned' : 'xp-locked'"
           >
-            <LevelBadge :artwork="badge" :earned="badge.milestone <= progress.level" />
+            <LevelBadge
+              v-if="milestone <= progress.level && artwork[milestone]"
+              :artwork="artwork[milestone]!"
+              :earned="true"
+            />
+            <MysteryLevelBadge v-else />
             <p
-              class="tw:mt-1 tw:w-full tw:break-words tw:text-sm tw:font-bold tw:leading-tight tw:mb-0"
+              v-if="milestone <= progress.level && artwork[milestone]"
+              class="xp-badge-name tw:mt-1 tw:w-full tw:break-words tw:text-sm tw:font-bold tw:leading-tight tw:mb-0"
             >
-              {{ t('progression.badges.' + badge.name) }}
+              {{ t('progression.badges.' + artwork[milestone]!.name) }}
             </p>
             <p class="mm-muted tw:mt-1 tw:text-xs tw:tabular-nums tw:mb-0">
-              {{ t('progression.level', { level: levelNumber(badge.milestone) }) }}
+              {{ t('progression.level', { level: levelNumber(milestone) }) }}
             </p>
             <span
-              :class="badge.milestone <= progress.level ? 'xp-success' : 'mm-muted'"
+              :class="milestone <= progress.level ? 'xp-success' : 'mm-muted'"
               class="tw:mt-1.5 tw:flex tw:items-center tw:gap-1 tw:text-[.65rem] tw:font-semibold"
             >
               <svg
-                v-if="badge.milestone <= progress.level"
+                v-if="milestone <= progress.level"
                 viewBox="0 0 16 16"
                 class="tw:h-3 tw:w-3"
                 aria-hidden="true"
@@ -252,11 +284,7 @@ onMounted(() => void store.load());
                 <rect x="4" y="7" width="8" height="7" rx="1.5" />
                 <path d="M5.5 7V4a2.5 2.5 0 0 1 5 0v3" />
               </svg>
-              {{
-                badge.milestone <= progress.level
-                  ? t('progression.earned')
-                  : t('progression.locked')
-              }}
+              {{ milestone <= progress.level ? t('progression.earned') : t('progression.locked') }}
             </span>
           </li>
         </ul>
