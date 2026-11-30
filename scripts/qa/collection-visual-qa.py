@@ -146,12 +146,17 @@ def assert_glass(locator):
 
 def assert_tailwind_layout(page):
     container = page.locator(".mm-container.tw\\:min-w-0").first
+    path = urlparse(page.url).path
+    scoped_route = path.startswith("/movies/collections/") and "/films/" in path
+    if scoped_route:
+        assert container.count(), "Missing compiled scoped collection container"
     if container.count():
         layout = container.evaluate("""el => {
           const s = getComputedStyle(el);
-          return { maxWidth: s.maxWidth, minWidth: s.minWidth, padding: s.padding, filmDetail: el.classList.contains("mm-film-detail") };
+          return { maxWidth: s.maxWidth, minWidth: s.minWidth, padding: s.padding, legacyFilm: el.classList.contains("mm-film-detail"), scopedFilm: el.classList.contains("mm-scoped-film") };
         }""")
-        expected_max = "1120px" if layout["filmDetail"] else "1600px"
+        assert layout["scopedFilm"] == scoped_route, f"Unexpected collection detail context on {path}: {layout}"
+        expected_max = "1120px" if layout["scopedFilm"] or layout["legacyFilm"] else "1600px"
         assert layout["maxWidth"] == expected_max and layout["minWidth"] == "0px", layout
     panels = page.locator(".mm-glass-panel:visible")
     if panels.count():
