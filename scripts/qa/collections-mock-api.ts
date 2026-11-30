@@ -21,6 +21,8 @@ const pageDelay = Math.max(0, Math.min(5000, Number(process.env.QA_PAGE_DELAY_MS
 const summaryDelay = Math.max(0, Math.min(5000, Number(process.env.QA_SUMMARY_DELAY_MS) || 0));
 const providerDelay = Math.max(0, Math.min(5000, Number(process.env.QA_PROVIDER_DELAY_MS) || 0));
 const staticRequests = new Map<string, number>();
+const realtimeRequests = new Map<string, number>();
+const realtimeFixtures = process.env.QA_REALTIME_ONLY === 'true';
 const creditsDelay = Math.max(0, Math.min(5000, Number(process.env.QA_CREDITS_DELAY_MS) || 0));
 const ratingCount = Math.max(
   1,
@@ -300,6 +302,17 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url || '/', origin);
   const path = url.pathname;
   if (
+    realtimeFixtures &&
+    req.method === 'GET' &&
+    (path.startsWith('/rankings/') || path.startsWith('/movies/collections/'))
+  )
+    realtimeRequests.set(path, (realtimeRequests.get(path) || 0) + 1);
+  if (realtimeFixtures && path === '/qa/realtime-metrics' && req.method === 'GET') {
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify(Object.fromEntries(realtimeRequests)));
+    return;
+  }
+  if (
     req.method === 'GET' &&
     pageDelay &&
     (/^\/movie\/movie-\d+$/.test(path) ||
@@ -508,6 +521,18 @@ const server = createServer(async (req, res) => {
             : respond(404, { code: 'ranking.not_found' });
       } else if (parts[0] === 'shared') return respond(404, { code: 'ranking.not_found' });
     }
+  }
+  if (realtimeFixtures && path === '/qa/realtime-score' && req.method === 'POST') {
+    const score = Number(body.score);
+    if (!Number.isInteger(score) || score < 0 || score > 10) {
+      res.statusCode = 400;
+      res.end();
+      return;
+    }
+    scores.set(qaId(501), score);
+    res.statusCode = 204;
+    res.end();
+    return;
   }
   let data: unknown = {};
   if (path === '/qa/progression-metrics') {
