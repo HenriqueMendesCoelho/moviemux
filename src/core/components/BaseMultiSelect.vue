@@ -38,7 +38,7 @@
       <section
         v-if="open"
         :id="`${id}-panel`"
-        class="mm-multiselect-panel"
+        class="mm-multiselect-panel mm-popup-surface"
         :class="{ 'mm-multiselect-right': alignRight, 'mm-multiselect-above': openAbove }"
         :style="{ maxHeight: `${panelHeight}px` }"
         role="dialog"
@@ -204,7 +204,7 @@ async function show() {
   query.value = '';
   activeIndex.value = 0;
   await nextTick();
-  if (open.value) searchInput.value?.focus();
+  if (open.value) searchInput.value?.focus({ preventScroll: true });
 }
 function toggle() {
   if (open.value) close(false);
@@ -212,7 +212,7 @@ function toggle() {
 }
 function close(restore: boolean) {
   open.value = false;
-  if (restore) trigger.value?.focus();
+  if (restore) trigger.value?.focus({ preventScroll: true });
 }
 function select(value: number) {
   model.value = model.value.includes(value)
@@ -239,11 +239,15 @@ function positionPanel() {
   const rect = root.value?.getBoundingClientRect();
   if (!rect) return;
   const viewport = window.visualViewport;
-  const top = viewport?.offsetTop || 0;
-  const bottom = top + (viewport?.height || window.innerHeight);
+  const viewportTop = viewport?.offsetTop || 0;
+  const viewportBottom = viewportTop + (viewport?.height || window.innerHeight);
+  const modal = root.value?.closest('dialog[open]')?.getBoundingClientRect();
+  const top = modal ? Math.max(viewportTop, modal.top) : viewportTop;
+  const bottom = modal ? Math.min(viewportBottom, modal.bottom) : viewportBottom;
   const below = Math.max(0, bottom - rect.bottom - 16);
   const above = Math.max(0, rect.top - top - 16);
-  alignRight.value = rect.left + 300 > window.innerWidth - 16;
+  alignRight.value =
+    rect.left + 300 > Math.min(window.innerWidth, modal?.right ?? window.innerWidth) - 16;
   openAbove.value = below < 240 && above > below;
   panelHeight.value = Math.min(380, openAbove.value ? above : below);
 }
@@ -334,7 +338,6 @@ onBeforeUnmount(detach);
   padding: 0.5rem;
   border: 1px solid var(--mm-border);
   border-radius: 14px;
-  background: var(--mm-overlay-bg, var(--mm-surface));
   box-shadow: 0 14px 40px #0003;
   display: flex;
   flex-direction: column;
@@ -444,14 +447,11 @@ onBeforeUnmount(detach);
 }
 .mm-select-panel-enter-active,
 .mm-select-panel-leave-active {
-  transition:
-    opacity 0.14s,
-    transform 0.14s;
+  transition: transform 120ms ease;
 }
 .mm-select-panel-enter-from,
 .mm-select-panel-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
+  transform: translateY(-3px);
 }
 @media (prefers-reduced-motion: reduce) {
   .mm-select-panel-enter-active,

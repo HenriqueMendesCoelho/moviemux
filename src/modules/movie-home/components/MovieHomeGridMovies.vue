@@ -48,7 +48,12 @@
         >
           <BaseIcon name="search" />
         </button>
-        <ul v-if="showMenu" id="library-suggestions" class="mm-suggestions" role="listbox">
+        <ul
+          v-if="showMenu"
+          id="library-suggestions"
+          class="mm-suggestions mm-popup-surface"
+          role="listbox"
+        >
           <li
             v-for="(movie, index) in moviesWhenTyping"
             :key="movie.id"
@@ -438,7 +443,6 @@ async function searchFromIndexMenu() {
   z-index: 30;
   list-style: none;
   padding: 8px;
-  background: var(--grey-dark2);
   border: 1px solid var(--grey-mid2);
   border-radius: 12px;
   max-height: 280px;

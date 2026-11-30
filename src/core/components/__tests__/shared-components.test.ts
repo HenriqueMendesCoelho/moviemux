@@ -215,11 +215,15 @@ describe('shared interaction contracts', () => {
   });
 });
 
-it('opts informational summary into glass without changing default opaque modals', () => {
+it('uses glass on all application modals with explicit dense and opaque variants', () => {
   const normal = mount(BaseModal, { props: { modelValue: false } });
-  const glass = mount(BaseModal, { props: { modelValue: false, glass: true } });
-  expect(normal.find('dialog').classes()).not.toContain('mm-modal-glass');
-  expect(glass.find('dialog').classes()).toContain('mm-modal-glass');
+  const dense = mount(BaseModal, { props: { modelValue: false, strong: true } });
+  const opaque = mount(BaseModal, { props: { modelValue: false, glass: false } });
+  expect(normal.find('dialog').classes()).toContain('mm-modal-glass');
+  expect(dense.find('dialog').classes()).toContain('mm-modal-glass');
+  expect(dense.find('dialog').classes()).toContain('mm-modal-strong');
+  expect(opaque.find('dialog').classes()).not.toContain('mm-modal-glass');
   normal.unmount();
-  glass.unmount();
+  dense.unmount();
+  opaque.unmount();
 });

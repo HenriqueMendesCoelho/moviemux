@@ -1,7 +1,7 @@
 <template>
   <details ref="disclosure" class="mm-list-info" @toggle="syncListeners">
     <summary ref="trigger">{{ t('library.aboutList') }}</summary>
-    <dl>
+    <dl class="mm-popup-surface">
       <dt>{{ t('library.createdBy') }}</dt>
       <dd>{{ watchlist.user.name }}</dd>
       <dt>{{ t('library.movies') }}</dt>
@@ -51,7 +51,7 @@ function dismiss(restoreFocus = false) {
   if (!disclosure.value?.open) return;
   disclosure.value.open = false;
   removeListeners();
-  if (restoreFocus) trigger.value?.focus();
+  if (restoreFocus) trigger.value?.focus({ preventScroll: true });
 }
 function isInside(target: EventTarget | null) {
   return target instanceof Node && !!disclosure.value?.contains(target);
@@ -79,9 +79,26 @@ onBeforeUnmount(removeListeners);
 }
 .mm-list-info summary {
   cursor: pointer;
+  color: var(--mm-text);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--mm-border);
+  border-radius: var(--mm-control-radius);
+  list-style: none;
+  background: var(--mm-control-bg);
+}
+.mm-list-info summary::-webkit-details-marker {
+  display: none;
+}
+.mm-list-info summary::after {
+  content: '⌄';
   color: var(--mm-muted);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+}
+.mm-list-info[open] summary::after {
+  transform: rotate(180deg);
 }
 dl {
   display: grid;
@@ -95,7 +112,6 @@ dl {
   border: 1px solid var(--mm-border);
   box-shadow: 0 12px 24px #0002;
   padding: 16px;
-  background: var(--grey-dark2);
   border-radius: 12px;
 }
 dt {

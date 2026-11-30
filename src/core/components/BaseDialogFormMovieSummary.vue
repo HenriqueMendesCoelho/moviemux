@@ -80,6 +80,8 @@ defineExpose({ loadMovie: () => summary.value?.getMovie() });
 }
 .mm-summary-dialog :deep(.mm-modal-header) {
   flex-shrink: 0;
+  position: relative;
+  z-index: 2;
   margin-bottom: 1rem;
 }
 .mm-summary-dialog :deep(.mm-summary-stage) {
