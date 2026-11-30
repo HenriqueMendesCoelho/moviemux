@@ -87,22 +87,36 @@ def install_navigation_probe(page):
       });
     }""")
 
-def verify_navigation_count(page, expected, stage, prefix, observed, before_state=None):
+def verify_navigation_count(page, expected, stage, prefix, observed, before_state=None, expected_receipts=None):
     actual = metric()
-    if actual != expected:
+    posts = sum(item["phase"] == "request" for item in observed)
+    receipts = sum(item["phase"] == "response" and item["status"] == 200 for item in observed)
+    receipt_mismatch = expected_receipts is not None and (posts != expected_receipts or receipts != expected_receipts)
+    if actual != expected or receipt_mismatch:
         try:
             current = navigation_snapshot(page)
         except Exception:
             current = {"snapshotUnavailable": True}
         facts = {
             "stage": stage, "expected": expected, "actual": actual,
+            "expectedReceipts": expected_receipts, "posts": posts, "successfulReceipts": receipts,
             "before": before_state, "after": current,
             "progressionPosts": observed[:20],
         }
         results.append({"failed": True, **facts})
         print(json.dumps(facts, ensure_ascii=False), flush=True)
         capture(page, prefix + "-navigation-failure.png")
-        raise AssertionError(f"{stage}: expected {expected} progression writes, got {actual}")
+        raise AssertionError(f"{stage}: expected {expected} progression writes, got {actual}; successful receipts {receipts}")
+
+def wait_for_navigation_receipts(page, expected, expected_receipts, stage, prefix, observed, before_state):
+    # Sync Playwright dispatches intercepted request callbacks while its API
+    # runs. Python time.sleep blocks them, so keep this wait browser-aware.
+    for _ in range(50):
+        receipts = sum(item["phase"] == "response" and item["status"] == 200 for item in observed)
+        if metric() == expected and receipts == expected_receipts:
+            break
+        page.wait_for_timeout(100)
+    verify_navigation_count(page, expected, stage, prefix, observed, before_state, expected_receipts)
 
 def assert_geometry(page, width):
     dims = page.evaluate("""() => ({
@@ -183,27 +197,21 @@ try:
                     # Initial URL and reload are read-only. Only a subsequent
                     # real hydrated router transition earns semantic XP.
                     page.wait_for_timeout(250)
-                    verify_navigation_count(page, before, "Initial hydration must not award XP", prefix, observed)
+                    verify_navigation_count(page, before, "Initial hydration must not award XP", prefix, observed, expected_receipts=0)
                     response = page.reload(wait_until="domcontentloaded")
                     assert response and response.ok
                     expect(progress).to_be_visible()
                     page.wait_for_timeout(250)
-                    verify_navigation_count(page, before, "Reload must not award XP", prefix, observed)
+                    verify_navigation_count(page, before, "Reload must not award XP", prefix, observed, expected_receipts=0)
                     install_navigation_probe(page)
                     before_transition = navigation_snapshot(page)
                     page.locator('a[href="/movie/discover"]:visible').first.click()
                     page.wait_for_url("**/movie/discover")
-                    for _ in range(50):
-                        if metric() == before + 1: break
-                        time.sleep(.1)
-                    verify_navigation_count(page, before + 1, "Expected one deliberate Discover transition", prefix, observed, before_transition)
+                    wait_for_navigation_receipts(page, before + 1, 1, "Expected one deliberate Discover transition", prefix, observed, before_transition)
                     page.go_back(wait_until="domcontentloaded")
                     page.wait_for_url("**/profile")
                     expect(progress).to_be_visible()
-                    for _ in range(50):
-                        if metric() == before + 2: break
-                        time.sleep(.1)
-                    verify_navigation_count(page, before + 2, "Expected one deliberate return to Profile", prefix, observed, before_transition)
+                    wait_for_navigation_receipts(page, before + 2, 2, "Expected one deliberate return to Profile", prefix, observed, before_transition)
                     after = metric()
                     page.get_by_role("button", name=account["myDetails"], exact=True).click()
                     expect(page.locator(".mm-user-stats")).to_be_visible()
@@ -211,7 +219,7 @@ try:
                     expect(progress).to_be_visible()
                     page.get_by_role("button", name=messages["title"], exact=True).focus()
                     page.wait_for_timeout(250)
-                    verify_navigation_count(page, after, "Tab changes/focus must not create navigation awards", prefix, observed, before_transition)
+                    verify_navigation_count(page, after, "Tab changes/focus must not create navigation awards", prefix, observed, before_transition, expected_receipts=2)
                     capture(page, prefix+"-profile.png")
                     dims = assert_geometry(page, width)
                     tabs = page.locator(".mm-account-tabs button").evaluate_all("""buttons =>
