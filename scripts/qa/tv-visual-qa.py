@@ -72,7 +72,7 @@ try:
                     page.get_by_role('button',name=l['reveal'],exact=True).click()
                     confirm=json.loads((ROOT/'i18n'/'locales'/locale/'components.json').read_text())['confirm']
                     page.get_by_role('button',name=confirm,exact=True).click()
-                    peer_row=page.locator('span').filter(has_text='Colega de QA').filter(has=page.locator('.mm-identity-badge-art')).last
+                    peer_row=page.locator('.mm-tv-review-identity').filter(has_text='Colega de QA')
                     expect(peer_row).to_be_visible()
                     expect(peer_row.locator('.mm-identity-badge-art')).to_have_count(1)
                     shot(page,locale,theme,width,'revealed-episode')

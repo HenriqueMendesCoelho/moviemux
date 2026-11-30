@@ -731,8 +731,13 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
               :key="i"
               class="tw:flex tw:justify-between tw:rounded-lg tw:bg-sky-500/5 tw:p-3"
             >
-              <span>{{ r.display_name }}</span
-              ><strong>{{ r.score }}</strong>
+              <span
+                class="mm-tv-review-identity tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-1"
+              >
+                <span class="tw:min-w-0 tw:break-words">{{ r.display_name }}</span>
+                <AccountIdentityBadges :badge="r.progression_badge" />
+              </span>
+              <strong class="tw:shrink-0">{{ r.score }}</strong>
             </div></template
           >
           <template v-else
