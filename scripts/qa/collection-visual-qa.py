@@ -337,13 +337,18 @@ def scroll_to_fab(page):
 
 def focus_style(locator):
     return locator.evaluate("""el => {
+      const visible = el.matches(':focus-visible');
       const s = getComputedStyle(el);
-      return { visible: el.matches(':focus-visible'), width: parseFloat(s.outlineWidth),
+      return { visible, width: parseFloat(s.outlineWidth),
                style: s.outlineStyle, offset: parseFloat(s.outlineOffset), color: s.outlineColor };
     }""")
 
 
 def assert_compact_keyboard_focus(locator):
+    # DOM focus can resolve before the newly focused element paints authored CSS.
+    expect(locator).to_have_css("outline-width", "1px")
+    expect(locator).to_have_css("outline-offset", "1px")
+    expect(locator).to_have_css("outline-style", "solid")
     focus = focus_style(locator)
     assert focus["visible"] and focus["width"] == 1 and focus["style"] == "solid" and focus["offset"] == 1, focus
 
@@ -408,6 +413,8 @@ def exercise_fab(page, locale, theme, width):
     assert_compact_keyboard_focus(back_top)
     if width == 1440 and locale == "pt-BR":
         page.emulate_media(forced_colors="active")
+        expect(back_top).to_have_css("outline-width", "2px")
+        expect(back_top).to_have_css("outline-style", "solid")
         forced = focus_style(back_top)
         assert forced["visible"] and forced["width"] == 2 and forced["style"] == "solid", forced
         fallback = panel.evaluate("""el => {
