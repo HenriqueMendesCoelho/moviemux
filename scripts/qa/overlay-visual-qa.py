@@ -223,12 +223,15 @@ try:
 
                 # Watchlist create/rename and information popups.
                 page.goto(ORIGIN+"/movie/watchlist",wait_until="domcontentloaded")
+                expect(page.locator(".mm-list-card").first).to_be_visible()
+                settle(page)
                 page.get_by_role("button",name=labels["library"]["createListAction"],exact=True).click()
                 dialog=page.locator("dialog.mm-modal[open]")
                 glass(page,dialog,theme,width,"watchlist-create")
                 close(page,dialog)
                 page.goto(ORIGIN+"/movie/watchlist/list-1",wait_until="domcontentloaded")
                 expect(page.locator(".mm-rename-trigger")).to_be_enabled()
+                settle(page)
                 page.locator(".mm-rename-trigger").click()
                 dialog=page.locator("dialog.mm-modal[open]")
                 glass(page,dialog,theme,width,"watchlist-rename")
