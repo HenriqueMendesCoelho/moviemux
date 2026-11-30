@@ -37,7 +37,7 @@ export interface Member {
 export interface Series {
   tmdb_id: number;
   name: string;
-  original_name: string;
+  original_name: string | null;
   poster_path: string | null;
   backdrop_path: string | null;
   first_air_date: string | null;

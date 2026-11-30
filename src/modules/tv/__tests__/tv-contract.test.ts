@@ -11,6 +11,24 @@ describe('private TV transport', () => {
     expect(tvOperation('/movies/collections/' + c, 'GET')).toBeNull();
     expect(tvOperation('/tv/collections/' + c + '/public', 'GET')).toBeNull();
   });
+  it('preserves nullable optional TV metadata from the typed provider', () => {
+    const item = {
+      tmdb_id: 9100001,
+      name: 'Fixture',
+      original_name: null,
+      poster_path: '/fixture.jpg',
+      backdrop_path: null,
+      first_air_date: null,
+    };
+    expect(
+      tvResponse(tvOperation('/tv/catalog/search', 'GET')!, 200, {
+        page: 1,
+        total_pages: 1,
+        items: [item],
+      }),
+    ).toEqual({ page: 1, total_pages: 1, items: [item] });
+    expect(tvBody('add', '{"tmdb_id":9007199254740991}')).toBe('{"tmdb_id":9007199254740991}');
+  });
   it('keeps zero distinct and accepts only the documented command', () => {
     expect(tvBody('rate', '{"score":0}')).toBe('{"score":0}');
     expect(() => tvBody('rate', '{"score":11}')).toThrow();

@@ -34,8 +34,8 @@ type Op =
   | 'reveal';
 const routes: Array<[string, string, Op, number]> = [
   ['GET', T + '/search', 'search', 200],
-  ['GET', T + '/[1-9][0-9]{0,9}', 'catalog', 200],
-  ['GET', T + '/[1-9][0-9]{0,9}/seasons/(?:0|[1-9][0-9]{0,8})', 'catalogSeason', 200],
+  ['GET', T + '/[1-9][0-9]{0,15}', 'catalog', 200],
+  ['GET', T + '/[1-9][0-9]{0,15}/seasons/(?:0|[1-9][0-9]{0,8})', 'catalogSeason', 200],
   ['GET', C, 'directory', 200],
   ['POST', C, 'create', 200],
   ['GET', C + '/invitations/incoming', 'inbox', 200],
@@ -125,6 +125,7 @@ const num = (v: unknown, min = 0, max = 2147483647) => {
     throw new Error('Invalid number');
   return v;
 };
+const providerId = (v: unknown) => num(v, 1, Number.MAX_SAFE_INTEGER);
 const flag = (v: unknown) => {
   if (typeof v !== 'boolean') throw new Error('Invalid flag');
   return v;
@@ -182,7 +183,7 @@ export function tvBody(op: Op, raw: string): string | undefined {
       break;
     case 'add':
       exact(v, ['tmdb_id']);
-      num(v.tmdb_id, 1);
+      providerId(v.tmdb_id);
       break;
     case 'rate':
       exact(v, ['score']);
@@ -208,9 +209,9 @@ function collection(input: unknown) {
 function series(input: unknown) {
   const v = record(input);
   return {
-    tmdb_id: num(v.tmdb_id, 1),
+    tmdb_id: providerId(v.tmdb_id),
     name: str(v.name),
-    original_name: str(v.original_name),
+    original_name: nullable(v.original_name, str),
     poster_path: nullable(v.poster_path, image),
     backdrop_path: nullable(v.backdrop_path, image),
     first_air_date: nullable(v.first_air_date, date),
@@ -302,7 +303,7 @@ export function tvResponse(
         seasons: array(v.seasons, 200, (x) => {
           const s = record(x);
           return {
-            tmdb_id: num(s.tmdb_id, 1),
+            tmdb_id: providerId(s.tmdb_id),
             season_number: num(s.season_number),
             episode_count: nullable(s.episode_count, num),
           };
@@ -312,12 +313,12 @@ export function tvResponse(
     case 'catalogSeason': {
       const v = record(input);
       return {
-        tmdb_id: num(v.tmdb_id, 1),
+        tmdb_id: providerId(v.tmdb_id),
         season_number: num(v.season_number),
         episodes: array(v.episodes, 500, (x) => {
           const e = record(x);
           return {
-            tmdb_id: num(e.tmdb_id, 1),
+            tmdb_id: providerId(e.tmdb_id),
             episode_number: num(e.episode_number),
             air_date: nullable(e.air_date, date),
             runtime: nullable(e.runtime, num),
@@ -339,7 +340,7 @@ export function tvResponse(
         const v = record(x);
         return {
           season_id: id(v.season_id),
-          tmdb_id: num(v.tmdb_id, 1),
+          tmdb_id: providerId(v.tmdb_id),
           season_number: num(v.season_number),
           episode_count: nullable(v.episode_count, num),
           synced: flag(v.synced),
