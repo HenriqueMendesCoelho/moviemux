@@ -184,6 +184,32 @@ const qaCollections = [
   },
 ];
 // Detail-only fixtures for independent permission combinations; directory stays unchanged.
+const membershipFixtures = process.env.QA_MEMBERSHIP_ONLY === 'true';
+const initialShare = 'A'.repeat(43);
+let shareToken = initialShare;
+let shareGeneration = 0;
+const memberAdmissions = new Set<string>();
+const waiting = new Map<
+  string,
+  { request_id: string; display_name: string; requested_at: string }
+>();
+function resetMembershipFixture() {
+  qaCollections[0]!.visibility = 'PRIVATE';
+  qaCollections[0]!.admission = 'APPROVAL';
+  qaCollections[0]!.can_share_open_link = false;
+  qaCollections[1]!.visibility = 'PUBLIC';
+  qaCollections[1]!.admission = 'OPEN';
+  shareToken = initialShare;
+  shareGeneration = 0;
+  memberAdmissions.clear();
+  waiting.clear();
+  waiting.set('alex@ssr.test', {
+    request_id: qaId(8100),
+    display_name: 'Alex · demonstração',
+    requested_at: now,
+  });
+}
+if (membershipFixtures) resetMembershipFixture();
 const qaFabCollections = [
   {
     ranking_id: '33333333-3333-4333-8333-333333333333',
@@ -323,6 +349,153 @@ const server = createServer(async (req, res) => {
       body = JSON.parse(raw);
     } catch {
       body = Object.fromEntries(new URLSearchParams(raw));
+    }
+  }
+  if (membershipFixtures) {
+    const respond = (status: number, data?: unknown) => {
+      res.statusCode = status;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(data === undefined ? undefined : JSON.stringify(data));
+    };
+    if (path === '/__qa/membership/reset' && req.method === 'POST') {
+      resetMembershipFixture();
+      return respond(204);
+    }
+    const owner = qaCollections[0]!;
+    let actor = '';
+    try {
+      const jwt = String(req.headers.authorization || '').replace(/^Bearer /i, '');
+      actor = JSON.parse(Buffer.from(jwt.split('.')[1] || '', 'base64url').toString()).sub || '';
+    } catch {
+      /* anonymous fixture request */
+    }
+    const sharedHeader =
+      req.headers['x-moviemux-share'] === shareToken && owner.visibility === 'UNLISTED';
+    const pubRoot = '/public/movies/collections';
+    if (path === pubRoot) {
+      const q = String(url.searchParams.get('q') || '').toLowerCase();
+      return respond(200, {
+        items: qaCollections
+          .filter((x) => x.visibility === 'PUBLIC' && x.name.toLowerCase().includes(q))
+          .map((x) => ({ ranking_id: x.ranking_id, ranking_name: x.name })),
+        next_cursor: null,
+      });
+    }
+    if (path.startsWith(pubRoot + '/')) {
+      const parts = path.slice(pubRoot.length + 1).split('/');
+      const current =
+        parts[0] === 'shared' && sharedHeader
+          ? owner
+          : qaCollections.find((x) => x.ranking_id === parts[0] && x.visibility === 'PUBLIC');
+      if (!current) return respond(404, { code: 'ranking.not_found' });
+      if (parts[1] === 'entries')
+        return respond(200, {
+          items: qaCards
+            .slice(0, 5)
+            .map((x) => ({ entry_id: x.entry_id, title: x.portuguese_title, total: 27, votes: 3 })),
+          next_cursor: null,
+        });
+      return respond(200, { ranking_id: current.ranking_id, ranking_name: current.name });
+    }
+    const root = '/movies/collections/';
+    if (path.startsWith(root)) {
+      const parts = path.slice(root.length).split('/');
+      const current =
+        parts[0] === 'shared' && sharedHeader
+          ? owner
+          : qaCollections.find((x) => x.ranking_id === parts[0]);
+      if (current) {
+        const ownerActor = actor === 'demo@moviemux.test';
+        const membershipKey = current.ranking_id + ':' + actor;
+        const member = ownerActor || memberAdmissions.has(membershipKey);
+        const pending = current === owner && waiting.has(actor);
+        const allowed =
+          member ||
+          parts[0] === 'shared' ||
+          (current.visibility !== 'UNLISTED' && current.admission !== 'INVITATION');
+        if (parts[1] === 'admission' && req.method === 'GET')
+          return allowed
+            ? respond(200, {
+                admission: current.admission,
+                state: member ? 'MEMBER' : pending ? 'PENDING' : 'NONE',
+              })
+            : respond(404, { code: 'ranking.not_found' });
+        if (parts[1] === 'waitlist' && parts.length === 2 && req.method === 'POST') {
+          if (!allowed || current.admission !== 'APPROVAL')
+            return respond(404, { code: 'ranking.not_found' });
+          if (!waiting.has(actor))
+            waiting.set(actor, {
+              request_id: qaId(8110 + waiting.size),
+              display_name: 'Visitante · demonstração',
+              requested_at: now,
+            });
+          return respond(202);
+        }
+        if (parts[1] === 'join' && req.method === 'POST') {
+          if (!allowed || current.admission !== 'OPEN')
+            return respond(404, { code: 'ranking.not_found' });
+          memberAdmissions.add(membershipKey);
+          waiting.delete(actor);
+          return respond(204);
+        }
+        if (parts[1] === 'settings' && parts[2] === 'admission') {
+          if (!ownerActor) return respond(404, { code: 'ranking.not_found' });
+          if (req.method === 'PUT') {
+            current.admission = String(body.admission);
+            current.can_share_open_link = current.admission === 'OPEN';
+          }
+          return respond(200, {
+            admission: current.admission,
+            pending_count: current === owner ? waiting.size : 0,
+          });
+        }
+        if (parts[1] === 'waitlist' && req.method === 'GET')
+          return ownerActor
+            ? respond(200, current === owner ? [...waiting.values()] : [])
+            : respond(404, { code: 'ranking.not_found' });
+        if (parts[1] === 'waitlist' && parts.length === 4 && req.method === 'POST') {
+          if (!ownerActor) return respond(404, { code: 'ranking.not_found' });
+          const row = [...waiting].find(([, x]) => x.request_id === parts[2]);
+          if (!row) return respond(404, { code: 'ranking.not_found' });
+          if (parts[3] === 'approve') memberAdmissions.add(current.ranking_id + ':' + row[0]);
+          waiting.delete(row[0]);
+          return respond(204);
+        }
+        if (parts[1] === 'settings' && parts[2] === 'visibility' && ownerActor) {
+          if (req.method === 'PUT') current.visibility = String(body.visibility);
+          return respond(200, { visibility: current.visibility });
+        }
+        if (
+          parts[1] === 'settings' &&
+          parts[2] === 'share' &&
+          ownerActor &&
+          current.visibility === 'UNLISTED'
+        ) {
+          if (req.method === 'POST' && parts[3] === 'rotate')
+            shareToken = String.fromCharCode(66 + (shareGeneration++ % 20)).repeat(42) + 'A';
+          return respond(200, { token: shareToken });
+        }
+        if (
+          parts[1] === 'invitations' &&
+          parts[2] === 'email' &&
+          req.method === 'POST' &&
+          ownerActor
+        )
+          return respond(202);
+        if (parts.length === 1 && !member) return respond(404, { code: 'ranking.not_found' });
+        if (parts.length === 1 && !ownerActor)
+          return respond(200, {
+            ...current,
+            capabilities: ['READ'],
+            can_manage_settings: false,
+            can_share_open_link: false,
+            can_leave: true,
+          });
+        if (parts[1] === 'access')
+          return member
+            ? respond(200, { ranking_id: current.ranking_id, capabilities: ['READ'] })
+            : respond(404, { code: 'ranking.not_found' });
+      } else if (parts[0] === 'shared') return respond(404, { code: 'ranking.not_found' });
     }
   }
   let data: unknown = {};
