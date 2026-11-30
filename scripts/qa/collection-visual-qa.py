@@ -717,10 +717,21 @@ try:
                                         assert_pointer_focus(reviews.locator(".mm-select-trigger").first)
                                         overlay = reviews.get_by_role("listbox").evaluate(r"""el => {
                                           const style = getComputedStyle(el);
-                                          const color = style.backgroundColor;
-                                          return { color, opaque: /^rgb\(/.test(color) || /^rgba\([^)]*,\s*1\)$/.test(color) };
+                                          const rgba = color => color.match(/[\d.]+/g).map(Number);
+                                          const bg = rgba(style.backgroundColor), text = rgba(style.color), alpha = bg[3] ?? 1;
+                                          const lum = rgb => rgb.slice(0,3).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+                                              .reduce((sum,x,i)=>sum+x*[.2126,.7152,.0722][i],0);
+                                          const ratio = b => {const a=lum(text), l=lum(b);return (Math.max(a,l)+.05)/(Math.min(a,l)+.05)};
+                                          const contrast = Math.min(...[0,255].map(base=>ratio(bg.slice(0,3).map(x=>x*alpha+base*(1-alpha)))));
+                                          const rect = el.getBoundingClientRect();
+                                          const supported = CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)');
+                                          return {alpha, contrast, supported, blur: style.backdropFilter, webkit: style.getPropertyValue('-webkit-backdrop-filter'),
+                                              opacity: style.opacity, left:rect.left, right:rect.right, viewport:innerWidth};
                                         }""")
-                                        assert overlay["opaque"], f"Dropdown background allows text bleed: {overlay}"
+                                        assert 0.70 < overlay["alpha"] < 0.95 and overlay["opacity"] == "1", overlay
+                                        if overlay["supported"]:
+                                            assert "blur(" in overlay["blur"] + overlay["webkit"], overlay
+                                        assert overlay["contrast"] >= 4.5 and overlay["left"] >= -2 and overlay["right"] <= overlay["viewport"] + 2, overlay
                                         reviews.screenshot(path=str(OUT / f"{locale}-{theme}-{width}-{name}-table-sort.png"), animations="disabled")
                                         reviews.locator(".mm-select-trigger").first.press("Escape")
                                         expect(reviews.get_by_role("listbox")).not_to_be_visible()
