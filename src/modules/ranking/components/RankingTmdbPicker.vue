@@ -562,8 +562,12 @@ function poster(path: string | null) {
   .mm-tmdb-results li {
     grid-template-columns: 42px minmax(0, 1fr);
   }
-  .mm-tmdb-results li button {
+  .mm-tmdb-results li :is(button, a) {
     grid-column: 2;
+    min-height: 44px;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow-wrap: normal;
     justify-self: start;
   }
 }
