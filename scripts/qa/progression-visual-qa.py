@@ -126,7 +126,12 @@ try:
                     if width in (390,1440):
                         response=page.goto(ORIGIN+"/adm",wait_until="domcontentloaded")
                         assert response and response.ok
-                        page.get_by_role("button", name=account["allUsers"],exact=True).click()
+                        # SSR already paints the tabs; wait for the real Vue app before
+                        # clicking so a pre-hydration click is not mistaken for an app failure.
+                        page.wait_for_function("Boolean(document.querySelector('#__nuxt')?.__vue_app__)")
+                        all_users = page.get_by_role("button", name=account["allUsers"],exact=True)
+                        all_users.click()
+                        expect(all_users).to_have_attribute("aria-pressed", "true")
                         row=page.locator("table.mm-data-table tbody tr").last
                         expect(row).to_be_visible()
                         row.get_by_role("button", name=messages["manageLegacy"],exact=True).click()

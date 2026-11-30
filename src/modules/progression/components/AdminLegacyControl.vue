@@ -1,17 +1,33 @@
 <script setup lang="ts">
-import { ref, onBeforeUnmount } from 'vue';
+import { ref, watch, onBeforeUnmount } from 'vue';
+import { useUserStore } from '~/core/stores/UserStore';
 import { useI18n } from 'vue-i18n';
 import { ProgressionService } from '../services/ProgressionService';
 import LegacyMedal from './LegacyMedal.vue';
 const props = defineProps<{ accountId: string; accountName: string }>();
 const { t } = useI18n();
+const session = useUserStore();
 const expanded = ref(false);
 const loading = ref(false);
 const status = ref<boolean>();
 const error = ref(false);
 const success = ref(false);
+const confirmOpen = ref(false);
 let request = 0;
 onBeforeUnmount(() => request++);
+watch(
+  () => [session.user.generation, props.accountId],
+  () => {
+    request++;
+    expanded.value = false;
+    confirmOpen.value = false;
+    loading.value = false;
+    status.value = undefined;
+    error.value = false;
+    success.value = false;
+  },
+  { flush: 'sync' },
+);
 async function load() {
   const index = ++request;
   loading.value = true;
@@ -33,7 +49,6 @@ function toggle() {
   expanded.value = !expanded.value;
   if (expanded.value) void load();
 }
-const confirmOpen = ref(false);
 function beginChange() {
   if (status.value !== undefined && !loading.value) confirmOpen.value = true;
 }

@@ -70,6 +70,14 @@ onMounted(() => void store.load());
     </div>
     <template v-else>
       <div
+        v-if="store.error"
+        role="alert"
+        class="tw:mb-3 tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:rounded-lg tw:border tw:border-mm-border tw:p-3"
+      >
+        <p class="mm-muted tw:m-0 tw:text-sm">{{ t('progression.refreshFailed') }}</p>
+        <button class="mm-btn" @click="store.load">{{ t('progression.retry') }}</button>
+      </div>
+      <div
         class="xp-status-box tw:relative tw:rounded-2xl tw:border tw:border-violet-500/20 tw:bg-violet-500/[.045] tw:p-4 tw:sm:p-5"
       >
         <div
