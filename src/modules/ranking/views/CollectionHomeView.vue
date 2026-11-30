@@ -500,15 +500,34 @@ watch(locale, () => {
         /><span v-else>{{ t('catalog.collection') }}</span>
       </h1>
       <div class="mm-collection-actions">
-        <NuxtLink v-if="authorized" class="mm-button" :to="href + '/statistics'">
-          {{ t('library.statistics') }}
-        </NuxtLink>
-        <NuxtLink v-if="authorized" class="mm-button" :to="href + '/settings'">{{
-          t('rankingDetail.settings')
-        }}</NuxtLink>
-        <NuxtLink v-if="canAdd" class="mm-button mm-button-primary mm-home-add" :to="href + '/add'"
-          ><BaseIcon name="plus" /><span>{{ t('catalog.addMovie') }}</span></NuxtLink
+        <NuxtLink
+          v-if="authorized"
+          class="mm-button"
+          :to="href + '/statistics'"
+          :aria-label="t('library.statistics')"
         >
+          <span class="mm-action-full">{{ t('library.statistics') }}</span>
+          <span class="mm-action-short">{{ t('catalog.statisticsShort') }}</span>
+        </NuxtLink>
+        <NuxtLink
+          v-if="authorized"
+          class="mm-button"
+          :to="href + '/settings'"
+          :aria-label="t('rankingDetail.settings')"
+        >
+          <span class="mm-action-full">{{ t('rankingDetail.settings') }}</span>
+          <span class="mm-action-short">{{ t('catalog.settingsShort') }}</span>
+        </NuxtLink>
+        <NuxtLink
+          v-if="canAdd"
+          class="mm-button mm-button-primary mm-home-add"
+          :to="href + '/add'"
+          :aria-label="t('catalog.addMovie')"
+        >
+          <BaseIcon name="plus" />
+          <span class="mm-action-full">{{ t('catalog.addMovie') }}</span>
+          <span class="mm-action-short">{{ t('catalog.addMovieShort') }}</span>
+        </NuxtLink>
       </div>
     </header>
     <div v-if="!authorized && error" role="alert" class="mm-empty">
@@ -592,11 +611,21 @@ watch(locale, () => {
             </h2>
           </div>
           <button
-            class="mm-button"
+            class="mm-button mm-density-toggle"
+            :aria-label="
+              t(density === 'compact' ? 'catalog.comfortableView' : 'catalog.compactView')
+            "
+            :title="t(density === 'compact' ? 'catalog.comfortableView' : 'catalog.compactView')"
             :aria-pressed="density === 'compact'"
             @click="density = density === 'compact' ? 'comfortable' : 'compact'"
           >
-            {{ t(density === 'compact' ? 'catalog.comfortableView' : 'catalog.compactView') }}
+            <BaseIcon class="mm-density-icon" name="grid" />
+            <span class="mm-action-full">{{
+              t(density === 'compact' ? 'catalog.comfortableView' : 'catalog.compactView')
+            }}</span>
+            <span class="mm-action-short">{{
+              t(density === 'compact' ? 'catalog.comfortableViewShort' : 'catalog.compactViewShort')
+            }}</span>
           </button>
         </header>
         <form
@@ -763,6 +792,10 @@ watch(locale, () => {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+.mm-action-short,
+.mm-density-icon {
+  display: none;
 }
 .mm-home-add {
   display: inline-flex;
@@ -938,8 +971,63 @@ watch(locale, () => {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 14px 8px;
   }
+  .mm-collection-heading h1 {
+    width: 100%;
+    min-width: 0;
+  }
+  .mm-collection-actions {
+    width: 100%;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
   .mm-collection-actions .mm-button {
-    font-size: 0.8rem;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 44px;
+    padding: 7px 8px;
+    font-size: 0.82rem;
+    white-space: nowrap;
+    justify-content: center;
+    gap: 4px;
+  }
+  .mm-collection-actions .mm-button :deep(svg),
+  .mm-density-toggle :deep(svg) {
+    height: 16px;
+    width: 16px;
+  }
+  .mm-action-full {
+    display: none;
+  }
+  .mm-action-short,
+  .mm-density-icon {
+    display: inline;
+  }
+  .mm-section-header {
+    gap: 8px;
+  }
+  .mm-section-header > div {
+    min-width: 0;
+  }
+  .mm-section-header h2 {
+    font-size: clamp(1.05rem, 5.5vw, 1.4rem);
+  }
+  .mm-density-toggle {
+    flex: none;
+    min-height: 44px;
+    gap: 6px;
+    padding: 6px 10px;
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 360px) {
+  .mm-density-toggle {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .mm-density-toggle .mm-action-short {
+    display: none;
   }
 }
 </style>

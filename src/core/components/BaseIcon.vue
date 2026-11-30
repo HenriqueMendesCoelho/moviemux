@@ -12,6 +12,7 @@ const paths = {
   'quick-actions': 'M12 3v6 M9 6h6 M5 13v6 M2 16h6 M19 11v10 M14 16h10',
   settings:
     'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M19 5l-2 2 M7 17l-2 2',
+  grid: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   grip: 'M9 5h.01 M15 5h.01 M9 12h.01 M15 12h.01 M9 19h.01 M15 19h.01',
   edit: 'm16 3 5 5-12 12-6 1 1-6Z M13 6l5 5',
   lock: 'M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4',

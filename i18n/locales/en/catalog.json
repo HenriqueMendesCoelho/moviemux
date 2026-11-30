@@ -268,5 +268,10 @@
   "collectionNoMatches": "No movies match these filters.",
   "compactView": "Compact view",
   "comfortableView": "Comfortable view",
+  "statisticsShort": "Stats",
+  "settingsShort": "Settings",
+  "addMovieShort": "Add",
+  "compactViewShort": "Compact",
+  "comfortableViewShort": "Comfortable",
   "collectionChanged": "The collection changed while you were browsing. Refresh to sync the list."
 }

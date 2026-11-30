@@ -268,5 +268,10 @@
   "collectionNoMatches": "Nenhum filme corresponde a estes filtros.",
   "compactView": "Visualização compacta",
   "comfortableView": "Visualização confortável",
+  "statisticsShort": "Estatísticas",
+  "settingsShort": "Ajustes",
+  "addMovieShort": "Adicionar",
+  "compactViewShort": "Compacta",
+  "comfortableViewShort": "Confortável",
   "collectionChanged": "A coleção mudou enquanto você navegava. Atualize para sincronizar a lista."
 }
