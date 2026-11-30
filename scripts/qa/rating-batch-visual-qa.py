@@ -102,6 +102,10 @@ try:
      capture(page,prefix+"-confirm.png")
      geometry=page.evaluate("() => ({doc:document.documentElement.scrollWidth,body:document.body.scrollWidth})")
      assert geometry["doc"]<=width+2 and geometry["body"]<=width+2,geometry
+     status_color=page.locator(".rating-batch-ready").evaluate("(el) => getComputedStyle(el).color")
+     score_color=page.locator(".rating-batch-score").evaluate("(el) => getComputedStyle(el).color")
+     expected_color="rgb(0, 108, 120)" if theme=="light" else "rgb(0, 246, 255)"
+     assert status_color==score_color==expected_color,(theme,status_color,score_color)
      copy_widths=page.locator(".rating-batch-row-copy").evaluate_all("(els) => els.map(el => el.clientWidth)")
      assert all(w>=180 for w in copy_widths),copy_widths
      confirm.click()

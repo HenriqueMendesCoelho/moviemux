@@ -520,7 +520,9 @@ onBeforeUnmount(() => {
         <span class="tw:text-xs tw:font-semibold tw:uppercase tw:tracking-wider tw:text-mm-muted">{{
           t('rankingRatingCopy.batch.eyebrow')
         }}</span>
-        <h1 class="tw:mt-2 tw:text-2xl tw:font-semibold tw:text-mm-text tw:sm:text-3xl">
+        <h1
+          class="tw:!my-2 tw:!text-2xl tw:!leading-tight tw:font-semibold tw:text-mm-text tw:sm:!text-4xl"
+        >
           {{ t('rankingRatingCopy.batch.title') }}
         </h1>
         <p class="tw:mt-2 tw:max-w-3xl tw:text-sm tw:leading-relaxed tw:text-mm-muted">
@@ -676,7 +678,9 @@ onBeforeUnmount(() => {
                   v-if="previews[i]"
                   class="tw:mt-1 tw:text-sm"
                   :class="
-                    previews[i]?.status === 'READY' ? 'tw:text-mm-accent' : 'tw:text-mm-muted'
+                    previews[i]?.status === 'READY'
+                      ? 'rating-batch-ready tw:text-mm-link'
+                      : 'tw:text-mm-muted'
                   "
                 >
                   {{
@@ -765,7 +769,9 @@ onBeforeUnmount(() => {
                 {{
                   t('rankingRatingCopy.batch.roundMap', { from: item.row.from, to: item.row.to })
                 }}</span
-              ><strong class="tw:text-mm-accent">{{ item.preview.source_score }}</strong>
+              ><strong class="rating-batch-score tw:text-mm-link">{{
+                item.preview.source_score
+              }}</strong>
             </li>
           </ul>
           <button
