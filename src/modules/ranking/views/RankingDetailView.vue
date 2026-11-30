@@ -164,6 +164,11 @@ async function chooseRound(id: string) {
 }
 
 const detailLoading = ref(false);
+const refreshingFilm = ref(false);
+const aggregateRefreshing = ref(false);
+const refreshBusy = computed(() => detailLoading.value || refreshingFilm.value);
+let lastRefreshAt = 0;
+const refreshCoalesceMs = 2_000;
 const detailError = ref('');
 const aggregate = ref<RatingAggregate | null>(null);
 const canRate = ref(false);
@@ -264,15 +269,18 @@ function confirmedRepeatedRound(result: CreatedRound & { rankingId: string; entr
   if (props.entryId) {
     activeRoundId.value = result.roundId;
     const id = selected.value.entry_id;
+    const started = epoch,
+      context = selection;
     void library
       .detail(props.rankingId, id)
       .then((detail) => {
-        if (selected.value?.entry_id !== id) return;
+        if (started !== epoch || context !== selection || selected.value?.entry_id !== id) return;
         directDetail.value = detail;
         void open(selected.value, false, true);
       })
       .catch(() => {
-        if (selected.value?.entry_id === id) void open(selected.value, false, true);
+        if (started === epoch && context === selection && selected.value?.entry_id === id)
+          void open(selected.value, false, true);
       });
   } else void open(selected.value, false, true);
 }
@@ -555,6 +563,7 @@ let epoch = 0,
   selection = 0,
   mounted = false;
 let controller: AbortController | undefined, detailController: AbortController | undefined;
+let aggregateController: AbortController | undefined;
 function message(e: unknown) {
   const status = (e as { response?: { status?: number } })?.response?.status;
   return status === 404 || status === 403
@@ -568,6 +577,10 @@ function clearDetail() {
   newRoundState.value = 'idle';
   resetInterruption();
   detailController?.abort();
+  aggregateController?.abort();
+  aggregateRefreshing.value = false;
+  refreshingFilm.value = false;
+  lastRefreshAt = 0;
   selected.value = null;
   rounds.value = [];
   activeRoundId.value = null;
@@ -706,11 +719,9 @@ function pollVisible() {
     props.entryId &&
     selected.value &&
     user.user.isLoged &&
-    !interactions.value.size &&
-    descriptionState.value === 'idle' &&
     document.visibilityState === 'visible'
   )
-    void refreshFilm();
+    void refreshFilm(true);
 }
 onMounted(() => {
   mounted = true;
@@ -742,14 +753,23 @@ async function selectEntry(entry: RankingEntry, retry = false) {
   await opened;
 }
 async function open(entry: RankingEntry, more = false, refresh = false) {
-  if (more && detailLoading.value) return;
-  if (refresh) detailController?.abort();
+  if (more && refreshBusy.value) return;
+  if (refresh) {
+    detailController?.abort();
+    refreshingFilm.value = false;
+  }
   if (!more && !refresh) {
     clearDetail();
     selected.value = entry;
   }
   const started = epoch,
     current = selection;
+  if (!more) {
+    aggregateEpoch++;
+    aggregateController?.abort();
+    aggregateRefreshing.value = false;
+  }
+  const aggregateAt = aggregateEpoch;
   const request = new AbortController();
   detailController = request;
   detailLoading.value = true;
@@ -800,7 +820,7 @@ async function open(entry: RankingEntry, more = false, refresh = false) {
       (!activeRoundId.value || !rounds.value.some((r) => r.round_id === activeRoundId.value))
     )
       activeRoundId.value = rounds.value[0]?.round_id ?? null;
-    aggregate.value = summary;
+    if (aggregateAt === aggregateEpoch) aggregate.value = summary;
   } catch (e) {
     if (started === epoch && current === selection && !request.signal.aborted) {
       detailError.value = message(e);
@@ -925,42 +945,112 @@ function roundTransition(scope: RoundScope) {
   );
   void refreshAggregate();
 }
+function roundConcealed(scope: RoundScope, revealed: false | null) {
+  if (scope.rankingId !== props.rankingId || scope.entryId !== selected.value?.entry_id) return;
+  const matching = rounds.value.find((round) => round.round_id === scope.roundId);
+  if (matching?.revealed !== true) return;
+  rounds.value = rounds.value.map((round) =>
+    round.round_id === scope.roundId ? { ...round, revealed, can_reveal: false } : round,
+  );
+  // A fresh authoritative concealment is not an ordinary refresh: discard the
+  // previously displayed aggregate immediately until the new authorized total.
+  aggregate.value = null;
+  void refreshAggregate();
+}
 function markReconcile(roundId: string, required: boolean) {
   if (required) uncertain.value.add(roundId);
   else uncertain.value.delete(roundId);
 }
-async function refreshFilm() {
-  if (
-    !props.entryId ||
-    !selected.value ||
-    detailLoading.value ||
-    hasRatingRequest() ||
-    descriptionState.value !== 'idle'
-  )
-    return;
+// A focus event and visibilitychange often arrive together, including on an
+// interval boundary. Scope and action guards are checked again before commit.
+function mayRefreshFilm() {
+  return (
+    !!props.entryId &&
+    !!selected.value &&
+    user.user.isLoged &&
+    !detailLoading.value &&
+    !refreshingFilm.value &&
+    !aggregateRefreshing.value &&
+    !interactions.value.size &&
+    !uncertain.value.size &&
+    descriptionState.value === 'idle' &&
+    newRoundState.value === 'idle' &&
+    recoveryState.value === 'idle'
+  );
+}
+async function refreshFilm(background = false) {
+  if (!mayRefreshFilm() || (background && Date.now() - lastRefreshAt < refreshCoalesceMs)) return;
   const started = epoch,
-    current = selection;
+    current = selection,
+    aggregateAt = aggregateEpoch;
+  const rankingId = props.rankingId,
+    entryId = props.entryId!;
   const req = new AbortController();
   detailController?.abort();
   detailController = req;
-  detailLoading.value = true;
-  detailError.value = '';
+  lastRefreshAt = Date.now();
+  refreshingFilm.value = true;
+  const live = () => started === epoch && current === selection && !req.signal.aborted;
   try {
-    const film = await library.detail(props.rankingId, props.entryId, req.signal);
-    if (started !== epoch || current !== selection || req.signal.aborted) return;
+    const film = await library.detail(rankingId, entryId, req.signal);
+    if (!live()) return;
+    let nextRounds: RankingRound[] = [];
+    let nextCursor: number | null = null;
+    if (film.repeat_rounds_enabled) {
+      // Do not collapse already-open older pages to the newest twenty items on a
+      // routine refresh. Read enough authoritative pages to cover the old extent.
+      const oldest = rounds.value.at(-1)?.number;
+      const maxPages = Math.max(2, Math.ceil(rounds.value.length / 20) + 2);
+      let before: number | undefined;
+      for (let pageNumber = 0; pageNumber < maxPages; pageNumber++) {
+        const page = await library.rounds(rankingId, entryId, before, req.signal);
+        if (!live()) return;
+        nextRounds.push(...page.items);
+        nextCursor = page.next_cursor;
+        if (
+          nextCursor === null ||
+          oldest === undefined ||
+          nextCursor <= oldest ||
+          (before !== undefined && nextCursor >= before)
+        )
+          break;
+        before = nextCursor;
+      }
+      // In the unlikely case many rounds were inserted at once, don't discard a
+      // still-valid selected page because a bounded snapshot has not reached it.
+      if (nextCursor !== null && oldest !== undefined && nextCursor > oldest) return;
+    } else if (film.latest_round) nextRounds = [film.latest_round];
+    const summary = await catalog.aggregate(rankingId, entryId, req.signal);
+    if (!live() || aggregateAt !== aggregateEpoch) return;
+    if (
+      interactions.value.size ||
+      uncertain.value.size ||
+      descriptionState.value !== 'idle' ||
+      newRoundState.value !== 'idle' ||
+      recoveryState.value !== 'idle'
+    )
+      return;
+    // Publish one complete, scoped snapshot rather than toggling loading rows
+    // and successively replacing the metadata/round/average regions.
     directDetail.value = film;
     selected.value = film.film;
-    await open(film.film, false, true);
-    if (started === epoch && current === selection && !detailError.value) pollingRevision.value++;
+    rounds.value = [...new Map(nextRounds.map((r) => [r.round_id, r])).values()];
+    roundCursor.value = nextCursor;
+    if (!activeRoundId.value || !rounds.value.some((r) => r.round_id === activeRoundId.value))
+      activeRoundId.value = rounds.value[0]?.round_id ?? null;
+    aggregate.value = summary;
+    detailError.value = '';
+    pollingRevision.value++;
   } catch (e) {
-    if (started === epoch && current === selection && !req.signal.aborted) {
-      detailError.value = message(e);
-      const status = (e as { response?: { status?: number } })?.response?.status;
-      if (status === 401 || status === 403 || status === 404) void lostScope(status);
-    }
+    if (!live()) return;
+    const status = (e as { response?: { status?: number } })?.response?.status;
+    if (status === 401 || status === 403 || status === 404) void lostScope(status);
+    else detailError.value = message(e);
   } finally {
-    if (started === epoch && current === selection && !req.signal.aborted)
-      detailLoading.value = false;
+    if (live()) {
+      refreshingFilm.value = false;
+      lastRefreshAt = Date.now();
+    }
   }
 }
 async function refreshAggregate() {
@@ -969,15 +1059,24 @@ async function refreshAggregate() {
   const started = ++aggregateEpoch;
   const context = selection;
   const entry = selected.value.entry_id;
-  aggregate.value = null;
+  // A scoped aggregate read after a confirmed action must not blank the average
+  // while it is pending or be aborted by an unrelated detail polling request.
+  aggregateController?.abort();
+  const req = new AbortController();
+  aggregateController = req;
+  aggregateRefreshing.value = true;
   try {
-    const result = await catalog.aggregate(props.rankingId, entry, detailController?.signal);
-    if (started === aggregateEpoch && context === selection) aggregate.value = result;
+    const result = await catalog.aggregate(props.rankingId, entry, req.signal);
+    if (started === aggregateEpoch && context === selection && !req.signal.aborted)
+      aggregate.value = result;
   } catch (error) {
-    if (started !== aggregateEpoch || context !== selection) return;
+    if (started !== aggregateEpoch || context !== selection || req.signal.aborted) return;
     const status = (error as { response?: { status?: number } })?.response?.status;
     if (status === 401 || status === 403 || status === 404) lostScope(status);
     else detailError.value = 'loadError';
+  } finally {
+    if (started === aggregateEpoch && context === selection && !req.signal.aborted)
+      aggregateRefreshing.value = false;
   }
 }
 </script>
@@ -1438,7 +1537,7 @@ async function refreshAggregate() {
         <section
           v-if="selected"
           class="mm-detail-panel"
-          :aria-busy="detailLoading"
+          :aria-busy="refreshBusy"
           :aria-label="t('rankingDetail.rounds')"
         >
           <button
@@ -1489,12 +1588,15 @@ async function refreshAggregate() {
             @scope-lost="lostRoundScope"
           />
           <p v-if="detailLoading" role="status">{{ t('rankingDetail.loading') }}</p>
+          <p v-else-if="refreshingFilm" class="mm-sr-only" role="status">
+            {{ t('rankingDetail.loading') }}
+          </p>
           <div v-if="detailError" role="alert">
             <p>{{ t(`rankingDetail.${detailError}`) }}</p>
             <button
               class="mm-button"
-              :disabled="detailLoading"
-              @click="selectEntry(selected, true)"
+              :disabled="refreshBusy"
+              @click="entryId ? refreshFilm() : selectEntry(selected, true)"
             >
               {{ t('rankingDetail.retry') }}
             </button>
@@ -1524,8 +1626,15 @@ async function refreshAggregate() {
             <button
               type="button"
               class="mm-button"
-              :disabled="detailLoading || hasRatingRequest()"
-              @click="refreshFilm"
+              :disabled="
+                refreshBusy ||
+                interactions.size > 0 ||
+                uncertain.size > 0 ||
+                descriptionState !== 'idle' ||
+                newRoundState !== 'idle' ||
+                recoveryState !== 'idle'
+              "
+              @click="refreshFilm()"
             >
               {{ t('library.refresh') }}
             </button>
@@ -1616,7 +1725,7 @@ async function refreshAggregate() {
                 v-if="roundCursor !== null"
                 type="button"
                 class="mm-button"
-                :disabled="detailLoading"
+                :disabled="refreshBusy"
                 @click="open(selected, true)"
               >
                 {{ t('rankingDetail.moreRounds') }}
@@ -1668,6 +1777,7 @@ async function refreshAggregate() {
                 @own-scope-lost="lostScope"
                 @interaction="markInteraction(shownRound.round_id, $event)"
                 @transitioned="roundTransition"
+                @concealed="roundConcealed"
                 @reconciliation="markReconcile(shownRound.round_id, $event)"
                 @confirmed="refreshAggregate"
               />
@@ -1691,6 +1801,7 @@ async function refreshAggregate() {
                   @own-scope-lost="lostScope"
                   @interaction="markInteraction(round.round_id, $event)"
                   @transitioned="roundTransition"
+                  @concealed="roundConcealed"
                   @reconciliation="markReconcile(round.round_id, $event)"
                   @confirmed="refreshAggregate"
                 />
@@ -1699,7 +1810,7 @@ async function refreshAggregate() {
             <button
               v-if="roundCursor !== null"
               class="mm-button"
-              :disabled="detailLoading"
+              :disabled="refreshBusy"
               @click="open(selected, true)"
             >
               {{ t('rankingDetail.moreRounds') }}

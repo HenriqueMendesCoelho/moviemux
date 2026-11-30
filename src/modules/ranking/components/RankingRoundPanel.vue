@@ -30,6 +30,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   transitioned: [scope: RoundScope];
+  concealed: [scope: RoundScope, revealed: false | null];
   scopeLost: [status: number];
   ownScopeLost: [status: number];
   interaction: [state: 'idle' | 'draft' | 'pending' | 'uncertain'];
@@ -43,6 +44,7 @@ const roundId = useId(),
 const opened = ref(false),
   opening = ref(false),
   aggregating = ref(false);
+const initialAggregate = ref(false);
 const feedback = ref(''),
   aggregateError = ref(false);
 const projection = ref<RoundDisclosure | null>(null),
@@ -95,6 +97,7 @@ function clear() {
   markInteraction('idle');
   opening.value = false;
   aggregating.value = false;
+  initialAggregate.value = false;
   projection.value = null;
   aggregate.value = null;
   feedback.value = '';
@@ -117,13 +120,26 @@ watch(
 watch(
   () => props.round.revealed,
   (value) => {
-    if (!opened.value && known !== true) known = value;
+    if (opened.value && projection.value?.revealed === true && value !== true)
+      conceal(value, false);
+    else if (!opened.value && known !== true) known = value;
   },
 );
 onMounted(() => {
   if (props.autoOpen && props.fullFilm) void open();
 });
 onBeforeUnmount(clear);
+function conceal(value: false | null, notify = true) {
+  const wasRevealed = projection.value?.revealed === true;
+  aggregateEpoch++;
+  aggregateRequest?.abort();
+  aggregating.value = false;
+  initialAggregate.value = false;
+  aggregate.value = null;
+  known = value;
+  if (projection.value) projection.value = { ...projection.value, revealed: value };
+  if (wasRevealed && notify) emit('concealed', scope(), value);
+}
 function statusOf(e: unknown) {
   return (e as { response?: { status?: number } })?.response?.status;
 }
@@ -156,8 +172,8 @@ async function refreshAggregate(readOnlyPoll = false) {
     current = scope();
   aggregateRequest?.abort();
   aggregateRequest = new AbortController();
-  if (!readOnlyPoll) aggregate.value = null;
-  aggregateError.value = false;
+  initialAggregate.value =
+    !readOnlyPoll && aggregate.value === null && projection.value?.revealed === true;
   aggregating.value = true;
   try {
     const value = await service.aggregate(current, aggregateRequest.signal);
@@ -166,9 +182,9 @@ async function refreshAggregate(readOnlyPoll = false) {
       aggregateError.value = true;
       return;
     }
+    aggregateError.value = false;
     if (value.revealed !== true) {
-      aggregate.value = null;
-      if (projection.value) projection.value = { ...projection.value, revealed: value.revealed };
+      conceal(value.revealed);
       if (!readOnlyPoll) aggregateError.value = true;
       return;
     }
@@ -187,7 +203,10 @@ async function refreshAggregate(readOnlyPoll = false) {
       emit('scopeLost', status);
     } else aggregateError.value = true;
   } finally {
-    if (started === epoch && request === aggregateEpoch) aggregating.value = false;
+    if (started === epoch && request === aggregateEpoch) {
+      aggregating.value = false;
+      initialAggregate.value = false;
+    }
   }
 }
 async function open() {
@@ -294,7 +313,9 @@ function confirmed() {
             @revealed="manuallyRevealed"
             @scope-lost="ownScopeLost"
           />
-          <p v-if="aggregating" role="status">{{ t('rankingDetail.loading') }}</p>
+          <p v-if="aggregating" :class="{ 'mm-sr-only': !initialAggregate }" role="status">
+            {{ t('rankingDetail.loading') }}
+          </p>
           <div v-if="aggregateError" role="alert">
             <p>{{ t('rankingRoundPanel.aggregateError') }}</p>
             <button type="button" class="mm-button" @click="refreshAggregate(true)">
@@ -336,6 +357,7 @@ function confirmed() {
           :scope="scope()"
           :revision="reviewRevision"
           @scope-lost="ownScopeLost"
+          @concealed="conceal"
         />
         <RankingRatingCopy
           v-if="copyEnabled && canRate && movieId && !reconcile"

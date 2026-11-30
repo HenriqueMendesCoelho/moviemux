@@ -963,3 +963,87 @@ test.each([
     ).toBe(expected);
   },
 );
+function stableFilm(revealed = true) {
+  return {
+    film: { ...entry, round_count: 1, rating_total: '8', rating_votes: '1', partial: !revealed },
+    repeat_rounds_enabled: false,
+    latest_round: { ...round, revealed },
+    description: 'Synthetic synopsis',
+    director: null,
+    imdb_id: null,
+    portuguese_url_trailer: null,
+    english_url_trailer: null,
+    genres: [],
+  };
+}
+test('focus and visibility refresh retain the film mean, coalesce adjacent events, and commit real changes', async () => {
+  const visible = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  try {
+    const film = stableFilm();
+    mocks.libraryDetail.mockResolvedValue(film);
+    mocks.roundEnter.mockResolvedValue({ round_id: id, round_number: 1, revealed: true });
+    mocks.reviews.mockResolvedValue({ round_id: id, revealed: true, total: 0, items: [] });
+    mocks.aggregate.mockResolvedValue({ entry_id: id, total: 8n, votes: 1n, partial: false });
+    await render('en', undefined, id);
+    const mean = w.get('.mm-film-average').element;
+    const before = mean.textContent;
+    const hold = deferred();
+    mocks.libraryDetail.mockReturnValueOnce(hold.promise);
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('focus'));
+    await flushPromises();
+    expect(mocks.libraryDetail).toHaveBeenCalledTimes(2);
+    expect(w.get('.mm-film-average').element).toBe(mean);
+    expect(mean.textContent).toBe(before);
+    expect(w.get('.mm-detail-panel').attributes('aria-busy')).toBe('true');
+    expect(
+      w
+        .findAll('.mm-detail-panel > p[role=status]')
+        .every((p) => p.classes().includes('mm-sr-only')),
+    ).toBe(true);
+    mocks.aggregate.mockResolvedValue({ entry_id: id, total: 9n, votes: 1n, partial: false });
+    hold.resolve(film);
+    await flushPromises();
+    expect(w.get('.mm-film-average').text()).toContain('9.0');
+    expect(w.get('.mm-film-average').element).toBe(mean);
+    expect(w.get('.mm-detail-panel').attributes('aria-busy')).toBe('false');
+    window.dispatchEvent(new Event('focus'));
+    await flushPromises();
+    expect(mocks.libraryDetail).toHaveBeenCalledTimes(2);
+    expect(mocks.roundEnter).toHaveBeenCalledTimes(1);
+    expect(mocks.reviews).toHaveBeenCalledTimes(2);
+  } finally {
+    visible.mockRestore();
+  }
+});
+test('focus refresh does not erase loaded older round pages or active selection', async () => {
+  const visible = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  try {
+    const newest = { ...round, round_id: other, number: 2, revealed: false };
+    const film = {
+      ...stableFilm(false),
+      repeat_rounds_enabled: true,
+      latest_round: newest,
+      film: { ...stableFilm(false).film, round_count: 2 },
+    };
+    mocks.libraryDetail.mockResolvedValue(film);
+    mocks.recentRounds.mockImplementation(async (_ranking, _entry, before) =>
+      before === 2 ? { items: [round], next_cursor: null } : { items: [newest], next_cursor: 2 },
+    );
+    mocks.roundEnter.mockResolvedValueOnce({ round_id: other, round_number: 2, revealed: false });
+    await render('en', undefined, id);
+    await w.get('.mm-round-sidebar > button').trigger('click');
+    await flushPromises();
+    mocks.roundEnter.mockResolvedValueOnce({ round_id: id, round_number: 1, revealed: false });
+    await w.findAll('.mm-round-choice')[1]!.trigger('click');
+    await flushPromises();
+    expect(w.get('.mm-round-choice[aria-pressed=true]').text()).toContain('Round 1');
+    window.dispatchEvent(new Event('focus'));
+    await flushPromises();
+    expect(w.findAll('.mm-round-choice')).toHaveLength(2);
+    expect(w.get('.mm-round-choice[aria-pressed=true]').text()).toContain('Round 1');
+    expect(mocks.recentRounds).toHaveBeenLastCalledWith(id, id, 2, expect.any(AbortSignal));
+  } finally {
+    visible.mockRestore();
+  }
+});
