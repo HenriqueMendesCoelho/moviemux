@@ -599,9 +599,10 @@ try:
                             screenshot(page, locale, theme, width, "reveal-confirmed")
                             results.append({"locale":locale,"theme":theme,"width":width,"flow":"manual-round-reveal","passed":True})
                             if width in (390,1440):
-                                response = page.goto(ORIGIN + HOME + "/settings",wait_until="domcontentloaded")
-                                assert response and response.ok
-                                page.locator(".mm-settings-tabs button[aria-controls=collection-settings-members]").click()
+                                open_page(page, HOME + "/settings", "#collection-name")
+                                members_tab = page.locator(".mm-settings-tabs button[aria-controls=collection-settings-members]")
+                                members_tab.click()
+                                expect(members_tab).to_have_attribute("aria-pressed", "true")
                                 roster = page.locator(".mm-member-roster")
                                 expect(roster).to_be_visible()
                                 roster.locator("button[aria-expanded]").click()
