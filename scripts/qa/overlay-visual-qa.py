@@ -157,9 +157,21 @@ try:
                 card.locator(".mm-rating-info").click()
                 glass(page,card.locator(".mm-rating-tooltip"),theme,width,"rating-tooltip",minimum=.80)
                 page.keyboard.press("Escape")
-                page.locator(".mm-fab-trigger").click()
-                glass(page,page.locator(".mm-fab-panel"),theme,width,"quick-actions",pseudo="::before",minimum=.70)
+                # Contextual quick actions intentionally render only after scrolling.
+                # Load the remaining fixture films so desktop has enough scroll range.
+                page.locator(".mm-load-more").scroll_into_view_if_needed()
+                expect(page.locator(".mm-poster-grid .mm-poster-card")).to_have_count(35, timeout=15000)
+                page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+                fab=page.locator(".mm-fab-trigger")
+                expect(fab).to_be_visible()
+                fab.click()
+                expect(fab).to_have_attribute("aria-expanded","true")
+                panel=page.locator(".mm-fab-panel")
+                glass(page,panel,theme,width,"quick-actions",pseudo="::before",minimum=.70)
                 page.keyboard.press("Escape")
+                expect(panel).not_to_be_visible()
+                expect(fab).to_have_attribute("aria-expanded","false")
+                expect(fab).to_be_focused()
 
                 # Explicit destructive confirmation, never confirm or send a command.
                 page.goto(ORIGIN+HOME+"/settings",wait_until="domcontentloaded")

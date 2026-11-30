@@ -94,11 +94,24 @@ async def main():
     }"""
     dbefore=await page.evaluate(modal_measure)
     await page.screenshot(path=str(out / f'discover-before-{width}.png'))
-    await modal.locator('.mm-summary-watchlists summary').click()
+    current=modal.locator('.mm-summary-watchlists .mm-popup-disclosure-trigger')
+    anchored=await current.count()>0
+    if anchored:
+     await current.click()
+     await modal.locator('.mm-disclosure-popup').wait_for(state='visible')
+     assert await current.get_attribute('aria-expanded')=='true'
+    else:
+     # Historical baseline used native details/summary; retain comparison coverage.
+     native=modal.locator('.mm-summary-watchlists summary')
+     await native.click()
+     assert await native.evaluate('e=>e.parentElement.open')
     await asyncio.sleep(.15)
     dafter=await page.evaluate(modal_measure)
     await page.screenshot(path=str(out / f'discover-disclosure-{width}.png'))
-    result['discover']={'before':dbefore,'after':dafter,'dialog_open':await modal.evaluate('e=>e.open')}
+    result['discover']={'before':dbefore,'after':dafter,'dialog_open':await modal.evaluate('e=>e.open'),'anchored':anchored}
+    if anchored:
+     assert all(dbefore[key] is not None and dafter[key] is not None for key in dbefore), result
+     assert max(abs(dbefore[key][metric]-dafter[key][metric]) for key in dbefore for metric in dbefore[key])<=2, result
     await ctx.close()
    await browser.close()
   for result in report:
