@@ -51,7 +51,11 @@ def ensure_control(page):
     }""",timeout=20000)
     if not page.evaluate("!!navigator.serviceWorker.controller"):
         page.reload(wait_until="domcontentloaded")
-    page.wait_for_function("!!navigator.serviceWorker.controller",timeout=20000)
+    page.wait_for_function("navigator.serviceWorker.controller?.state === 'activated'",timeout=20000)
+    page.wait_for_function("""async () => {
+      const registration=await navigator.serviceWorker.getRegistration();
+      return registration?.active?.state==='activated';
+    }""",timeout=20000)
     scope=page.evaluate("""async () => {
       const registration=await navigator.serviceWorker.ready;
       return {scope:registration.scope,script:navigator.serviceWorker.controller.scriptURL,state:registration.active.state};
