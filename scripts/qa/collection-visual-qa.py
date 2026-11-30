@@ -62,7 +62,7 @@ env = {
     "QA_MOVIE_COUNT": "35",
     "QA_LONG_TITLES": "true",
     "NUXT_API_UPSTREAM": API,
-    "NUXT_SOCKET_UPSTREAM": "",
+    "NUXT_SOCKET_UPSTREAM": "http://127.0.0.1:3102",
     "NUXT_TRUSTED_ORIGINS": ORIGIN,
     "NUXT_PUBLIC_TURNSTILE_ENABLED": "false",
     "NUXT_PUBLIC_LEGACY_FILM_HANDOFF_ENABLED": "true",
@@ -73,10 +73,11 @@ env = {
     "NODE_ENV": "production",
 }
 # No env secrets are printed, and neither server binds to a public interface.
-logs = [open(OUT / "fixture.log", "w"), open(OUT / "app.log", "w")]
+logs = [open(OUT / name, "w") for name in ("fixture.log", "socket.log", "app.log")]
 processes = [
     subprocess.Popen(["node", "scripts/qa/collections-mock-api.ts"], cwd=ROOT, env=env, stdout=logs[0], stderr=subprocess.STDOUT),
-    subprocess.Popen(["node", ".output/server/index.mjs"], cwd=ROOT, env=env, stdout=logs[1], stderr=subprocess.STDOUT),
+    subprocess.Popen(["node", "scripts/qa/realtime-socket-fixture.mjs"], cwd=ROOT, env=env, stdout=logs[1], stderr=subprocess.STDOUT),
+    subprocess.Popen(["node", ".output/server/index.mjs"], cwd=ROOT, env=env, stdout=logs[2], stderr=subprocess.STDOUT),
 ]
 results: list[dict[str, object]] = []
 blocked: set[str] = set()
@@ -86,12 +87,14 @@ errors: list[str] = []
 def wait_server():
     for _ in range(150):
         try:
+            with urllib.request.urlopen("http://127.0.0.1:3102/qa/state", timeout=1) as socket_health:
+                assert socket_health.status == 200 and isinstance(json.load(socket_health), dict)
             with urllib.request.urlopen(ORIGIN, timeout=1) as r:
                 if r.status == 200:
                     return
         except Exception:
             time.sleep(0.2)
-    raise RuntimeError("Local fixture-backed app did not become ready")
+    raise RuntimeError("Local fixture-backed app and synthetic socket did not become ready")
 
 
 def block_external(route):
