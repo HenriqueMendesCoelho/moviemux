@@ -140,15 +140,15 @@ const runtime = computed(() => {
   text-align: start;
 }
 .mm-ranking-entry-card[aria-pressed='true'] {
-  outline: 2px solid var(--mm-accent);
-  outline-offset: 4px;
+  outline: 1px solid var(--mm-link);
+  outline-offset: 1px;
 }
 .mm-entry-hero {
   cursor: default;
 }
 .mm-ranking-entry-card:focus-visible {
-  outline: 2px solid var(--mm-focus-ring);
-  outline-offset: 3px;
+  outline: var(--mm-focus-width) solid var(--mm-focus-ring);
+  outline-offset: var(--mm-focus-offset);
 }
 .mm-entry-poster {
   position: relative;

@@ -795,8 +795,8 @@ async function create() {
   text-decoration: none;
 }
 .mm-ranking-link:focus-visible {
-  outline: 2px solid var(--mm-link);
-  outline-offset: -3px;
+  outline: var(--mm-focus-width) solid var(--mm-focus-ring);
+  outline-offset: var(--mm-focus-inset);
 }
 .mm-collection-favorite {
   position: absolute;
@@ -816,8 +816,8 @@ async function create() {
   color: #ffd35e;
 }
 .mm-collection-favorite:focus-visible {
-  outline: 2px solid var(--mm-link);
-  outline-offset: 2px;
+  outline: var(--mm-focus-width) solid var(--mm-focus-ring);
+  outline-offset: var(--mm-focus-offset);
 }
 .mm-collection-favorite:disabled {
   cursor: wait;

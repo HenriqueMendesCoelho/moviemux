@@ -264,8 +264,8 @@ defineExpose({ openAt, dismiss });
   border-color: var(--mm-border);
 }
 .mm-context-trigger:focus-visible {
-  outline: 2px solid var(--mm-focus-ring);
-  outline-offset: 2px;
+  outline: var(--mm-focus-width) solid var(--mm-focus-ring);
+  outline-offset: var(--mm-focus-offset);
 }
 .mm-context-options {
   position: fixed;
@@ -326,8 +326,8 @@ defineExpose({ openAt, dismiss });
   outline: none;
 }
 .mm-context-items :deep([role='menuitem']:focus-visible) {
-  outline: 2px solid var(--mm-focus-ring);
-  outline-offset: -2px;
+  outline: var(--mm-focus-width) solid var(--mm-focus-ring);
+  outline-offset: var(--mm-focus-inset);
 }
 .mm-context-items :deep(:disabled),
 .mm-context-items :deep([aria-disabled='true']) {

@@ -180,8 +180,8 @@ function isInAnyWishlist() {
   opacity: 1;
 }
 .mm-poster-link:focus-visible {
-  outline: 2px solid var(--mm-focus-ring);
-  outline-offset: 2px;
+  outline: var(--mm-focus-width) solid var(--mm-focus-ring);
+  outline-offset: var(--mm-focus-offset);
 }
 .mm-film-caption {
   display: grid;

@@ -169,7 +169,8 @@ const tone = computed(() =>
   z-index: 2;
 }
 .mm-rating-info:focus-visible {
-  outline: 2px solid var(--mm-link);
+  outline: var(--mm-focus-width) solid var(--mm-focus-ring);
+  outline-offset: var(--mm-focus-offset);
   border-radius: 8px;
 }
 .mm-rating-tooltip {

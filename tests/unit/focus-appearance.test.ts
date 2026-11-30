@@ -61,10 +61,14 @@ describe('compact accessible focus appearance', () => {
     const selector = controls.map((control) => `${control}:focus-visible`).join(', ');
     expect(findRule(sheet.cssRules, selector)).toBeDefined();
     expect(authoredRule(app, selector)).toEqual({
-      outline: '2px solid var(--mm-focus-ring)',
-      'outline-offset': '2px',
+      outline: 'var(--mm-focus-width) solid var(--mm-focus-ring)',
+      'outline-offset': 'var(--mm-focus-offset)',
     });
     expect(app).not.toMatch(/:focus:not\(:focus-visible\)|forced-color-adjust:\s*none/);
+    const root = findRule(sheet.cssRules, ':root');
+    expect(root.style.getPropertyValue('--mm-focus-width')).toBe('1px');
+    expect(root.style.getPropertyValue('--mm-focus-offset')).toBe('1px');
+    expect(root.style.getPropertyValue('--mm-focus-inset')).toBe('-1px');
   });
 
   it.each([':root', ":root[data-theme='light']"])(
@@ -87,6 +91,7 @@ describe('compact accessible focus appearance', () => {
     expect(forcedColors).toBeDefined();
     const rule = findRule(forcedColors!.cssRules, ":root, :root[data-theme='light']");
     expect(rule.style.getPropertyValue('--mm-focus-ring')).toBe('Highlight');
+    expect(rule.style.getPropertyValue('--mm-focus-width')).toBe('2px');
     expect(Array.from(sheet.cssRules).indexOf(forcedColors!)).toBeGreaterThan(
       Array.from(sheet.cssRules).indexOf(findRule(sheet.cssRules, ":root[data-theme='light']")),
     );
@@ -95,11 +100,11 @@ describe('compact accessible focus appearance', () => {
   it('keeps menu focus visible and preserves its deliberate inset placement', () => {
     const file = 'src/core/components/BaseContextMenu.vue';
     const trigger = componentRule(file, '.mm-context-trigger:focus-visible');
-    expect(trigger.outline).toBe('2px solid var(--mm-focus-ring)');
-    expect(trigger['outline-offset']).toBe('2px');
+    expect(trigger.outline).toBe('var(--mm-focus-width) solid var(--mm-focus-ring)');
+    expect(trigger['outline-offset']).toBe('var(--mm-focus-offset)');
     const item = componentRule(file, ".mm-context-items :deep([role='menuitem']:focus-visible)");
-    expect(item.outline).toBe('2px solid var(--mm-focus-ring)');
-    expect(item['outline-offset']).toBe('-2px');
+    expect(item.outline).toBe('var(--mm-focus-width) solid var(--mm-focus-ring)');
+    expect(item['outline-offset']).toBe('var(--mm-focus-inset)');
   });
 
   it('uses the shared focus palette and compact gap on watchlist posters', () => {
@@ -107,8 +112,8 @@ describe('compact accessible focus appearance', () => {
       'src/modules/movie-watchlist/components/MovieWatchlistImageCard.vue',
       '.mm-poster-link:focus-visible',
     );
-    expect(poster.outline).toBe('2px solid var(--mm-focus-ring)');
-    expect(poster['outline-offset']).toBe('2px');
+    expect(poster.outline).toBe('var(--mm-focus-width) solid var(--mm-focus-ring)');
+    expect(poster['outline-offset']).toBe('var(--mm-focus-offset)');
   });
 
   it('retains the composite search focus indicator without altering drag selection', () => {
@@ -117,8 +122,8 @@ describe('compact accessible focus appearance', () => {
       readFileSync('src/core/ui/filter-toolbar.css', 'utf8'),
       '.mm-toolbar-search-control:focus-within',
     );
-    expect(search.outline).toBe('2px solid var(--mm-focus-ring)');
-    expect(search['outline-offset']).toBe('2px');
+    expect(search.outline).toBe('var(--mm-focus-width) solid var(--mm-focus-ring)');
+    expect(search['outline-offset']).toBe('var(--mm-focus-offset)');
     const dragging = componentRule(file, '[data-swapy-highlighted]');
     expect(dragging.outline).toBe('2px solid var(--primary)');
     expect(dragging['outline-offset']).toBe('4px');

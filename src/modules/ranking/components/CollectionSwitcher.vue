@@ -138,8 +138,8 @@ onBeforeUnmount(clear);
   overflow-wrap: anywhere;
 }
 .mm-switcher:focus-visible {
-  outline: 2px solid var(--mm-link);
-  outline-offset: 3px;
+  outline: var(--mm-focus-width) solid var(--mm-focus-ring);
+  outline-offset: var(--mm-focus-offset);
 }
 .mm-switch-search {
   width: 100%;

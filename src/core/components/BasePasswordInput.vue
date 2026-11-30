@@ -163,8 +163,8 @@ defineExpose({ hasErrors, resetValidation, validate });
 }
 .mm-password-toggle:focus-visible {
   color: var(--mm-text);
-  outline: 2px solid var(--mm-focus-ring, var(--mm-link));
-  outline-offset: -3px;
+  outline: var(--mm-focus-width) solid var(--mm-focus-ring);
+  outline-offset: var(--mm-focus-inset);
 }
 .mm-password-toggle:disabled {
   cursor: not-allowed;

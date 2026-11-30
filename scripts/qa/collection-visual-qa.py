@@ -109,7 +109,7 @@ def block_external(route):
             route.abort()
 
 
-def assert_glass(locator):
+def assert_glass(locator, min_alpha=0.35, max_alpha=0.66):
     paint = locator.evaluate("""el => {
       const layer = getComputedStyle(el, '::before');
       const foreground = getComputedStyle(el);
@@ -138,7 +138,7 @@ def assert_glass(locator):
     assert paint["foregroundAlpha"] < 0.05, f"Opaque foreground prevents glass: {paint}"
     assert paint["foregroundFilter"] in ("none", "") and paint["foregroundPrefixed"] in ("none", ""), paint
     if paint["supported"]:
-        assert 0.35 < paint["alpha"] < 0.66, f"Insufficient real translucency: {paint}"
+        assert min_alpha < paint["alpha"] < max_alpha, f"Insufficient real translucency: {paint}"
         assert "blur(" in paint["standard"] or "blur(" in paint["prefixed"], paint
     else:
         assert paint["alpha"] > 0.95, f"Missing opaque fallback: {paint}"
@@ -335,6 +335,25 @@ def scroll_to_fab(page):
     return trigger
 
 
+def focus_style(locator):
+    return locator.evaluate("""el => {
+      const s = getComputedStyle(el);
+      return { visible: el.matches(':focus-visible'), width: parseFloat(s.outlineWidth),
+               style: s.outlineStyle, offset: parseFloat(s.outlineOffset), color: s.outlineColor };
+    }""")
+
+
+def assert_compact_keyboard_focus(locator):
+    focus = focus_style(locator)
+    assert focus["visible"] and focus["width"] == 1 and focus["style"] == "solid" and focus["offset"] == 1, focus
+
+
+def assert_pointer_focus(locator):
+    focus = focus_style(locator)
+    assert not focus["visible"] and (focus["style"] == "none" or focus["width"] <= 1), focus
+
+
+
 def exercise_fab(page, locale, theme, width):
     components = labels[locale]["components"]
     catalog = labels[locale]["catalog"]
@@ -348,6 +367,29 @@ def exercise_fab(page, locale, theme, width):
     assert bounds and bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= width and bounds["y"] + bounds["height"] <= HEIGHTS[width]
     if width in (390, 1440):
         screenshot(page, locale, theme, width, "fab-closed")
+    # Pointer activation must not paint the former chunky keyboard ring.
+    trigger.click()
+    panel = page.locator(".mm-fab-panel")
+    expect(panel).to_be_visible()
+    assert_pointer_focus(trigger)
+    assert_glass(panel, 0.68, 0.85)
+    if width in (390, 1440):
+        # Keep actual posters behind the glass instead of only the end-of-page clearance.
+        page.evaluate("""() => {
+          const cards = [...document.querySelectorAll('.mm-poster-grid .mm-poster-card')];
+          const candidates = cards.slice(7, -5).filter(card => card.getBoundingClientRect().right > innerWidth - 300);
+          const card = candidates[Math.floor(candidates.length / 2)];
+          if (card) window.scrollTo(0, scrollY + card.getBoundingClientRect().top - innerHeight + 220);
+        }""")
+        expect(trigger).to_be_visible()
+        expect(panel).to_be_visible()
+        page.evaluate("""() => Promise.all([...document.images].filter(img => {
+          const r = img.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight;
+        }).map(img => img.decode().catch(() => undefined)))""")
+        screenshot(page, locale, theme, width, "fab-open-over-content")
+    trigger.click()
+    expect(panel).not_to_be_visible()
+    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
     trigger.focus()
     trigger.press("Enter")
     expect(trigger).to_have_attribute("aria-expanded", "true")
@@ -356,11 +398,24 @@ def exercise_fab(page, locale, theme, width):
     expect(panel.get_by_role("button", name=components["backTop"])).to_be_visible()
     expect(panel.get_by_role("link", name=catalog["addMovie"])).to_have_attribute("href", HOME + "/add")
     expect(panel.get_by_role("link", name=components["collectionSettings"])).to_have_attribute("href", HOME + "/settings")
-    assert panel.evaluate("el => getComputedStyle(el).backgroundColor.startsWith('rgb(')")
+    assert_glass(panel, 0.68, 0.85)
+    assert_compact_keyboard_focus(trigger)
     if width in (390, 1440):
         screenshot(page, locale, theme, width, "fab-open")
     trigger.press("Tab")
-    expect(panel.get_by_role("button", name=components["backTop"])).to_be_focused()
+    back_top = panel.get_by_role("button", name=components["backTop"])
+    expect(back_top).to_be_focused()
+    assert_compact_keyboard_focus(back_top)
+    if width == 1440 and locale == "pt-BR":
+        page.emulate_media(forced_colors="active")
+        forced = focus_style(back_top)
+        assert forced["visible"] and forced["width"] == 2 and forced["style"] == "solid", forced
+        fallback = panel.evaluate("""el => {
+          const s = getComputedStyle(el, '::before');
+          return { color: s.backgroundColor, blur: s.backdropFilter, prefixed: s.getPropertyValue('-webkit-backdrop-filter') };
+        }""")
+        assert fallback["color"].startswith("rgb(") and fallback["blur"] in ("none", "") and fallback["prefixed"] in ("none", ""), fallback
+        page.emulate_media(forced_colors="none")
     page.keyboard.press("Escape")
     expect(panel).not_to_be_visible()
     expect(trigger).to_be_focused()
@@ -393,6 +448,8 @@ def exercise_fab_permissions(page, locale):
         trigger.click()
         panel = page.locator(".mm-fab-panel")
         expect(panel).to_be_visible()
+        assert_glass(panel, 0.68, 0.85)
+        assert_pointer_focus(trigger)
         for suffix, allowed in (("/add", add), ("/settings", settings)):
             target = panel.locator(f'a[href="{path + suffix}"]')
             if allowed:
@@ -510,6 +567,7 @@ try:
                                     if name == "film":
                                         reviews.locator(".mm-select-trigger").first.click()
                                         expect(reviews.get_by_role("listbox")).to_be_visible()
+                                        assert_pointer_focus(reviews.locator(".mm-select-trigger").first)
                                         overlay = reviews.get_by_role("listbox").evaluate(r"""el => {
                                           const style = getComputedStyle(el);
                                           const color = style.backgroundColor;
