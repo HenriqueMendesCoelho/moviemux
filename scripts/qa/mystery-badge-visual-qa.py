@@ -77,6 +77,14 @@ try:
                     context.add_cookies([{"name":"theme","value":theme,"url":ORIGIN},{"name":"moviemux-language","value":locale,"url":ORIGIN}])
                     login=context.request.post(ORIGIN+"/api/login",headers={"Origin":ORIGIN},data={"email":"demo@moviemux.test","password":"fictional-test-only"})
                     assert login.ok
+                    if LEVEL == 1:
+                        session = login.json()
+                        revoke = context.request.put(
+                            ORIGIN + "/api/progression/admin/accounts/" + session["user"]["id"] + "/legacy-badge",
+                            headers={"Origin":ORIGIN,"X-CSRF-Token":session["csrfToken"]},
+                            data={"granted":False},
+                        )
+                        assert revoke.status == 204
                     page=context.new_page()
                     requests=[]
                     responses=[]
@@ -102,6 +110,14 @@ try:
                         expect(page.locator(".xp-badge.xp-earned .xp-real-art")).to_have_count(len(EARNED),timeout=12000)
                         expect(page.locator(".xp-badge.xp-locked .xp-mystery")).to_have_count(len(FUTURE))
                         expect(page.locator(".xp-badge.xp-earned .xp-badge-name")).to_have_count(len(EARNED))
+                        legacy=page.locator(".xp-legacy")
+                        if LEVEL == 1:
+                            expect(legacy.locator(".xp-mystery")).to_have_count(1)
+                            expect(legacy.locator(".xp-legacy-art")).to_have_count(0)
+                            assert legacy.inner_text().strip()==messages["locked"]
+                        else:
+                            expect(legacy.locator(".xp-legacy-art")).to_have_count(1)
+                            assert messages["legacy"] in legacy.inner_text()
                         expect(page.locator(".xp-badge.xp-locked .xp-real-art, .xp-badge.xp-locked .xp-badge-name, .xp-badge.xp-locked [title], .xp-badge.xp-locked [alt]")).to_have_count(0)
                         future_tiles=page.locator(".xp-badge.xp-locked").all()
                         if future_tiles:

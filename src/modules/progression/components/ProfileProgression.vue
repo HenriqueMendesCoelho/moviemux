@@ -30,7 +30,12 @@ watch(
   [() => progress.value?.level, () => session.user.generation],
   ([level, generation], old) => {
     const request = ++artworkRequest;
-    const previous = old?.[1] === generation ? artwork.value : {};
+    if (old?.[1] !== undefined && old[1] !== generation) {
+      // Do not even request old earned assets during an account transition.
+      artwork.value = {};
+      return;
+    }
+    const previous = artwork.value;
     const earned = level === undefined ? [] : milestones.filter((threshold) => threshold <= level);
     artwork.value = Object.fromEntries(
       earned.flatMap((threshold) =>
@@ -303,19 +308,22 @@ onMounted(() => void store.load());
           class="xp-legacy tw:mt-3 tw:flex tw:max-w-xl tw:items-center tw:gap-3 tw:rounded-xl tw:border tw:p-4 tw:sm:gap-5"
           :class="progress.legacy_badge ? 'xp-earned' : 'xp-locked'"
         >
-          <LegacyMedal :earned="progress.legacy_badge" />
+          <LegacyMedal v-if="progress.legacy_badge" :earned="true" class="xp-legacy-art" />
+          <MysteryLevelBadge v-else class="tw:w-[92px]! tw:shrink-0" />
           <div class="tw:min-w-0">
-            <p
-              class="tw:text-xs tw:font-bold tw:uppercase tw:tracking-[.1em] xp-medal-accent tw:mb-0 tw:mt-0"
-            >
-              {{ t('progression.rareAchievement') }}
-            </p>
-            <p class="tw:mt-1 tw:text-xl tw:font-extrabold tw:tracking-tight tw:mb-0">
-              {{ t('progression.legacy') }}
-            </p>
-            <p class="mm-muted tw:mt-1 tw:text-sm tw:mb-0">
-              {{ t('progression.legacyDescription') }}
-            </p>
+            <template v-if="progress.legacy_badge">
+              <p
+                class="tw:text-xs tw:font-bold tw:uppercase tw:tracking-[.1em] xp-medal-accent tw:mb-0 tw:mt-0"
+              >
+                {{ t('progression.rareAchievement') }}
+              </p>
+              <p class="tw:mt-1 tw:text-xl tw:font-extrabold tw:tracking-tight tw:mb-0">
+                {{ t('progression.legacy') }}
+              </p>
+              <p class="mm-muted tw:mt-1 tw:text-sm tw:mb-0">
+                {{ t('progression.legacyDescription') }}
+              </p>
+            </template>
             <p
               class="tw:mt-2 tw:text-xs tw:font-bold tw:mb-0"
               :class="progress.legacy_badge ? 'xp-success' : 'mm-muted'"

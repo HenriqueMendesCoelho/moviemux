@@ -263,3 +263,27 @@ test('late artwork from previous account never reveals a locked milestone', asyn
   expect(w.findAll('.xp-badge .xp-real-art')).toHaveLength(0);
   w.unmount();
 });
+
+test('ungranted Legacy special achievement stays mysterious until an authoritative grant', async () => {
+  vi.mocked(ProgressionService.get).mockResolvedValueOnce({ ...me, legacy_badge: false });
+  const w = mount(ProfileProgression, { global: { plugins: [pinia] } });
+  await flushPromises();
+  let card = w.get('.xp-legacy');
+  expect(card.find('.xp-mystery').exists()).toBe(true);
+  expect(card.find('.xp-legacy-art').exists()).toBe(false);
+  expect(card.text()).not.toContain(pt.progression.legacy);
+  expect(card.text()).not.toContain(pt.progression.legacyDescription);
+  expect(card.text()).toBe(pt.progression.locked);
+  vi.mocked(ProgressionService.get).mockResolvedValueOnce(me);
+  await useProgressionStore().load();
+  await flushPromises();
+  card = w.get('.xp-legacy');
+  expect(card.find('.xp-legacy-art').exists()).toBe(true);
+  expect(card.find('.xp-mystery').exists()).toBe(false);
+  expect(card.text()).toContain(pt.progression.legacy);
+  vi.mocked(ProgressionService.get).mockResolvedValueOnce({ ...me, legacy_badge: false });
+  await useProgressionStore().load();
+  await flushPromises();
+  expect(w.get('.xp-legacy').text()).toBe(pt.progression.locked);
+  w.unmount();
+});
