@@ -5,6 +5,7 @@ on:
     branches:
       - fix/premium-collection-experience
       - fix/unified-collection-film-search
+      - fix/restore-visible-film-cast
     paths:
       - .github/workflows/collection-visual-qa.yml
       - scripts/qa/collection-visual-qa.py
@@ -16,7 +17,7 @@ permissions:
   contents: read
 jobs:
   visual-qa:
-    if: github.ref == 'refs/heads/fix/premium-collection-experience' || github.ref == 'refs/heads/fix/unified-collection-film-search'
+    if: github.ref == 'refs/heads/fix/premium-collection-experience' || github.ref == 'refs/heads/fix/unified-collection-film-search' || github.ref == 'refs/heads/fix/restore-visible-film-cast'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -38,6 +39,8 @@ jobs:
           python -m pip install playwright==1.62.0
           python -m playwright install --with-deps chromium
       - name: Capture and exercise isolated collection pages
+        env:
+          QA_CAST_ONLY: ${{ github.ref == 'refs/heads/fix/restore-visible-film-cast' }}
         run: python scripts/qa/collection-visual-qa.py
       - name: Upload QA report and server logs
         if: always()

@@ -22,7 +22,8 @@ REPEAT = "22222222-2222-4222-8222-222222222222"
 ENTRY = "00000000-0000-4000-8000-000000000100"
 HOME = f"/movies/collections/{COLLECTION}"
 DETAIL = f"{HOME}/films/{ENTRY}"
-WIDTHS = [320, 360, 390, 768, 1024, 1440, 1920]
+CAST_ONLY = os.getenv("QA_CAST_ONLY") == "true"
+WIDTHS = [320, 390, 1440] if CAST_ONLY else [320, 360, 390, 768, 1024, 1440, 1920]
 HEIGHTS = {320: 720, 360: 800, 390: 844, 768: 1024, 1024: 768, 1440: 900, 1920: 1080}
 SCREEN_TARGETS = [
     ("directory", "/movies/collections", ".mm-ranking-card"),
@@ -245,7 +246,7 @@ def screenshot(page, locale, theme, width, name):
     results.append({"locale": locale, "theme": theme, "width": width, "page": name, **dims})
     fn = OUT / f"{locale}-{theme}-{width}-{name}.png"
     full_page = name not in ("home", "home-library", "discover-reference") or (name != "home-library" and width in (390, 1440))
-    if name.startswith("fab-") or "recent-" in name or name.endswith("-back-hover") or name.endswith("-suggestions") or name.startswith("add-unified") or name.startswith("film-entry-note"):
+    if name.startswith("cast-") or name.startswith("fab-") or "recent-" in name or name.endswith("-back-hover") or name.endswith("-suggestions") or name.startswith("add-unified") or name.startswith("film-entry-note"):
         full_page = False
     page.screenshot(path=str(fn), full_page=full_page, animations="disabled", timeout=10000)
     assert dims["document"] <= width + 2, f"Horizontal overflow: {name}/{locale}/{theme}/{width}: {dims}"
@@ -525,13 +526,13 @@ try:
                     page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
                     try:
                         try:
-                            if width != 320:
+                            if not CAST_ONLY and width != 320:
                                 capture_public(page, locale, theme, width)
                         except Exception as exc:
                             results.append({"locale": locale, "theme": theme, "width": width, "page": "public-account", "error": str(exc)})
                             page.screenshot(path=str(OUT / f"{locale}-{theme}-{width}-public-account-failure.png"), full_page=True)
                         # Independently exercise actual login UI in both locales.
-                        if theme == "dark" and width == 1440:
+                        if not CAST_ONLY and theme == "dark" and width == 1440:
                             try:
                                 page.goto(ORIGIN, wait_until="networkidle")
                                 email = page.locator('input[type="email"]').first
@@ -553,6 +554,32 @@ try:
                             headers={"Origin": ORIGIN, "Content-Type": "application/json"},
                             data={"email": "demo@moviemux.test", "password": "fictional-test-only"})
                         assert response.ok, f"Fixture BFF login: {response.status}"
+                        if CAST_ONLY:
+                            for suffix, path, target in (
+                                ("collection", DETAIL, ".mm-own-rating"),
+                                ("discover", "/movie/discover?movie=100", ".mm-summary-dialog .mm-film-cast"),
+                            ):
+                                response = page.goto(ORIGIN + path, wait_until="domcontentloaded")
+                                assert response and response.ok
+                                expect(page.locator(target).first).to_be_visible()
+                                cast = page.locator(".mm-film-cast").first
+                                expect(cast.locator(".mm-cast-preview-grid figure")).to_have_count(6)
+                                expect(cast.get_by_text("Pessoa fictícia 1", exact=True)).to_be_visible()
+                                expect(cast.locator(".mm-person-silhouette").first).to_be_visible()
+                                cast.scroll_into_view_if_needed()
+                                assert cast.evaluate("el => el.scrollWidth <= el.clientWidth + 2")
+                                screenshot(page, locale, theme, width, "cast-" + suffix + "-preview")
+                                cast.screenshot(path=str(OUT / f"{locale}-{theme}-{width}-cast-{suffix}-section.png"), animations="disabled")
+                                cast.locator(".mm-cast-full").click()
+                                dialog = page.locator(".mm-cast-dialog")
+                                expect(dialog).to_be_visible()
+                                expect(dialog.locator(".mm-cast-heading").first).to_be_visible()
+                                expect(dialog.locator(".mm-people-grid").first.locator("figure")).to_have_count(18)
+                                dialog.locator(".mm-crew summary").click()
+                                expect(dialog.get_by_text("Equipe fictícia 1", exact=True)).to_be_visible()
+                                screenshot(page, locale, theme, width, "cast-" + suffix + "-full")
+                                results.append({"locale": locale, "theme": theme, "width": width, "flow": "cast-" + suffix, "passed": True})
+                            continue
                         open_page(page, HOME, ".mm-poster-card")
                         if theme == "dark" and width == 1440:
                             try:

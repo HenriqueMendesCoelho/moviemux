@@ -275,6 +275,15 @@ const server = createServer(async (req, res) => {
     const key = `${path}${url.search}`;
     staticRequests.set(key, (staticRequests.get(key) || 0) + 1);
   }
+  if (/^\/t\/p\/(?:w\d+|original)\/person\d+\.png$/.test(path)) {
+    const i = Number(/person(\d+)\.png$/.exec(path)?.[1] || 0);
+    const color = ['#47717b', '#633a50', '#bd783b', '#343c5c'][i % 4];
+    res.setHeader('Content-Type', 'image/svg+xml');
+    res.end(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="185" height="278" viewBox="0 0 185 278"><rect width="185" height="278" fill="${color}"/><circle cx="92.5" cy="91" r="45" fill="#e0b99b"/><path d="M12 278v-30q0-96 80-96t80 96v30Z" fill="#172437"/><path d="M46 89q0-58 47-58 50 0 50 57-30-26-47-26-20 25-50 27Z" fill="#293042"/></svg>`,
+    );
+    return;
+  }
   if (/^\/t\/p\/(?:w\d+|original)\/backdrop\.png$/.test(path)) {
     res.setHeader('Content-Type', 'image/svg+xml');
     res.end(
@@ -673,8 +682,7 @@ const server = createServer(async (req, res) => {
         original_name: `Pessoa fictícia ${index + 1}`,
         known_for_department: 'Acting',
         character: index ? 'Participação de demonstração' : 'Protagonista',
-        profile_path:
-          index % 3 === 0 ? null : index % 3 === 1 ? '/missing-person.jpg' : `/film${index}.png`,
+        profile_path: index % 3 === 0 ? null : `/person${index}.png`,
       })),
       crew: Array.from({ length: 8 }, (_, index) => ({
         id: index + 101,
@@ -683,7 +691,7 @@ const server = createServer(async (req, res) => {
         known_for_department: 'Directing',
         department: 'Directing',
         job: 'Director',
-        profile_path: index % 2 ? '/missing-person.jpg' : null,
+        profile_path: index % 2 ? `/person${index + 20}.png` : null,
       })),
     };
   } else if (path.includes('/watch-providers')) {
