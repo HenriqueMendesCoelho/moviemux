@@ -1,7 +1,12 @@
 <template>
   <details ref="disclosure" class="mm-list-info" @toggle="syncListeners">
     <summary ref="trigger">{{ t('library.aboutList') }}</summary>
-    <dl class="mm-popup-surface">
+    <dl
+      ref="panel"
+      class="mm-popup-surface"
+      :class="{ 'mm-list-info-above': above }"
+      :style="{ left: left + 'px' }"
+    >
       <dt>{{ t('library.createdBy') }}</dt>
       <dd>{{ watchlist.user.name }}</dd>
       <dt>{{ t('library.movies') }}</dt>
@@ -28,12 +33,34 @@ interface Props {
 defineProps<Props>();
 const disclosure = ref<HTMLDetailsElement>();
 const trigger = ref<HTMLElement>();
+const panel = ref<HTMLElement>();
+const left = ref(0);
+const above = ref(false);
+function place() {
+  if (!disclosure.value?.open || !panel.value) return;
+  const rect = disclosure.value.getBoundingClientRect();
+  const viewport = window.visualViewport;
+  const originX = viewport?.offsetLeft ?? 0;
+  const originY = viewport?.offsetTop ?? 0;
+  const width = viewport?.width ?? window.innerWidth;
+  const height = viewport?.height ?? window.innerHeight;
+  const panelWidth = panel.value.offsetWidth;
+  left.value =
+    Math.max(originX + 12, Math.min(rect.left, originX + width - panelWidth - 12)) - rect.left;
+  const below = originY + height - rect.bottom - 12;
+  const before = rect.top - originY - 12;
+  above.value = below < panel.value.offsetHeight + 8 && before > below;
+}
 let listening = false;
 
 function removeListeners() {
   document.removeEventListener('pointerdown', onOutsidePointer, true);
   document.removeEventListener('keydown', onEscape);
   document.removeEventListener('focusin', onFocusChange);
+  window.removeEventListener('resize', place);
+  window.removeEventListener('scroll', place, true);
+  window.visualViewport?.removeEventListener('resize', place);
+  window.visualViewport?.removeEventListener('scroll', place);
   listening = false;
 }
 function syncListeners() {
@@ -41,10 +68,15 @@ function syncListeners() {
     removeListeners();
     return;
   }
+  place();
   if (listening) return;
   document.addEventListener('pointerdown', onOutsidePointer, true);
   document.addEventListener('keydown', onEscape);
   document.addEventListener('focusin', onFocusChange);
+  window.addEventListener('resize', place);
+  window.addEventListener('scroll', place, true);
+  window.visualViewport?.addEventListener('resize', place);
+  window.visualViewport?.addEventListener('scroll', place);
   listening = true;
 }
 function dismiss(restoreFocus = false) {
@@ -104,15 +136,23 @@ dl {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-  margin: 8px 0 0;
+  margin: 0;
   position: absolute;
-  width: min(300px, calc(100vw - 48px));
+  top: calc(100% + 8px);
+  width: min(300px, calc(100vw - 24px));
+  max-height: min(320px, calc(100dvh - 24px));
+  overflow: auto;
+  box-sizing: border-box;
   left: 0;
   z-index: 15;
   border: 1px solid var(--mm-border);
   box-shadow: 0 12px 24px #0002;
   padding: 16px;
   border-radius: 12px;
+}
+dl.mm-list-info-above {
+  top: auto;
+  bottom: calc(100% + 8px);
 }
 dt {
   color: var(--mm-muted);
