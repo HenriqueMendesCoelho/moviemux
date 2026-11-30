@@ -591,6 +591,11 @@ try:
                                 glass = dialog.evaluate("""el => ({surface:getComputedStyle(el).backgroundColor,filter:getComputedStyle(el).backdropFilter,opacity:getComputedStyle(el).opacity})""")
                                 assert glass["filter"].startswith("blur(24px)") and glass["opacity"] == "1", glass
                                 assert glass["surface"].startswith("rgba(") and 0.70 < float(glass["surface"].rsplit(",",1)[1].strip(" )")) < 0.82, glass
+                                page.wait_for_function("""() => {
+                                    const grid = document.querySelector('.mm-cast-dialog .mm-people-grid');
+                                    return grid && getComputedStyle(grid.parentElement).opacity === '1' &&
+                                      grid.querySelector('figcaption strong')?.textContent === 'Pessoa fictícia 1';
+                                }""")
                                 screenshot(page, locale, theme, width, "cast-" + suffix + "-glass")
                                 dialog.locator(".mm-crew summary").click()
                                 expect(dialog.get_by_text("Equipe fictícia 1", exact=True)).to_be_visible()
