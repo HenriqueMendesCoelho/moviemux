@@ -481,7 +481,9 @@ const server = createServer(async (req, res) => {
           req.method === 'POST' &&
           ownerActor
         )
-          return respond(202);
+          return current.admission === 'INVITATION'
+            ? respond(202)
+            : respond(404, { code: 'ranking.not_found' });
         if (parts.length === 1 && !member) return respond(404, { code: 'ranking.not_found' });
         if (parts.length === 1 && !ownerActor)
           return respond(200, {
