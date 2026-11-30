@@ -1,9 +1,12 @@
 import { createError } from 'h3';
 import { fixedUpstream } from './security';
+import { COLLECTION_SHARE_HEADER, validCollectionShareToken } from './collection-admission';
 
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const canonical = new RegExp(`^${uuid}$`);
 const route = new RegExp(`^/api/public/(rankings|movies/collections)/(${uuid})(/entries)?$`);
+const sharedRoute = /^\/api\/public\/(rankings|movies\/collections)\/shared(\/entries)?$/;
+const directoryRoute = /^\/api\/public\/movies\/collections$/;
 const MAX_RESPONSE_BYTES = 256 * 1024;
 type Request = {
   id: string;
@@ -12,6 +15,9 @@ type Request = {
   limit: number;
   malformed: boolean;
   canonical?: true;
+  shareToken?: string;
+  directory?: true;
+  query?: string;
 };
 function notFound(): never {
   throw createError({
@@ -36,17 +42,25 @@ export function publicRankingRequest(
   target: string,
   contentLength?: string,
   transferEncoding?: string,
+  presentedShare?: string,
 ): Request {
   if (method !== 'GET' || !target || /[#\r\n\t ]/.test(target)) return notFound();
   const mark = target.indexOf('?');
   const path = mark === -1 ? target : target.slice(0, mark);
   const match = route.exec(path);
-  if (!match?.[2]) return notFound();
+  const shared = sharedRoute.exec(path);
+  const directory = directoryRoute.test(path);
+  if (!match?.[2] && !shared && !directory) return notFound();
+  if (shared && !validCollectionShareToken(presentedShare)) return notFound();
 
   const parsed: Request = {
-    id: match[2],
-    entries: Boolean(match[3]),
-    ...(match[1] === 'movies/collections' ? { canonical: true as const } : {}),
+    id: match?.[2] ?? '',
+    entries: Boolean(match?.[3] || shared?.[2]),
+    ...(match?.[1] === 'movies/collections' || shared?.[1] === 'movies/collections' || directory
+      ? { canonical: true as const }
+      : {}),
+    ...(shared ? { shareToken: presentedShare } : {}),
+    ...(directory ? { directory: true as const } : {}),
     after: null,
     limit: 20,
     malformed:
@@ -54,7 +68,8 @@ export function publicRankingRequest(
   };
   if (mark === -1) return parsed;
   const raw = target.slice(mark + 1);
-  if (!parsed.entries || !raw || raw.length > 64) return { ...parsed, malformed: true };
+  if ((!parsed.entries && !parsed.directory) || !raw || raw.length > (parsed.directory ? 4096 : 64))
+    return { ...parsed, malformed: true };
   const seen = new Set<string>();
   for (const pair of raw.split('&')) {
     const [name, value, ...rest] = pair.split('=');
@@ -63,7 +78,18 @@ export function publicRankingRequest(
     if (name === 'after' && canonical.test(value)) parsed.after = value;
     else if (name === 'limit' && /^(?:[1-9]|[1-4][0-9]|50)$/.test(value))
       parsed.limit = Number(value);
-    else return { ...parsed, malformed: true };
+    else if (parsed.directory && name === 'q') {
+      // Decode exactly once; rebuild the upstream query from recognized fields.
+      let query: string;
+      try {
+        query = decodeURIComponent(value.replace(/\+/g, ' '));
+      } catch {
+        return { ...parsed, malformed: true };
+      }
+      if (Array.from(query).length > 100 || /[\p{Cc}\p{Cs}]/u.test(query))
+        return { ...parsed, malformed: true };
+      if (query.trim()) parsed.query = query;
+    } else return { ...parsed, malformed: true };
   }
   return parsed;
 }
@@ -160,14 +186,14 @@ class ProjectionReader {
   }
 }
 
-function summary(raw: string, id: string) {
+function summary(raw: string, id?: string) {
   const reader = new ProjectionReader(raw);
   const value = reader.object<{ ranking_id: string; ranking_name: string | null }>({
     ranking_id: () => reader.id(),
     ranking_name: () => reader.text(),
   });
   reader.finish();
-  if (value.ranking_id !== id) return unavailable();
+  if (id !== undefined && value.ranking_id !== id) return unavailable();
   return JSON.stringify(value);
 }
 
@@ -214,6 +240,41 @@ function page(raw: string, request: Request) {
   return `{"items":[${rows.join(',')}],"next_cursor":${JSON.stringify(value.next_cursor)}}`;
 }
 
+function directoryPage(raw: string, request: Request) {
+  const reader = new ProjectionReader(raw);
+  type Item = { ranking_id: string; ranking_name: string | null };
+  const data = reader.object<{ items: Item[]; next_cursor: string | null }>({
+    items: () =>
+      reader.list(request.limit, () =>
+        reader.object<Item>({
+          ranking_id: () => reader.id(),
+          ranking_name: () => reader.text(),
+        }),
+      ),
+    next_cursor: () => {
+      const cursor = reader.text();
+      if (cursor !== null && !canonical.test(cursor)) return unavailable();
+      return cursor;
+    },
+  });
+  reader.finish();
+  let previous = request.after;
+  for (const item of data.items) {
+    if (
+      (previous !== null && item.ranking_id <= previous) ||
+      (item.ranking_name !== null && Array.from(item.ranking_name).length > 120)
+    )
+      return unavailable();
+    previous = item.ranking_id;
+  }
+  if (
+    data.next_cursor !== null &&
+    (data.next_cursor !== previous || data.items.length !== request.limit)
+  )
+    return unavailable();
+  return JSON.stringify(data);
+}
+
 async function rawBody(response: Response) {
   const reader = response.body?.getReader();
   if (!reader) return '';
@@ -232,13 +293,17 @@ async function rawBody(response: Response) {
   return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
 }
 
-async function fetchRead(url: URL): Promise<{ status: number; raw: string }> {
+async function fetchRead(url: URL, shareToken?: string): Promise<{ status: number; raw: string }> {
   try {
     const response = await fetch(url, {
       method: 'GET',
       redirect: 'manual',
       credentials: 'omit',
-      headers: { accept: 'application/json' },
+      cache: 'no-store',
+      headers: {
+        accept: 'application/json',
+        ...(shareToken ? { [COLLECTION_SHARE_HEADER]: shareToken } : {}),
+      },
       signal: AbortSignal.timeout(20000),
     });
     if (
@@ -264,10 +329,12 @@ function verifiedStatus(status: number, raw: string) {
   return unavailable();
 }
 
-/** Anonymous transport never takes inbound cookies, actor, token or header bag. */
+/** Anonymous transport takes only the exact share capability on dedicated shared routes, never inbound session credentials. */
 export async function readPublicRanking(request: Request, configuredUpstream: string) {
   if (
-    !canonical.test(request.id) ||
+    (!request.directory && !request.shareToken && !canonical.test(request.id)) ||
+    (request.shareToken !== undefined &&
+      (!validCollectionShareToken(request.shareToken) || request.directory || request.id !== '')) ||
     (request.after !== null && !canonical.test(request.after)) ||
     !Number.isInteger(request.limit) ||
     request.limit < 1 ||
@@ -276,18 +343,31 @@ export async function readPublicRanking(request: Request, configuredUpstream: st
     return notFound();
   const base = fixedUpstream(configuredUpstream);
   const root = request.canonical ? '/public/movies/collections' : '/public/rankings';
-  const safe = new URL(`${base.pathname.replace(/\/$/, '')}${root}/${request.id}`, base.origin);
-  if (!request.malformed && request.entries) {
+  if (request.directory && request.malformed) return invalidPage();
+  const suffix = request.directory ? '' : request.shareToken ? '/shared' : '/' + request.id;
+  const safe = new URL(`${base.pathname.replace(/\/$/, '')}${root}${suffix}`, base.origin);
+  if (request.directory) {
+    if (request.after) safe.searchParams.set('after', request.after);
+    safe.searchParams.set('limit', String(request.limit));
+    if (request.query !== undefined) {
+      if (Array.from(request.query).length > 100 || /[\p{Cc}\p{Cs}]/u.test(request.query))
+        return invalidPage();
+      safe.searchParams.set('q', request.query);
+    }
+  } else if (!request.malformed && request.entries) {
     safe.pathname += '/entries';
     if (request.after) safe.searchParams.set('after', request.after);
     safe.searchParams.set('limit', String(request.limit));
   }
-  const result = await fetchRead(safe);
+  const result = await fetchRead(safe, request.shareToken);
   verifiedStatus(result.status, result.raw);
   if (request.malformed) {
     // Preserve upstream privacy precedence without forwarding malformed options or a body.
-    summary(result.raw, request.id);
+    summary(result.raw, request.shareToken ? undefined : request.id);
     return invalidPage();
   }
-  return request.entries ? page(result.raw, request) : summary(result.raw, request.id);
+  if (request.directory) return directoryPage(result.raw, request);
+  return request.entries
+    ? page(result.raw, request)
+    : summary(result.raw, request.shareToken ? undefined : request.id);
 }

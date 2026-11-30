@@ -215,3 +215,118 @@ test('stream cap and non-JSON upstream fail generically without exposing body', 
   upstream(200, summary, 'text/html');
   await expect(invoke('GET', path).result).rejects.toMatchObject({ statusCode: 502 });
 });
+
+const shared = '/api/public/movies/collections/shared';
+const shareToken = 'a'.repeat(42) + 'A';
+const publicDirectory = '/api/public/movies/collections';
+
+test('shared anonymous summary forwards exactly header capability, no session or token URL', async () => {
+  upstream(200, summary);
+  const { result, response } = invoke('GET', shared, {
+    'x-moviemux-share': shareToken,
+    cookie: 'session=private',
+    authorization: 'Bearer ignored',
+    'x-csrf-token': 'private',
+  });
+  expect(await result).toBe(summary);
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(
+    new URL('http://127.0.0.1:18081/api/public/movies/collections/shared'),
+    expect.objectContaining({
+      credentials: 'omit',
+      redirect: 'manual',
+      cache: 'no-store',
+      headers: { accept: 'application/json', 'X-MovieMux-Share': shareToken },
+    }),
+  );
+  expect(response.getHeader('referrer-policy')).toBe('no-referrer');
+  cached(response);
+});
+test.each(['', 'invalid', shareToken + ', ' + shareToken, 'a'.repeat(43)])(
+  'missing or malformed share header is generic denial',
+  async (token) => {
+    upstream(200, summary);
+    await expect(invoke('GET', shared, { 'x-moviemux-share': token }).result).rejects.toMatchObject(
+      { statusCode: 404 },
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  },
+);
+test('shared entries paged projections preserve integer precision and ignore query token', async () => {
+  const raw = `{"items":[{"entry_id":"${next}","title":"Movie","total":9007199254740993,"votes":1}],"next_cursor":null}`;
+  upstream(200, raw);
+  const header = { 'x-moviemux-share': shareToken };
+  expect(await invoke('GET', shared + '/entries?limit=1&after=' + rank, header).result).toBe(raw);
+  expect(fetch).toHaveBeenLastCalledWith(
+    new URL(
+      'http://127.0.0.1:18081/api/public/movies/collections/shared/entries?after=' +
+        rank +
+        '&limit=1',
+    ),
+    expect.objectContaining({
+      headers: { accept: 'application/json', 'X-MovieMux-Share': shareToken },
+    }),
+  );
+  upstream(404, '{"code":"ranking.not_found"}');
+  await expect(
+    invoke('GET', shared + '/entries?token=' + shareToken, header).result,
+  ).rejects.toMatchObject({ statusCode: 404 });
+  expect(fetch).toHaveBeenLastCalledWith(
+    new URL('http://127.0.0.1:18081/api/public/movies/collections/shared'),
+    expect.anything(),
+  );
+});
+test('unrelated public read and public directory never forward share or session header', async () => {
+  upstream(200, summary);
+  await expect(invoke('GET', path, { 'x-moviemux-share': shareToken }).result).resolves.toBe(
+    summary,
+  );
+  expect(fetch).toHaveBeenLastCalledWith(
+    new URL(backend),
+    expect.objectContaining({ headers: { accept: 'application/json' } }),
+  );
+  const raw = JSON.stringify({
+    items: [{ ranking_id: next, ranking_name: 'Público' }],
+    next_cursor: next,
+  });
+  upstream(200, raw);
+  const { result, response } = invoke(
+    'GET',
+    publicDirectory + '?q=Filme%20%26%20TV&after=' + rank + '&limit=1',
+    { 'x-moviemux-share': shareToken, cookie: 'private' },
+  );
+  await expect(result).resolves.toBe(raw);
+  expect(fetch).toHaveBeenLastCalledWith(
+    new URL(
+      'http://127.0.0.1:18081/api/public/movies/collections?after=' +
+        rank +
+        '&limit=1&q=Filme+%26+TV',
+    ),
+    expect.objectContaining({
+      credentials: 'omit',
+      cache: 'no-store',
+      headers: { accept: 'application/json' },
+    }),
+  );
+  cached(response);
+});
+test.each(['?q=%ff', '?q=%00', '?limit=51', '?q=a&q=b', '?token=secret', '?q=' + 'x'.repeat(101)])(
+  'directory rejects malformed filters without upstream',
+  async (query) => {
+    upstream(200, '{"items":[],"next_cursor":null}');
+    await expect(invoke('GET', publicDirectory + query).result).rejects.toMatchObject({
+      statusCode: 400,
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  },
+);
+test.each([
+  `{"items":[{"ranking_id":"${next}","ranking_name":"Name","visibility":"PRIVATE"}],"next_cursor":null}`,
+  `{"items":[{"ranking_id":"${next}","ranking_name":"Name","token":"secret"}],"next_cursor":null}`,
+  `{"items":[{"ranking_id":"${rank}","ranking_name":"Name"}],"next_cursor":null}`,
+  `{"items":[{"ranking_id":"${next}","ranking_name":"Name"},{"ranking_id":"${next}","ranking_name":"Name"}],"next_cursor":null}`,
+])('directory rejects nonminimal/unsorted malformed projections', async (raw) => {
+  upstream(200, raw);
+  await expect(invoke('GET', publicDirectory + '?after=' + rank).result).rejects.toMatchObject({
+    statusCode: 502,
+  });
+});

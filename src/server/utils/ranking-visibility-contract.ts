@@ -10,7 +10,7 @@ const ws = String.raw`[ \t\r\n]*`;
 const oneStringField = new RegExp(`^${ws}\\{${ws}(${token})${ws}:${ws}(${token})${ws}\\}${ws}$`);
 export const RANKING_VISIBILITY_BODY_LIMIT = 1024;
 type Operation = 'read' | 'write';
-type Visibility = 'PUBLIC' | 'PRIVATE';
+type Visibility = 'PUBLIC' | 'PRIVATE' | 'UNLISTED';
 
 export function rankingVisibilityOperation(path: string, method: string): Operation | undefined {
   if (!pathPattern.test(path)) return undefined;
@@ -34,7 +34,7 @@ function field(raw: string, key: string): string | undefined {
 }
 function visibility(raw: string): Visibility | undefined {
   const value = field(raw, 'visibility');
-  return value === 'PRIVATE' || value === 'PUBLIC' ? value : undefined;
+  return value === 'PRIVATE' || value === 'PUBLIC' || value === 'UNLISTED' ? value : undefined;
 }
 export function rankingVisibilityBody(operation: Operation, body?: string, contentType?: string) {
   if (operation === 'read') {

@@ -1,3 +1,4 @@
+import { collectionAdmissionOperation, collectionAdmissionBody } from './collection-admission';
 import { roundRevealOperation, invalidRoundReveal } from './round-reveal';
 import { createError } from 'nuxt/server';
 import { entryDescriptionOperation, entryDescriptionBody } from './collection-entry-description';
@@ -26,6 +27,8 @@ export function rankingRequestBody(
   contentType: string | undefined,
 ): string | undefined {
   path = collectionContractPath(path);
+  const admission = collectionAdmissionOperation(path, method);
+  if (admission) return collectionAdmissionBody(admission, body, contentType);
   if (roundRevealOperation(path, method)) {
     if (body !== undefined && body !== '') invalidRoundReveal();
     return undefined;
@@ -128,7 +131,7 @@ export function rankingRequestBody(
     !keys.every((key) => ['name', 'visibility', 'admission'].includes(key)) ||
     typeof v.name !== 'string' ||
     typeof v.visibility !== 'string' ||
-    !['PUBLIC', 'PRIVATE'].includes(v.visibility) ||
+    !['PUBLIC', 'PRIVATE', 'UNLISTED'].includes(v.visibility) ||
     typeof v.admission !== 'string' ||
     !['OPEN', 'APPROVAL', 'INVITATION'].includes(v.admission)
   )

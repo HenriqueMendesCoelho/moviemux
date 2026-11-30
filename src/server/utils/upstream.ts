@@ -1,3 +1,13 @@
+import {
+  COLLECTION_SHARE_HEADER,
+  collectionAdmissionError,
+  collectionAdmissionOperation,
+  collectionAdmissionResponse,
+  collectionAdmissionShared,
+  collectionShareNotFound,
+  invalidCollectionAdmission,
+  validCollectionShareToken,
+} from './collection-admission';
 import { roundRevealOperation, invalidRoundReveal, roundRevealResponse } from './round-reveal';
 import {
   entryDescriptionOperation,
@@ -195,6 +205,7 @@ export function allowedApiPath(path: string, method: string): boolean {
   path = collectionContractPath(path);
   if (path.includes('..') || path.includes('\\') || /%(?:2f|5c|2e|25)/i.test(path)) return false;
   return (
+    Boolean(collectionAdmissionOperation(path, method)) ||
     Boolean(preferenceOperation(path, method)) ||
     Boolean(ownReviewOperation(path, method)) ||
     Boolean(reviewOperation(path, method)) ||
@@ -239,6 +250,10 @@ export function assertRankingReadQuery(
   rawQuery?: string,
 ): void {
   pathname = collectionContractPath(pathname);
+  if (collectionAdmissionOperation(pathname, method)) {
+    if (query.size || hasQueryDelimiter) invalidCollectionAdmission();
+    return;
+  }
   if (roundRevealOperation(pathname, method)) {
     if (query.size || hasQueryDelimiter) invalidRoundReveal();
     return;
@@ -529,11 +544,25 @@ function validRoundAggregate(text: string, roundId: string): boolean {
 }
 export async function upstreamRequest(
   path: string,
-  options: { method: string; body?: string; contentType?: string; token?: string },
+  options: {
+    method: string;
+    body?: string;
+    contentType?: string;
+    token?: string;
+    shareToken?: string;
+  },
 ): Promise<{ status: number; data: unknown; rawJson?: string }> {
   const manualCatalog = manualCatalogOperation(path, options.method);
   const registration = registrationOperation(path.split('?', 1)[0]!, options.method);
   const legacyLink = legacyFilmResolverPath(path, options.method);
+  const admission = collectionAdmissionOperation(
+    collectionContractPath(path.split('?', 1)[0]!),
+    options.method,
+  );
+  if (admission && collectionAdmissionShared(admission)) {
+    if (!validCollectionShareToken(options.shareToken)) collectionShareNotFound();
+  } else if (options.shareToken !== undefined) collectionShareNotFound();
+  if (admission && path.includes('?')) invalidCollectionAdmission();
   const base = fixedUpstream(String(useRuntimeConfig().apiUpstream || ''));
   const target = new URL(`${base.pathname.replace(/\/$/, '')}${path}`, base.origin);
   path = collectionContractPath(path);
@@ -542,10 +571,12 @@ export async function upstreamRequest(
   const headers: Record<string, string> = { accept: 'application/json' };
   if (options.contentType) headers['content-type'] = options.contentType;
   if (options.token) headers.authorization = `Bearer ${options.token}`;
+  if (options.shareToken) headers[COLLECTION_SHARE_HEADER] = options.shareToken;
   let response: Response;
   try {
     response = await fetch(target, {
       ...(legacyLink ? { cache: 'no-store' as const, signal: AbortSignal.timeout(5000) } : {}),
+      ...(admission ? { cache: 'no-store' as const, credentials: 'omit' as const } : {}),
       method: options.method,
       headers,
       body: options.body,
@@ -569,11 +600,15 @@ export async function upstreamRequest(
         size >
         (legacyLink
           ? 256
-          : registration === 'admin-list'
-            ? 65536
-            : registration && registration !== 'signup'
-              ? 1024
-              : 4 * 1024 * 1024)
+          : admission
+            ? admission === 'queue-list'
+              ? 65536
+              : 1024
+            : registration === 'admin-list'
+              ? 65536
+              : registration && registration !== 'signup'
+                ? 1024
+                : 4 * 1024 * 1024)
       ) {
         await reader.cancel();
         throw createError({ status: 502, message: 'API response too large' });
@@ -585,7 +620,7 @@ export async function upstreamRequest(
   try {
     const bytes = Buffer.concat(chunks);
     text =
-      registration && registration !== 'signup'
+      admission || (registration && registration !== 'signup')
         ? new TextDecoder('utf-8', { fatal: true }).decode(bytes)
         : bytes.toString('utf8');
   } catch {
@@ -606,31 +641,33 @@ export async function upstreamRequest(
   if (!response.ok) {
     // Only a verified code may cross the boundary, never upstream messages or other fields.
     const operation = rankingTmdbOperation(path, options.method);
-    const code = integration
-      ? collectionIntegrationError(integration, response.status, text)
-      : registration
-        ? registrationError(registration, response.status, text)
-        : manualCatalog
-          ? manualCatalogUpstreamError(manualCatalog, response.status, text)
-          : catalogPicker
-            ? rankingCatalogPickerError(catalogPicker, response.status, text)
-            : roster
-              ? memberRosterError(roster, response.status, text)
-              : recovery
-                ? recoveryDirectoryError(recovery, response.status, text)
-                : removal
-                  ? entryRemovalError(removal, response.status, text)
-                  : copy
-                    ? rankingRatingCopyError(copy, response.status, text)
-                    : name
-                      ? rankingNameError(response.status, text)
-                      : visibility
-                        ? rankingVisibilityError(response.status, text)
-                        : repeated
-                          ? repeatedRoundError(repeated, response.status, text)
-                          : operation
-                            ? rankingTmdbError(operation, response.status, text)
-                            : rankingErrorCode(path, options.method, response.status, text);
+    const code = admission
+      ? collectionAdmissionError(admission, response.status, text)
+      : integration
+        ? collectionIntegrationError(integration, response.status, text)
+        : registration
+          ? registrationError(registration, response.status, text)
+          : manualCatalog
+            ? manualCatalogUpstreamError(manualCatalog, response.status, text)
+            : catalogPicker
+              ? rankingCatalogPickerError(catalogPicker, response.status, text)
+              : roster
+                ? memberRosterError(roster, response.status, text)
+                : recovery
+                  ? recoveryDirectoryError(recovery, response.status, text)
+                  : removal
+                    ? entryRemovalError(removal, response.status, text)
+                    : copy
+                      ? rankingRatingCopyError(copy, response.status, text)
+                      : name
+                        ? rankingNameError(response.status, text)
+                        : visibility
+                          ? rankingVisibilityError(response.status, text)
+                          : repeated
+                            ? repeatedRoundError(repeated, response.status, text)
+                            : operation
+                              ? rankingTmdbError(operation, response.status, text)
+                              : rankingErrorCode(path, options.method, response.status, text);
     throw createError({
       status:
         code || [400, 401, 403, 404, 409, 422, 429].includes(response.status)
@@ -645,6 +682,7 @@ export async function upstreamRequest(
             : 'API request failed',
     });
   }
+  if (admission) return collectionAdmissionResponse(admission, response.status, text, options.body);
   const revealing = roundRevealOperation(pathname, options.method);
   if (revealing) return roundRevealResponse(revealing, response.status, text);
   if (entryDescriptionOperation(collectionContractPath(path.split('?')[0] || ''), options.method))
@@ -755,7 +793,7 @@ export async function upstreamRequest(
       typeof v.ranking_id !== 'string' ||
       v.ranking_id.toLowerCase() !== path.slice('/rankings/'.length).toLowerCase() ||
       !(v.name === null || typeof v.name === 'string') ||
-      !(v.visibility === 'PRIVATE' || v.visibility === 'PUBLIC') ||
+      !(v.visibility === 'PRIVATE' || v.visibility === 'PUBLIC' || v.visibility === 'UNLISTED') ||
       !(v.admission === 'OPEN' || v.admission === 'APPROVAL' || v.admission === 'INVITATION') ||
       !Array.isArray(v.capabilities) ||
       !v.capabilities.every((grant) => typeof grant === 'string')

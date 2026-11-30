@@ -115,14 +115,21 @@ test.each(['/public/movies/collections', '/public/rankings'])(
       expect.objectContaining({ method: 'GET', headers: { accept: 'application/json' } }),
     );
     expect(() => publicRankingRequest('HEAD', '/api' + path + '/' + id)).toThrow();
-    expect(() => publicRankingRequest('GET', '/api' + path)).toThrow();
+    if (path === '/public/movies/collections')
+      expect(publicRankingRequest('GET', '/api' + path)).toMatchObject({
+        canonical: true,
+        directory: true,
+      });
+    else expect(() => publicRankingRequest('GET', '/api' + path)).toThrow();
   },
 );
 
-test('does not create a TV namespace, a public directory or a new account address path', () => {
+test('does not widen the generic authenticated proxy for TV, public routes or account address', () => {
   expect(allowedApiPath('/tv/collections', 'GET')).toBe(false);
   expect(allowedApiPath('/movies/collections-admin', 'GET')).toBe(false);
   expect(allowedApiPath('/public/movies/collections/' + id, 'GET')).toBe(false);
+  expect(allowedApiPath('/public/movies/collections', 'GET')).toBe(false);
+  expect(allowedApiPath('/public/movies/collections/shared', 'GET')).toBe(false);
   expect(allowedApiPath('/user/movie-collection-invitation-address', 'GET')).toBe(false);
   expect(allowedApiPath('/user/ranking-invitation-address', 'GET')).toBe(true);
 });

@@ -1,4 +1,13 @@
 import {
+  COLLECTION_SHARE_HEADER,
+  collectionAdmissionBodyless,
+  collectionAdmissionOperation,
+  collectionAdmissionShared,
+  collectionShareNotFound,
+  invalidCollectionAdmission,
+  validCollectionShareToken,
+} from '../utils/collection-admission';
+import {
   entryDescriptionOperation,
   invalidEntryDescription,
 } from '../utils/collection-entry-description';
@@ -103,6 +112,7 @@ export default defineEventHandler(async (event) => {
   const path = event.url.pathname.slice(4);
   const method = event.req.method;
   const logical = collectionContractPath(path);
+  const admission = collectionAdmissionOperation(logical, method);
   const preference = preferenceOperation(path, method);
   const leave = isRankingLeave(path, method);
   const library = collectionLibraryOperation(logical, method);
@@ -165,7 +175,8 @@ export default defineEventHandler(async (event) => {
   const roster = memberRosterOperation(logical, method);
   const recoveryRead = removal?.kind === 'preview' || recovery?.kind === 'list';
   if (
-    (preference ||
+    (admission ||
+      preference ||
       leave ||
       review ||
       library ||
@@ -188,7 +199,16 @@ export default defineEventHandler(async (event) => {
   )
     throw createError({ status: 404, message: 'API route not available' });
   const session = isPublic ? undefined : await readActiveSession(event);
+  let shareToken: string | undefined;
+  if (admission && collectionAdmissionShared(admission)) {
+    const presented = event.req.headers.get(COLLECTION_SHARE_HEADER);
+    if (!validCollectionShareToken(presented)) collectionShareNotFound();
+    shareToken = presented;
+    event.res.headers.set('referrer-policy', 'no-referrer');
+    event.res.headers.set('cache-control', 'no-store, private');
+  }
   const querySource =
+    admission ||
     preference ||
     leave ||
     review ||
@@ -211,6 +231,7 @@ export default defineEventHandler(async (event) => {
       : event.url.href;
   const queryAt = querySource.indexOf('?');
   const rawQuery = queryAt >= 0 ? querySource.slice(queryAt + 1) : undefined;
+  if (admission && (queryAt >= 0 || event.url.searchParams.size)) invalidCollectionAdmission();
   if (preference && (queryAt >= 0 || event.url.searchParams.size)) invalidPreference();
   if (manualCatalog && (queryAt >= 0 || event.url.searchParams.size)) invalidManualCatalog();
   if (registration)
@@ -329,6 +350,7 @@ export default defineEventHandler(async (event) => {
     }
   }
   const contentType =
+    (admission && collectionAdmissionBodyless(admission)) ||
     repeated === 'read-settings' ||
     name === 'read' ||
     visibility === 'read' ||
@@ -356,7 +378,21 @@ export default defineEventHandler(async (event) => {
   )
     throw createError({ status: 415, message: 'Unsupported request type' });
   let body: string | undefined;
-  if (preference) {
+  if (admission) {
+    const empty = collectionAdmissionBodyless(admission);
+    if (
+      empty &&
+      (event.req.headers.has('transfer-encoding') ||
+        (event.req.headers.has('content-length') &&
+          event.req.headers.get('content-length') !== '0'))
+    )
+      invalidCollectionAdmission();
+    try {
+      body = await boundedBody(event, empty ? 0 : 1024, true);
+    } catch {
+      invalidCollectionAdmission();
+    }
+  } else if (preference) {
     try {
       body = await boundedBody(event, preference === 'PUT' ? 512 : 0, true);
     } catch {
@@ -461,9 +497,11 @@ export default defineEventHandler(async (event) => {
       body: body || undefined,
       contentType,
       token: session?.secure.accessToken,
+      ...(shareToken ? { shareToken } : {}),
     });
     if (
-      (preference ||
+      (admission ||
+        preference ||
         leave ||
         name ||
         review ||
@@ -482,7 +520,7 @@ export default defineEventHandler(async (event) => {
       event.res.headers.set('content-type', 'application/json; charset=utf-8');
       return result.rawJson;
     }
-    if (registration === 'waitlist' && result.status === 202) return '';
+    if ((registration === 'waitlist' || admission) && result.status === 202) return '';
     return result.status === 204 ? null : result.data;
   } catch (error) {
     // A late401 must not delete a newer login's cookie. Revoke only this request's generation.
