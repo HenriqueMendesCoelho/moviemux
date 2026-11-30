@@ -61,7 +61,7 @@ const jsonString = new RegExp(
 const space = /[ \t\r\n]*/y;
 // Bounded JSON grammar for this endpoint's exact shapes. Decode keys before
 // checking uniqueness, and never silently overwrite or forward an extra field.
-function parseRosterJson(raw: string, maxElements: number): unknown {
+function parseRosterJson(raw: string, maxElements: number, allowBadge = false): unknown {
   let pos = 0;
   const skip = () => {
     space.lastIndex = pos;
@@ -75,9 +75,9 @@ function parseRosterJson(raw: string, maxElements: number): unknown {
     pos = jsonString.lastIndex;
     return JSON.parse(token) as string;
   };
-  function value(depth: number): unknown {
+  function value(depth: number, badgeField = false): unknown {
     skip();
-    if (raw[pos] === '{' && (depth === 0 || depth === 2)) {
+    if (raw[pos] === '{' && (depth === 0 || depth === 2 || (depth === 3 && badgeField))) {
       pos++;
       const fields: Record<string, unknown> = Object.create(null);
       skip();
@@ -90,7 +90,10 @@ function parseRosterJson(raw: string, maxElements: number): unknown {
         const key = string();
         skip();
         if (key === undefined || Object.hasOwn(fields, key) || raw[pos++] !== ':') return undefined;
-        const field = value(depth + 1);
+        const field = value(
+          depth + 1,
+          badgeField || (allowBadge && depth === 2 && key === 'progression_badge'),
+        );
         if (field === undefined) return undefined;
         fields[key] = field;
         skip();
@@ -120,6 +123,14 @@ function parseRosterJson(raw: string, maxElements: number): unknown {
     } else if (raw.startsWith('null', pos)) {
       pos += 4;
       return null;
+    } else if (badgeField && (depth === 3 || depth === 4)) {
+      const token = /(?:true|false|0|[1-9][0-9]*)/y;
+      token.lastIndex = pos;
+      const match = token.exec(raw)?.[0];
+      if (match !== undefined) {
+        pos = token.lastIndex;
+        return JSON.parse(match);
+      }
     }
     return undefined;
   }
@@ -160,7 +171,10 @@ export function memberRosterResponse(
   if (operation === 'replace') {
     if (status === 204 && raw === '') return { status, data: null };
   } else if (status === 200) {
-    const data = memberRosterPage(parseRosterJson(raw, MEMBER_ROSTER_MAX_LIMIT), paging(query));
+    const data = memberRosterPage(
+      parseRosterJson(raw, MEMBER_ROSTER_MAX_LIMIT, true),
+      paging(query),
+    );
     if (data) return { status, data };
   }
   throw createError({ status: 502, message: 'Unconfirmed membership roster response' });

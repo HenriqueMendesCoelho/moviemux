@@ -282,3 +282,47 @@ test('exact independent reveal grants survive roster read and scoped replacement
     );
   }
 });
+
+test('authorized roster accepts exactly earned-badge object in raw JSON but rejects other nested fields and duplicates', async () => {
+  const named = { ...row, display_name: 'Ana' };
+  const badge = { highest_level_badge: 20, legacy_badge: true };
+  const withBadge = { items: [{ ...named, progression_badge: badge }], next_cursor: null };
+  respond(200, JSON.stringify(withBadge));
+  await expect(request(listing, 'GET')).resolves.toEqual(withBadge);
+  respond(
+    200,
+    JSON.stringify({
+      items: [{ ...named, progression_badge: { highest_level_badge: null, legacy_badge: true } }],
+      next_cursor: null,
+    }),
+  );
+  await expect(request(listing, 'GET')).resolves.toEqual({
+    items: [{ ...named, progression_badge: { highest_level_badge: null, legacy_badge: true } }],
+    next_cursor: null,
+  });
+  respond(
+    200,
+    JSON.stringify({
+      items: [{ ...named, progression_badge: { ...badge, level: 20 } }],
+      next_cursor: null,
+    }),
+  );
+  await expect(request(listing, 'GET')).resolves.toEqual({ items: [named], next_cursor: null });
+  respond(200, JSON.stringify({ items: [{ ...named, unrelated: badge }], next_cursor: null }));
+  await expect(request(listing, 'GET')).rejects.toMatchObject({ status: 502 });
+  respond(
+    200,
+    JSON.stringify(withBadge).replace(
+      '"legacy_badge":true',
+      '"legacy_badge":true,"legacy_badge":false',
+    ),
+  );
+  await expect(request(listing, 'GET')).rejects.toMatchObject({ status: 502 });
+  await expect(
+    request(
+      commandPath,
+      'PUT',
+      JSON.stringify({ capabilities: ['READ'], progression_badge: badge }),
+    ),
+  ).rejects.toMatchObject(badGrant);
+});
