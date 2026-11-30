@@ -15,10 +15,17 @@
       role="img"
       :aria-label="t('components.portraitUnavailable', { name })"
     >
-      <svg aria-hidden="true" viewBox="0 0 120 160" fill="none">
-        <circle cx="60" cy="57" r="24" fill="currentColor" />
-        <path d="M18 139c0-29 16-47 42-47s42 18 42 47v21H18z" fill="currentColor" />
-      </svg>
+      <span class="mm-person-portrait-icon">
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 48 48" fill="none">
+          <circle cx="24" cy="16" r="8" stroke="currentColor" stroke-width="2" />
+          <path
+            d="M9 39v-3a12 12 0 0 1 12-12h6a12 12 0 0 1 12 12v3"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          />
+        </svg>
+      </span>
     </div>
   </div>
 </template>
@@ -54,13 +61,39 @@ watch(
   place-items: center;
   width: 100%;
   height: 100%;
-  background: linear-gradient(145deg, var(--mm-raised), var(--mm-surface));
-  color: var(--mm-muted);
+  background:
+    radial-gradient(
+      ellipse at 20% 12%,
+      color-mix(in srgb, var(--mm-link) 18%, transparent),
+      transparent 72%
+    ),
+    linear-gradient(145deg, var(--mm-raised), var(--mm-surface));
+  color: var(--mm-link);
+  border: 1px solid var(--mm-border);
+  border-radius: inherit;
+  box-sizing: border-box;
 }
-.mm-person-silhouette svg {
-  width: 80%;
-  height: 90%;
-  opacity: 0.5;
-  align-self: end;
+.mm-person-portrait-icon {
+  display: grid;
+  place-items: center;
+  width: 54%;
+  max-width: 84px;
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in srgb, var(--mm-link) 35%, var(--mm-border));
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--mm-link) 12%, var(--mm-surface));
+  box-shadow: 0 6px 22px color-mix(in srgb, var(--mm-link) 10%, transparent);
+}
+.mm-person-portrait-icon svg {
+  width: 55%;
+  height: 55%;
+}
+@media (forced-colors: active) {
+  .mm-person-silhouette,
+  .mm-person-portrait-icon {
+    background: Canvas;
+    border-color: CanvasText;
+    color: CanvasText;
+  }
 }
 </style>

@@ -586,8 +586,16 @@ try:
                                 expect(dialog).to_be_visible()
                                 expect(dialog.locator(".mm-cast-heading").first).to_be_visible()
                                 expect(dialog.locator(".mm-people-grid").first.locator("figure")).to_have_count(18)
+                                fallback = dialog.locator(".mm-person-silhouette").first
+                                expect(fallback.locator(".mm-person-portrait-icon svg")).to_be_visible()
+                                glass = dialog.evaluate("""el => ({surface:getComputedStyle(el).backgroundColor,filter:getComputedStyle(el).backdropFilter,opacity:getComputedStyle(el).opacity})""")
+                                assert glass["filter"].startswith("blur(24px)") and glass["opacity"] == "1", glass
+                                assert glass["surface"].startswith("rgba(") and 0.70 < float(glass["surface"].rsplit(",",1)[1].strip(" )")) < 0.82, glass
+                                screenshot(page, locale, theme, width, "cast-" + suffix + "-glass")
                                 dialog.locator(".mm-crew summary").click()
                                 expect(dialog.get_by_text("Equipe fictícia 1", exact=True)).to_be_visible()
+                                expect(dialog.locator(".mm-crew .mm-person-portrait-icon").first).to_be_visible()
+                                dialog.locator(".mm-crew .mm-person-portrait-icon").first.scroll_into_view_if_needed()
                                 screenshot(page, locale, theme, width, "cast-" + suffix + "-full")
                                 results.append({"locale": locale, "theme": theme, "width": width, "flow": "cast-" + suffix, "passed": True})
                             index = 1 + (0 if locale == "pt-BR" else 6) + (0 if theme == "dark" else 3) + WIDTHS.index(width)

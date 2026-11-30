@@ -7,6 +7,7 @@ on:
       - fix/unified-collection-film-search
       - fix/restore-visible-film-cast
       - fix/translucent-film-summary-modal
+      - fix/translucent-cast-dialog
     paths:
       - .github/workflows/collection-visual-qa.yml
       - scripts/qa/collection-visual-qa.py
@@ -18,7 +19,7 @@ permissions:
   contents: read
 jobs:
   visual-qa:
-    if: github.ref == 'refs/heads/fix/premium-collection-experience' || github.ref == 'refs/heads/fix/unified-collection-film-search' || github.ref == 'refs/heads/fix/restore-visible-film-cast' || github.ref == 'refs/heads/fix/translucent-film-summary-modal'
+    if: github.ref == 'refs/heads/fix/premium-collection-experience' || github.ref == 'refs/heads/fix/unified-collection-film-search' || github.ref == 'refs/heads/fix/restore-visible-film-cast' || github.ref == 'refs/heads/fix/translucent-film-summary-modal' || github.ref == 'refs/heads/fix/translucent-cast-dialog'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -41,7 +42,7 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Capture and exercise isolated collection pages
         env:
-          QA_CAST_ONLY: ${{ github.ref == 'refs/heads/fix/restore-visible-film-cast' || github.ref == 'refs/heads/fix/translucent-film-summary-modal' }}
+          QA_CAST_ONLY: ${{ github.ref == 'refs/heads/fix/restore-visible-film-cast' || github.ref == 'refs/heads/fix/translucent-film-summary-modal' || github.ref == 'refs/heads/fix/translucent-cast-dialog' }}
         run: python scripts/qa/collection-visual-qa.py
       - name: Upload QA report and server logs
         if: always()

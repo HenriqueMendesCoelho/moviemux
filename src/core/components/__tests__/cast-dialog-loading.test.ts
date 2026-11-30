@@ -25,7 +25,11 @@ function create() {
     props: { modelValue: true, movieId: 1 },
     global: {
       stubs: {
-        BaseModal: { template: '<div><slot /></div>' },
+        BaseModal: {
+          name: 'BaseModal',
+          props: { glass: Boolean },
+          template: '<div><slot /></div>',
+        },
         transition: { template: '<div><slot /></div>' },
       },
     },
@@ -51,6 +55,7 @@ describe('cast dialog async lifecycle', () => {
     );
     const wrapper = create();
     expect(wrapper.find('.mm-cast-dialog').exists()).toBe(true);
+    expect(wrapper.getComponent({ name: 'BaseModal' }).props('glass')).toBe(true);
     expect(wrapper.findAll('.mm-person-loading')).toHaveLength(10);
     expect(wrapper.find('[role="status"]').text()).toContain('Carregando');
     resolve(result());
@@ -120,7 +125,10 @@ describe('neutral portrait fallback', () => {
     const wrapper = mount(Portrait, { props: { name: 'Pessoa sem foto' } });
     expect(wrapper.find('img').exists()).toBe(false);
     expect(wrapper.get('[role="img"]').attributes('aria-label')).toContain('Pessoa sem foto');
-    expect(wrapper.find('svg circle').exists()).toBe(true);
+    expect(wrapper.get('.mm-person-portrait-icon svg circle').attributes('stroke')).toBe(
+      'currentColor',
+    );
+    expect(wrapper.get('svg').attributes('aria-hidden')).toBe('true');
     expect(wrapper.text()).not.toContain('◉');
     wrapper.unmount();
   });

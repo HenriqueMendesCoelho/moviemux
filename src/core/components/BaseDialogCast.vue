@@ -3,6 +3,7 @@
     v-model="visible"
     :title="t('components.castCrew')"
     wide
+    glass
     class="mm-cast-dialog"
     @hide="onHide"
   >

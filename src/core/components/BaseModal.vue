@@ -95,7 +95,7 @@ defineExpose({ close });
   background: #040810bf;
   backdrop-filter: blur(8px);
 }
-/* Informational film summary only; confirm/destructive dialogs retain opaque default. */
+/* Informational overlays opt in; confirm/destructive dialogs retain opaque default. */
 .mm-modal-glass::backdrop {
   background: rgb(4 8 16 / 38%);
   backdrop-filter: blur(6px);
