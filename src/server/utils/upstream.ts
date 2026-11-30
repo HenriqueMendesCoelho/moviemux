@@ -534,6 +534,7 @@ export async function upstreamRequest(
   const manualCatalog = manualCatalogOperation(path, options.method);
   const registration = registrationOperation(path.split('?', 1)[0]!, options.method);
   const legacyLink = legacyFilmResolverPath(path, options.method);
+  const copyLimit = rankingRatingCopyOperation(collectionContractPath(path), options.method);
   const base = fixedUpstream(String(useRuntimeConfig().apiUpstream || ''));
   const target = new URL(`${base.pathname.replace(/\/$/, '')}${path}`, base.origin);
   path = collectionContractPath(path);
@@ -573,7 +574,11 @@ export async function upstreamRequest(
             ? 65536
             : registration && registration !== 'signup'
               ? 1024
-              : 4 * 1024 * 1024)
+              : copyLimit
+                ? 'destination' in copyLimit
+                  ? 8192
+                  : 2048
+                : 4 * 1024 * 1024)
       ) {
         await reader.cancel();
         throw createError({ status: 502, message: 'API response too large' });
@@ -671,7 +676,7 @@ export async function upstreamRequest(
   if (removal) return entryRemovalResponse(removal, response.status, text, options.body);
   if (catalogPicker)
     return rankingCatalogPickerResponse(catalogPicker, response.status, text, options.body);
-  if (copy) return rankingRatingCopyResponse(copy, response.status, text);
+  if (copy) return rankingRatingCopyResponse(copy, response.status, text, options.body);
   const preference = preferenceOperation(path, options.method);
   if (preference) return preferenceResponse(preference, response.status, text, options.body);
   if (name) return rankingNameResponse(name, response.status, text, options.body);

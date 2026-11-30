@@ -34,6 +34,7 @@ const user = useUserStore();
 const name = ref<string | null>(null),
   authorized = ref(false),
   canAdd = ref(false),
+  canCopyRatings = ref(false),
   canManage = ref(false),
   quickActionsReady = ref(false);
 const cards = ref<LibraryCard[]>([]),
@@ -185,6 +186,10 @@ async function pollVisibleLibrary() {
     }
     name.value = summary.name;
     canAdd.value = summary.capabilities.includes('ADD_ENTRY');
+    canCopyRatings.value =
+      !summary.archived &&
+      summary.capabilities.includes('READ') &&
+      summary.capabilities.includes('RATE_OWN');
     canManage.value = summary.can_manage_settings === true;
     quickActionsReady.value = true;
     void refreshRecent();
@@ -255,6 +260,7 @@ function clear() {
   observer?.disconnect();
   authorized.value = false;
   canAdd.value = false;
+  canCopyRatings.value = false;
   canManage.value = false;
   quickActionsReady.value = false;
   name.value = null;
@@ -279,6 +285,8 @@ async function init() {
     if (scope !== generation || req.signal.aborted) return;
     authorized.value = summary.capabilities.includes('READ');
     canAdd.value = authorized.value && summary.capabilities.includes('ADD_ENTRY');
+    canCopyRatings.value =
+      authorized.value && !summary.archived && summary.capabilities.includes('RATE_OWN');
     canManage.value = authorized.value && summary.can_manage_settings === true;
     quickActionsReady.value = authorized.value;
     name.value = summary.name;
@@ -407,6 +415,10 @@ onActivated(async () => {
       }
       name.value = summary.name;
       canAdd.value = summary.capabilities.includes('ADD_ENTRY');
+      canCopyRatings.value =
+        !summary.archived &&
+        summary.capabilities.includes('READ') &&
+        summary.capabilities.includes('RATE_OWN');
       canManage.value = summary.can_manage_settings === true;
       quickActionsReady.value = true;
       void refreshRecent();
@@ -526,6 +538,14 @@ watch(locale, () => {
       <button class="mm-button" @click="init">{{ t('catalog.retry') }}</button>
     </div>
     <template v-if="authorized">
+      <div v-if="canCopyRatings" class="tw:flex tw:justify-end tw:mb-3">
+        <NuxtLink
+          class="mm-button tw:!inline-flex tw:items-center tw:gap-2"
+          :to="href + '/rating-copy'"
+        >
+          <BaseIcon name="arrow" /> {{ t('rankingRatingCopy.batch.entry') }}
+        </NuxtLink>
+      </div>
       <section v-if="recent.length || recentLoading || recentError" class="mm-section">
         <header class="mm-recent-heading">
           <h2>{{ t('catalog.recent') }}</h2>
