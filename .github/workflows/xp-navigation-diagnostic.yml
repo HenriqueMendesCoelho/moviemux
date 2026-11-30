@@ -1,0 +1,38 @@
+name: XP hydrated navigation diagnostic (isolated)
+on:
+  push:
+    branches:
+      - fix/xp-navigation-qa-diagnostics
+permissions:
+  contents: read
+jobs:
+  diagnosis:
+    if: github.ref == 'refs/heads/fix/xp-navigation-qa-diagnostics'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - name: Observe exact hydrated progression browser transition
+        run: python scripts/qa/progression-visual-qa.py
+        env:
+          QA_PROGRESSION_LEVEL: '93'
+          QA_PROGRESSION_OUT: qa-artifacts/xp-diagnostic
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xp-navigation-diagnostic
+          path: qa-artifacts/xp-diagnostic/
+          retention-days: 7

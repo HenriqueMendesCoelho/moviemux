@@ -56,6 +56,54 @@ def capture(page, filename, locator=None):
         page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
         page.screenshot(path=str(OUT / filename), animations="disabled", full_page=True)
 
+def navigation_snapshot(page):
+    return page.evaluate("""() => {
+      const app = document.querySelector('#__nuxt')?.__vue_app__;
+      const globals = app?.config?.globalProperties;
+      const router = globals?.$router;
+      const pinia = globals?.$pinia;
+      const routeName = name => typeof name === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(name) ? name : null;
+      return {
+        appMounted: Boolean(app), routerAvailable: Boolean(router),
+        route: routeName(router?.currentRoute?.value?.name),
+        authenticated: typeof pinia?.state?.value?.UserStore?.user?.isLoged === 'boolean'
+          ? pinia.state.value.UserStore.user.isLoged : null,
+        hydrating: typeof globals?.$nuxt?.isHydrating === 'boolean' ? globals.$nuxt.isHydrating : null,
+        visibility: document.visibilityState,
+        sameDocument: Boolean(window.__qaProgressionProbe),
+        routeEvents: window.__qaProgressionProbe?.events || [],
+      };
+    }""")
+
+def install_navigation_probe(page):
+    page.evaluate("""() => {
+      const app = document.querySelector('#__nuxt')?.__vue_app__;
+      const router = app?.config?.globalProperties?.$router;
+      const routeName = name => typeof name === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(name) ? name : null;
+      window.__qaProgressionProbe = { events: [] };
+      router?.afterEach((to, from, failure) => {
+        if (window.__qaProgressionProbe?.events.length < 16)
+          window.__qaProgressionProbe.events.push({to:routeName(to.name),from:routeName(from.name),failed:Boolean(failure)});
+      });
+    }""")
+
+def verify_navigation_count(page, expected, stage, prefix, observed, before_state=None):
+    actual = metric()
+    if actual != expected:
+        try:
+            current = navigation_snapshot(page)
+        except Exception:
+            current = {"snapshotUnavailable": True}
+        facts = {
+            "stage": stage, "expected": expected, "actual": actual,
+            "before": before_state, "after": current,
+            "progressionPosts": observed[:20],
+        }
+        results.append({"failed": True, **facts})
+        print(json.dumps(facts, ensure_ascii=False), flush=True)
+        capture(page, prefix + "-navigation-failure.png")
+        raise AssertionError(f"{stage}: expected {expected} progression writes, got {actual}")
+
 def assert_geometry(page, width):
     dims = page.evaluate("""() => ({
       document:document.documentElement.scrollWidth,body:document.body.scrollWidth,
@@ -94,6 +142,20 @@ try:
                     page = context.new_page()
                     errors = []
                     page.on("pageerror", lambda exc: errors.append(str(exc)))
+                    observed = []
+                    def observe_request(request):
+                        if urlparse(request.url).path == "/api/progression/me/navigation" and request.method == "POST":
+                            observed.append({"phase":"request"})
+                    def observe_response(response):
+                        if urlparse(response.url).path == "/api/progression/me/navigation" and response.request.method == "POST":
+                            observed.append({"phase":"response","status":response.status})
+                    def observe_failed(request):
+                        if urlparse(request.url).path == "/api/progression/me/navigation" and request.method == "POST":
+                            observed.append({"phase":"failed"})
+                    page.on("request", observe_request)
+                    page.on("response", observe_response)
+                    page.on("requestfailed", observe_failed)
+                    prefix=f"{locale}-{theme}-{width}-level{LEVEL}"
                     before = metric()
                     response = page.goto(ORIGIN+"/profile",wait_until="domcontentloaded")
                     assert response and response.ok
@@ -121,25 +183,27 @@ try:
                     # Initial URL and reload are read-only. Only a subsequent
                     # real hydrated router transition earns semantic XP.
                     page.wait_for_timeout(250)
-                    assert metric() == before, "Initial hydration must not award XP"
+                    verify_navigation_count(page, before, "Initial hydration must not award XP", prefix, observed)
                     response = page.reload(wait_until="domcontentloaded")
                     assert response and response.ok
                     expect(progress).to_be_visible()
                     page.wait_for_timeout(250)
-                    assert metric() == before, "Reload must not award XP"
+                    verify_navigation_count(page, before, "Reload must not award XP", prefix, observed)
+                    install_navigation_probe(page)
+                    before_transition = navigation_snapshot(page)
                     page.locator('a[href="/movie/discover"]:visible').first.click()
                     page.wait_for_url("**/movie/discover")
                     for _ in range(50):
                         if metric() == before + 1: break
                         time.sleep(.1)
-                    assert metric() == before + 1, "Expected one deliberate Discover transition"
+                    verify_navigation_count(page, before + 1, "Expected one deliberate Discover transition", prefix, observed, before_transition)
                     page.go_back(wait_until="domcontentloaded")
                     page.wait_for_url("**/profile")
                     expect(progress).to_be_visible()
                     for _ in range(50):
                         if metric() == before + 2: break
                         time.sleep(.1)
-                    assert metric() == before + 2, "Expected one deliberate return to Profile"
+                    verify_navigation_count(page, before + 2, "Expected one deliberate return to Profile", prefix, observed, before_transition)
                     after = metric()
                     page.get_by_role("button", name=account["myDetails"], exact=True).click()
                     expect(page.locator(".mm-user-stats")).to_be_visible()
@@ -147,8 +211,7 @@ try:
                     expect(progress).to_be_visible()
                     page.get_by_role("button", name=messages["title"], exact=True).focus()
                     page.wait_for_timeout(250)
-                    assert metric() == after, "Tab changes/focus must not create navigation awards"
-                    prefix=f"{locale}-{theme}-{width}-level{LEVEL}"
+                    verify_navigation_count(page, after, "Tab changes/focus must not create navigation awards", prefix, observed, before_transition)
                     capture(page, prefix+"-profile.png")
                     dims = assert_geometry(page, width)
                     tabs = page.locator(".mm-account-tabs button").evaluate_all("""buttons =>
