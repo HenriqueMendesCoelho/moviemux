@@ -46,7 +46,18 @@ def choose(page,index,label=None):
  trigger.click()
  expect(trigger).to_have_attribute("aria-expanded","true",timeout=5000)
  option=page.get_by_role("option")
- (option.filter(has_text=label).first if label else option.first).click()
+ target=option.filter(has_text=label).first if label else option.first
+ try:
+  target.click(timeout=6000)
+ except Exception:
+  print("Select diagnostic",page.evaluate("""() => ({
+    expanded:[...document.querySelectorAll('[role=combobox]')].map(x=>({text:x.textContent,expanded:x.getAttribute('aria-expanded'),rect:x.getBoundingClientRect().toJSON()})),
+    panels:[...document.querySelectorAll('.mm-select-panel')].map(x=>({text:x.textContent,rect:x.getBoundingClientRect().toJSON(),display:getComputedStyle(x).display,visibility:getComputedStyle(x).visibility,maxHeight:getComputedStyle(x).maxHeight,opacity:getComputedStyle(x).opacity,html:x.outerHTML.slice(0,1500)})),
+    viewport:{w:innerWidth,h:innerHeight,visualW:visualViewport?.width,visualH:visualViewport?.height},
+    active:document.activeElement?.outerHTML?.slice(0,500)
+  })"""),flush=True)
+  page.screenshot(path=str(OUT/"select-diagnostic.png"),full_page=True,animations="disabled")
+  raise
 def count():
  with urllib.request.urlopen(API+"/qa/count") as res:return json.load(res)["apply_count"]
 try:
@@ -56,7 +67,7 @@ try:
   for locale in ("pt-BR","en"):
    messages=json.loads((ROOT/"i18n/locales"/locale/"ranking-rating-copy.json").read_text())["batch"]
    for theme in ("dark","light"):
-    for width in (320,390,1440):
+    for width in (1440,320,390):
      urllib.request.urlopen(API+"/qa/reset").close()
      ctx=browser.new_context(viewport={"width":width,"height":900 if width==1440 else 844},color_scheme=theme,service_workers="block",reduced_motion="reduce")
      ctx.route("**/*",network)
