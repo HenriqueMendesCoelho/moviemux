@@ -16,7 +16,12 @@ describe('private, network-first navigation semantics', () => {
     );
     expect(workbox.clientsClaim).toBe(true);
     expect(workbox.navigateFallback).toBeUndefined();
-    expect(workbox.globPatterns).toContain('offline.html');
+    expect(workbox.globPatterns).not.toContain('offline.html');
+    expect(workbox.globIgnores).toContain('**/*.html');
+    expect(config.routeRules?.['/offline']?.redirect).toEqual({
+      to: '/offline.html',
+      statusCode: 302,
+    });
     const routes = workbox.runtimeCaching as Array<{
       handler: string;
       urlPattern: (context: { request: { mode: string }; url: URL }) => boolean;

@@ -66,32 +66,51 @@ def ensure_control(page):
 def cache_inventory(page):
     result=page.evaluate("""async () => {
       const names=await caches.keys(), entries=[];
+      const unrelated=await (await caches.open('qa-unrelated-cache')).match('/qa-static-marker');
+      const unrelatedPreserved=!!unrelated && (await unrelated.text())==='synthetic unrelated cache';
       for (const name of names) {
+        if(name==='qa-unrelated-cache')continue;
         const cache=await caches.open(name);
         for (const request of await cache.keys()) {
           const u=new URL(request.url);
-          const offline=u.pathname==='/offline'||u.pathname==='/offline.html';
+          const offline=u.pathname==='/offline.html';
           const cached=offline?await (await cache.match(request)).text():'';
           entries.push({origin:u.origin,path:u.pathname,queryKeys:[...u.searchParams.keys()],
             offlineGeneric:!offline || (cached.includes('Um intervalo na sessão') && !cached.includes('Conta de demonstração') && !cached.includes('Cinema com amigos'))});
         }
       }
-      return {names,entries};
+      return {names,entries,unrelatedPreserved};
     }""")
     entries=result["entries"]
     assert entries and any(e["path"]=="/offline.html" for e in entries),result
+    assert result["unrelatedPreserved"],"Unrelated fixture cache must remain untouched."
     static_suffixes=(".js",".css",".png",".svg",".webp",".ico",".woff2")
     for item in entries:
         path=item["path"]
         public_build_json=path.startswith("/_nuxt/builds/") and path.endswith(".json")
-        assert item["origin"]==ORIGIN and (path in ("/offline","/offline.html","/manifest.json") or path.endswith(static_suffixes) or public_build_json),item
+        assert item["origin"]==ORIGIN and (path in ("/offline.html","/manifest.json") or path.endswith(static_suffixes) or public_build_json),item
+        assert path!="/offline",item
         assert item["offlineGeneric"],item
         assert not path.startswith(("/api/","/movies/collections","/profile","/adm","/movie/discover")),item
         assert all(k=="__WB_REVISION__" for k in item["queryKeys"]),item
     return {"cacheNames":result["names"],"entryCount":len(entries),
             "offline":any(e["path"]=="/offline.html" for e in entries),
-            "privateEntries":0}
+            "privateEntries":0,"unrelatedPreserved":result["unrelatedPreserved"]}
 
+def seed_obsolete_alias(page):
+    # Synthetic marker only, in the historic scoped cache. No real private data.
+    page.evaluate("""async () => {
+      const cache=await caches.open('workbox-precache-v2-'+location.origin+'/');
+      await cache.put('/offline?__WB_REVISION__=obsolete-fixture',new Response('synthetic obsolete marker'));
+      const unrelated=await caches.open('qa-unrelated-cache');
+      await unrelated.put('/qa-static-marker',new Response('synthetic unrelated cache'));
+    }""")
+def wait_for_cleanup(page):
+    page.wait_for_function("""async () => {
+      const name='workbox-precache-v2-'+location.origin+'/';
+      const keys=await (await caches.open(name)).keys();
+      return keys.every(request=>new URL(request.url).pathname!=='/offline');
+    }""",timeout=20000)
 def check_manifest(page,context):
     expect(page.locator('link[rel="manifest"]')).to_have_attribute("href","/manifest.json")
     response=context.request.get(ORIGIN+"/manifest.json")
@@ -134,7 +153,7 @@ def check_offline(page,context,locale,theme,suffix):
     context.set_offline(True)
     assert not page.evaluate("navigator.onLine")
     response=page.goto(ORIGIN+DETAIL,wait_until="domcontentloaded",timeout=20000)
-    assert response is not None and response.ok
+    assert response is not None and response.ok and response.from_service_worker
     expected="An intermission." if locale=="en" else "Um intervalo na sessão."
     expect(page.locator("h1")).to_have_text(expected)
     expect(page.locator("html")).to_have_attribute("lang",locale)
@@ -172,6 +191,10 @@ try:
             page=context.new_page()
             page.set_default_timeout(15000)
             try:
+                # Start from a public static page without any registered worker,
+                # seed the historic alias and an unrelated cache, then install.
+                page.goto(ORIGIN+"/offline.html",wait_until="domcontentloaded")
+                seed_obsolete_alias(page)
                 login=context.request.post(ORIGIN+"/api/login",headers={"Origin":ORIGIN,"Content-Type":"application/json"},
                     data={"email":"demo@moviemux.test","password":"fictional-test-only"})
                 assert login.ok
@@ -180,6 +203,16 @@ try:
                 page.goto(ORIGIN+HOME,wait_until="domcontentloaded")
                 expect(page.locator(".mm-poster-grid .mm-poster-card").first).to_be_visible()
                 worker=ensure_control(page)
+                wait_for_cleanup(page)
+                cache_inventory(page)
+                # Independent startup cleanup: re-seed obsolete marker after
+                # activation, reload current app, and confirm the client purges.
+                seed_obsolete_alias(page)
+                page.reload(wait_until="domcontentloaded")
+                expect(page.locator(".mm-poster-grid .mm-poster-card").first).to_be_visible()
+                wait_for_cleanup(page)
+                alias=context.request.get(ORIGIN+"/offline",max_redirects=0)
+                assert alias.status==302 and urlparse(alias.headers["location"]).path=="/offline.html"
                 manifest=check_manifest(page,context)
                 page.goto(ORIGIN+DETAIL,wait_until="domcontentloaded")
                 expect(page.locator(".mm-film-average")).to_be_visible()
@@ -204,7 +237,8 @@ try:
                 assert page.evaluate("!!navigator.serviceWorker.controller")
                 after_logout=check_offline(page,context,locale,theme,suffix+"-logout-offline")
                 result={"locale":locale,"theme":theme,"width":width,"mobileViewportEmulation":width==390,
-                    "worker":worker,"manifest":manifest,"onlineCache":online_cache,"offline":offline,
+                    "worker":worker,"manifest":manifest,"obsoleteAliasRemoved":True,"legacyAliasRedirectSafe":True,
+                    "onlineCache":online_cache,"offline":offline,
                     "reconnected":True,"logoutOffline":after_logout,"nativeOSInstall":"not tested"}
                 report.append(result)
                 print(json.dumps(result,ensure_ascii=False),flush=True)

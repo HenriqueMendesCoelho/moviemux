@@ -103,6 +103,14 @@ async function lifecycle(type: string) {
     handler({ type, waitUntil: (promise) => waits.push(promise) });
   await Promise.all(waits);
 }
+// Synthetic obsolete alias in the same historic Workbox precache. Native
+// activation independently verifies old manifest entries are removed.
+await (
+  await caches.open('workbox-precache-v2-' + origin + '/')
+).put(
+  new Request(origin + '/offline?__WB_REVISION__=obsolete'),
+  new Response('obsolete synthetic fixture'),
+);
 await lifecycle('install');
 await lifecycle('activate');
 async function navigate(path: string) {
@@ -130,7 +138,18 @@ const response = await navigate('/home');
 assert.equal(response?.status, 200);
 assert.match(await response!.text(), /Um intervalo na sessão/);
 const cached = [...stores.values()].flatMap((cache) => [...cache.entries.keys()]);
-assert(!cached.some((url) => ['/home', '/api/user'].includes(new URL(url).pathname)));
+assert(!cached.some((url) => ['/offline', '/home', '/api/user'].includes(new URL(url).pathname)));
+assert(cached.some((url) => new URL(url).pathname === '/offline.html'));
+assert(
+  cached.every((url) => {
+    const path = new URL(url).pathname;
+    return (
+      path === '/offline.html' ||
+      /\.(?:js|css|png|svg|webp|ico|woff2)$/i.test(path) ||
+      /^\/_nuxt\/builds\/(?:latest\.json|meta\/[a-zA-Z0-9-]+\.json)$/.test(path)
+    );
+  }),
+);
 console.log(
   'PASS: generated worker initializes, installs, activates and serves online/offline navigation without caching private HTML/API. Browser primitives mocked; native browser acceptance remains separate.',
 );

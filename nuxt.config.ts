@@ -7,6 +7,7 @@ const authServerModule = join(
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import tailwindcss from '@tailwindcss/vite';
+import { isPublicGeneratedPrecacheUrl } from './src/core/pwa/PrecachePrivacy';
 const offlineAssets = ['offline.html'].map((asset) => ({
   url: `/${asset}`,
   revision: createHash('sha256')
@@ -30,7 +31,32 @@ export default defineNuxtConfig({
   },
   auth: { loadStrategy: 'none' },
   nitro: { preset: 'node-server', experimental: { websocket: true } },
+  routeRules: {
+    '/offline': {
+      redirect: { to: '/offline.html', statusCode: 302 },
+      headers: { 'cache-control': 'no-store' },
+    },
+  },
   hooks: {
+    'pwa:beforeBuildServiceWorker'(options) {
+      // Keep the module's build metadata revisions; apply our strict public
+      // allowlist *after* its transform and before the exact additional entry.
+      const workbox = options.workbox;
+      workbox.manifestTransforms = [
+        ...(workbox.manifestTransforms ?? []),
+        async (entries) => {
+          const manifest = entries.filter((entry) => isPublicGeneratedPrecacheUrl(entry.url));
+          return {
+            manifest,
+            warnings:
+              manifest.length === entries.length
+                ? []
+                : ['Excluded non-static URL(s) from the private-safe PWA precache.'],
+          };
+        },
+      ];
+      workbox.additionalManifestEntries = offlineAssets;
+    },
     'nitro:config'(config) {
       const existing = config.errorHandler;
       config.errorHandler = [
@@ -99,7 +125,10 @@ export default defineNuxtConfig({
     workbox: {
       clientsClaim: true,
       additionalManifestEntries: offlineAssets,
-      globPatterns: ['**/*.{js,css,png,svg,webp,ico,woff2}', 'offline.html'],
+      // Nuxt-PWA rewrites globbed HTML to extensionless routes. Keep the
+      // fallback only in additionalManifestEntries, never in a glob.
+      globPatterns: ['**/*.{js,css,png,svg,webp,ico,woff2}'],
+      globIgnores: ['**/node_modules/**/*', '**/*.html', '**/_payload.json'],
       navigateFallback: undefined,
       cleanupOutdatedCaches: true,
       runtimeCaching: [
