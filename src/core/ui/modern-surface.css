@@ -312,8 +312,9 @@ textarea {
 @supports ((backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px))) {
   .mm-popup-surface {
     background: var(--mm-popup-glass);
-    -webkit-backdrop-filter: blur(20px) saturate(1.08);
-    backdrop-filter: blur(20px) saturate(1.08);
+    --mm-popup-filter: blur(20px) saturate(1.08);
+    -webkit-backdrop-filter: var(--mm-popup-filter);
+    backdrop-filter: var(--mm-popup-filter);
   }
   .mm-popup-surface.mm-popup-strong {
     background: var(--mm-popup-strong-glass);
@@ -324,6 +325,7 @@ textarea {
   .mm-popup-surface.mm-popup-strong,
   .mm-search-suggestions-glass::before {
     background: var(--mm-overlay-bg) !important;
+    --mm-popup-filter: none;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
@@ -334,6 +336,7 @@ textarea {
     background: Canvas !important;
     color: CanvasText;
     border-color: CanvasText;
+    --mm-popup-filter: none;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
     box-shadow: none;

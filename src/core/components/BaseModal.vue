@@ -111,8 +111,9 @@ defineExpose({ close });
 @supports ((backdrop-filter: blur(24px)) or (-webkit-backdrop-filter: blur(24px))) {
   .mm-modal-glass {
     background: var(--mm-glass-raised);
-    -webkit-backdrop-filter: blur(24px) saturate(1.12);
-    backdrop-filter: blur(24px) saturate(1.12);
+    --mm-modal-filter: blur(24px) saturate(1.12);
+    -webkit-backdrop-filter: var(--mm-modal-filter);
+    backdrop-filter: var(--mm-modal-filter);
     border-color: var(--mm-border);
   }
   .mm-modal-glass.mm-modal-strong {
@@ -126,6 +127,7 @@ defineExpose({ close });
   .mm-modal-glass,
   .mm-modal-glass.mm-modal-strong {
     background: var(--mm-overlay-bg) !important;
+    --mm-modal-filter: none;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
@@ -138,8 +140,9 @@ defineExpose({ close });
   .mm-modal-glass.mm-modal-strong {
     background: Canvas !important;
     color: CanvasText;
-    backdrop-filter: none !important;
+    --mm-modal-filter: none;
     -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
   .mm-modal::backdrop {
     backdrop-filter: none !important;
