@@ -227,6 +227,7 @@ const qaCards = movies.map((m, i) => ({
 }));
 let qaPreferred: string | null = QA_COLLECTION;
 const scores = new Map<string, number>();
+const entryDescriptions = new Map<string, string | null>();
 const qaRound = (i: number, number = 1) => ({
   round_id: qaId(i * 3 + 500 + number),
   number,
@@ -421,10 +422,39 @@ const server = createServer(async (req, res) => {
           poster_path: f.url_image,
           already_added: true,
           entry_id: f.entry_id,
+          tmdb_id: f.tmdb_id,
         })),
         page: Number(body.page || 1),
         has_more: false,
       };
+    } else if (parts[2] === 'entries' && parts[3] === 'tmdb' && parts[4] === 'search') {
+      data = {
+        items: [
+          {
+            tmdb_id: 100,
+            title: 'Sol',
+            original_title: null,
+            release_date: '2025-06-15',
+            poster_path: '/film0.png',
+          },
+          {
+            tmdb_id: 99001,
+            title: 'Sol — uma nova aventura',
+            original_title: null,
+            release_date: '2025-08-01',
+            poster_path: '/film1.png',
+          },
+        ],
+        page: Number(body.page || 1),
+        has_more: false,
+      };
+    } else if (parts[2] === 'entries' && parts[3] === 'tmdb' && req.method === 'POST') {
+      res.statusCode = 201;
+      entryDescriptions.set(
+        rank.ranking_id + ':' + qaId(99001),
+        typeof body.entry_description === 'string' ? body.entry_description : null,
+      );
+      data = { entry_id: qaId(99001) };
     } else if (parts[2] === 'members') data = { items: [], next_cursor: null };
     else if (parts[2] === 'invitations') data = { items: [], next_cursor: null };
     else if (parts[2] === 'library' && parts.length === 3) {
@@ -474,6 +504,10 @@ const server = createServer(async (req, res) => {
             round_count: rank.ranking_id === QA_REPEAT ? 2 : 1,
           },
           description: m.description,
+          entry_description: entryDescriptions.has(rank.ranking_id + ':' + parts[3])
+            ? entryDescriptions.get(rank.ranking_id + ':' + parts[3])
+            : 'Cinema com amigos, sessão de sábado.',
+          can_edit_entry_description: rank.can_manage_settings,
           director: m.director,
           imdb_id: m.imdb_id,
           portuguese_url_trailer: null,
@@ -485,6 +519,10 @@ const server = createServer(async (req, res) => {
           added_by_public_code: qaId(901),
           added_by_deleted: false,
         };
+    } else if (parts[2] === 'entries' && parts[4] === 'description' && req.method === 'PUT') {
+      const note = typeof body.entry_description === 'string' ? body.entry_description : null;
+      entryDescriptions.set(rank.ranking_id + ':' + parts[3], note);
+      data = { entry_description: note };
     } else if (parts[2] === 'entries' && parts[4] === 'ratings' && parts[5] === 'aggregate')
       data = {
         entry_id: parts[3],

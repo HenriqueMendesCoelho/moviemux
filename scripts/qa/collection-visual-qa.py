@@ -22,8 +22,8 @@ REPEAT = "22222222-2222-4222-8222-222222222222"
 ENTRY = "00000000-0000-4000-8000-000000000100"
 HOME = f"/movies/collections/{COLLECTION}"
 DETAIL = f"{HOME}/films/{ENTRY}"
-WIDTHS = [360, 390, 768, 1024, 1440, 1920]
-HEIGHTS = {360: 800, 390: 844, 768: 1024, 1024: 768, 1440: 900, 1920: 1080}
+WIDTHS = [320, 360, 390, 768, 1024, 1440, 1920]
+HEIGHTS = {320: 720, 360: 800, 390: 844, 768: 1024, 1024: 768, 1440: 900, 1920: 1080}
 SCREEN_TARGETS = [
     ("directory", "/movies/collections", ".mm-ranking-card"),
     ("home", HOME, ".mm-poster-grid .mm-poster-card"),
@@ -109,7 +109,7 @@ def block_external(route):
             route.abort()
 
 
-def assert_glass(locator, min_alpha=0.35, max_alpha=0.66):
+def assert_glass(locator, min_alpha=0.35, max_alpha=0.66, require_gradient=True):
     paint = locator.evaluate("""el => {
       const layer = getComputedStyle(el, '::before');
       const foreground = getComputedStyle(el);
@@ -134,7 +134,7 @@ def assert_glass(locator, min_alpha=0.35, max_alpha=0.66):
         image: layer.backgroundImage
       };
     }""")
-    assert paint["image"] != "none" and paint["pointer"] == "none", paint
+    assert (not require_gradient or paint["image"] != "none") and paint["pointer"] == "none", paint
     assert paint["foregroundAlpha"] < 0.05, f"Opaque foreground prevents glass: {paint}"
     assert paint["foregroundFilter"] in ("none", "") and paint["foregroundPrefixed"] in ("none", ""), paint
     if paint["supported"]:
@@ -245,7 +245,7 @@ def screenshot(page, locale, theme, width, name):
     results.append({"locale": locale, "theme": theme, "width": width, "page": name, **dims})
     fn = OUT / f"{locale}-{theme}-{width}-{name}.png"
     full_page = name not in ("home", "home-library", "discover-reference") or (name != "home-library" and width in (390, 1440))
-    if name.startswith("fab-"):
+    if name.startswith("fab-") or "recent-" in name or name.endswith("-back-hover") or name.endswith("-suggestions") or name.startswith("add-unified") or name.startswith("film-entry-note"):
         full_page = False
     page.screenshot(path=str(fn), full_page=full_page, animations="disabled", timeout=10000)
     assert dims["document"] <= width + 2, f"Horizontal overflow: {name}/{locale}/{theme}/{width}: {dims}"
@@ -525,7 +525,8 @@ try:
                     page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
                     try:
                         try:
-                            capture_public(page, locale, theme, width)
+                            if width != 320:
+                                capture_public(page, locale, theme, width)
                         except Exception as exc:
                             results.append({"locale": locale, "theme": theme, "width": width, "page": "public-account", "error": str(exc)})
                             page.screenshot(path=str(OUT / f"{locale}-{theme}-{width}-public-account-failure.png"), full_page=True)
@@ -561,13 +562,41 @@ try:
                             except Exception as exc:
                                 results.append({"locale": locale, "theme": theme, "width": width, "flow": "preferred/search/detail/rating/back/settings/add", "error": str(exc)})
                                 page.screenshot(path=str(OUT / f"{locale}-{theme}-{width}-flow-failure.png"), full_page=True)
-                        for name, path, target in SCREEN_TARGETS:
+                        for name, path, target in (SCREEN_TARGETS if width != 320 else [SCREEN_TARGETS[1]]):
                             try:
                                 open_page(page, path, target)
                                 screenshot(page, locale, theme, width, name)
                                 if name in ("directory", "home", "discover-reference", "watchlist-detail") and width in (390, 1440):
                                     toolbar = page.locator(".mm-browse-toolbar")
                                     toolbar.screenshot(path=str(OUT / f"{locale}-{theme}-{width}-{name}-toolbar.png"), animations="disabled")
+                                if name in ("home", "discover-reference") and width in (390, 1440):
+                                    search = page.locator("#collection-search" if name == "home" else "#discover-search")
+                                    search.fill("Sol")
+                                    popup = page.locator(".mm-search-suggestions-glass")
+                                    expect(popup).to_be_visible()
+                                    assert_glass(popup, 0.68, 0.85, require_gradient=False)
+                                    expect(popup.get_by_role("option").first).to_be_visible()
+                                    screenshot(page, locale, theme, width, name + "-suggestions")
+                                    search.press("Escape")
+                                    expect(popup).not_to_be_visible()
+                                    page.locator(".mm-search-clear").click()
+                                if name == "add" and width in (390, 1440):
+                                    search = page.locator(".mm-catalog-search")
+                                    search.locator("input").fill("Sol")
+                                    search.locator("button[type=submit]").click()
+                                    internal = page.locator(".mm-catalog-results")
+                                    provider = page.locator(".mm-tmdb-results")
+                                    expect(internal.get_by_text("Sol", exact=True)).to_be_visible()
+                                    expect(provider.get_by_text("Sol — uma nova aventura", exact=True)).to_be_visible()
+                                    expect(provider.get_by_text("Sol", exact=True)).to_have_count(0)
+                                    expect(page.locator(".mm-tmdb-results button")).to_have_count(1)
+                                    expect(page.locator(".mm-catalog-search input")).to_have_count(1)
+                                    screenshot(page, locale, theme, width, "add-unified-results")
+                                    page.locator(".mm-entry-note-draft textarea").fill("Cinema com amigos — QA")
+                                    provider.locator("button").click()
+                                    expect(provider.locator("a")).to_be_visible()
+                                    screenshot(page, locale, theme, width, "add-unified-import-receipt")
+                                    results.append({"locale": locale, "theme": theme, "width": width, "flow": "single-catalog-tmdb-search", "passed": True})
                                 if name in ("film", "rounds") and width in (390, 1440):
                                     reviews = page.locator(".mm-reviews")
                                     reviews.screenshot(path=str(OUT / f"{locale}-{theme}-{width}-{name}-table.png"), animations="disabled")
@@ -584,6 +613,21 @@ try:
                                         reviews.screenshot(path=str(OUT / f"{locale}-{theme}-{width}-{name}-table-sort.png"), animations="disabled")
                                         reviews.locator(".mm-select-trigger").first.press("Escape")
                                         expect(reviews.get_by_role("listbox")).not_to_be_visible()
+                                if name == "film" and width in (390,1440):
+                                    note = page.locator(".mm-entry-description")
+                                    expect(note).to_be_visible()
+                                    note.locator("header button").click()
+                                    textarea = note.locator("textarea")
+                                    textarea.fill("Cinema com amigos — QA")
+                                    screenshot(page, locale, theme, width, "film-entry-note-edit")
+                                    note.locator("button[type=submit]").click()
+                                    expect(note.locator(".mm-entry-description-text")).to_have_text("Cinema com amigos — QA")
+                                    screenshot(page, locale, theme, width, "film-entry-note-saved")
+                                    note.locator("header button").click()
+                                    note.locator("textarea").fill("")
+                                    note.locator("button[type=submit]").click()
+                                    expect(note.locator(".mm-entry-description-empty")).to_be_visible()
+                                    results.append({"locale":locale,"theme":theme,"width":width,"flow":"entry-note-edit-clear","passed":True})
                                 if name in ("profile", "admin"):
                                     capture_account_tabs(page, locale, theme, width, name)
                                 if name == "home" and width == 390:
@@ -595,6 +639,52 @@ try:
                                     page.locator(".mm-sidebar-close").click()
                                     expect(page.locator(".mm-sidebar.is-open")).not_to_be_visible()
                                 if name == "home":
+                                    actions = page.locator(".mm-collection-actions")
+                                    recent = page.locator(".mm-recent-strip")
+                                    expect(recent.locator(".mm-poster-card").first).to_be_visible()
+                                    if width <= 600:
+                                        sizes = actions.evaluate("""el => Array.from(el.querySelectorAll('a')).map(a => ({ y:a.getBoundingClientRect().y, height:a.getBoundingClientRect().height, width:a.getBoundingClientRect().width, whiteSpace:getComputedStyle(a).whiteSpace, scroll:a.scrollWidth, client:a.clientWidth }))""")
+                                        assert len(sizes) == 3 and max(x["y"] for x in sizes)-min(x["y"] for x in sizes) < 2, sizes
+                                        assert all(x["height"] >= 44 and x["width"] >= 44 and x["whiteSpace"] == "nowrap" and x["scroll"] <= x["client"]+1 for x in sizes), sizes
+                                        density = page.locator(".mm-density-toggle")
+                                        assert density.evaluate("el => el.offsetHeight >= 44 && el.scrollWidth <= el.clientWidth+1 && getComputedStyle(el).whiteSpace === 'nowrap'")
+                                        expect(density).to_have_attribute("aria-pressed","false")
+                                        density.click()
+                                        expect(density).to_have_attribute("aria-pressed","true")
+                                        density.click()
+                                        expect(density).to_have_attribute("aria-pressed","false")
+                                        assert recent.evaluate("el => el.scrollWidth > el.clientWidth + 1")
+                                        recent.evaluate("el => el.scrollLeft = el.scrollWidth")
+                                        assert recent.evaluate("el => el.scrollLeft > 0")
+                                        recent.evaluate("el => el.scrollLeft = 0")
+                                    else:
+                                        assert recent.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+                                        expect(recent.locator(".mm-poster-card:visible")).to_have_count(5 if width >1200 else 4)
+                                    screenshot(page, locale, theme, width, "home-recent-preview")
+                                    page.locator(".mm-recent-more").click()
+                                    expect(recent.locator(".mm-poster-card:visible")).to_have_count(10)
+                                    assert recent.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+                                    if width in (320,390,1440):
+                                        screenshot(page, locale, theme, width, "home-recent-expanded")
+                                    page.locator(".mm-recent-more").click()
+                                    results.append({"locale":locale,"theme":theme,"width":width,"flow":"recent-preview-responsive","passed":True})
+                                if name in ("home","settings","film","statistics","add") and width in (390,1440):
+                                    back = page.locator(".mm-contextual-back").first
+                                    expect(back.locator("svg")).to_be_visible()
+                                    assert back.evaluate("el => el.getBoundingClientRect().height >= 44")
+                                    initial = back.evaluate("el => getComputedStyle(el).color")
+                                    back.hover()
+                                    page.wait_for_timeout(250)
+                                    assert back.evaluate("el => getComputedStyle(el).color") != initial
+                                    screenshot(page, locale, theme, width, name + "-back-hover")
+                                if name == "settings" and width in (390,1440):
+                                    nav = page.locator(".mm-settings-tabs button[aria-controls=collection-settings-integrations]")
+                                    expect(nav).to_have_count(1)
+                                    nav.click()
+                                    expect(page.locator("#collection-settings-integrations .mm-integration-form")).to_be_visible()
+                                    expect(page.locator("#collection-settings-integrations .mm-integrations-settings")).to_be_visible()
+                                    screenshot(page, locale, theme, width, "settings-integrations-direct")
+                                if name == "home" and width != 320:
                                     page.locator(".mm-poster-grid").evaluate("(grid) => grid.scrollIntoView({block: 'start', behavior: 'instant'})")
                                     screenshot(page, locale, theme, width, "home-library")
                                     exercise_fab(page, locale, theme, width)
