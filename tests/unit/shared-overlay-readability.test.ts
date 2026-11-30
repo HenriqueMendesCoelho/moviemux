@@ -17,7 +17,7 @@ test('interactive overlays share dense physical glass and opaque accessible fall
   expect(css).toContain('--mm-popup-strong-glass: rgba(');
   expect(css).toMatch(/\.mm-popup-surface\s*\{[^}]*background: var\(--mm-overlay-bg\)/);
   expect(css).toMatch(
-    /\.mm-popup-surface\s*\{[^}]*background: var\(--mm-popup-glass\)[^}]*backdrop-filter: blur\(20px\)/,
+    /\.mm-popup-surface\s*\{[^}]*background: var\(--mm-popup-glass\)[^}]*--mm-popup-filter: blur\(20px\)/,
   );
   expect(css).toContain('prefers-reduced-transparency: reduce');
   expect(css).toContain('background: Canvas');
