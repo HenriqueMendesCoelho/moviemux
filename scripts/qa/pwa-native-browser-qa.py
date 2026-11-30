@@ -66,7 +66,10 @@ def cache_inventory(page):
         const cache=await caches.open(name);
         for (const request of await cache.keys()) {
           const u=new URL(request.url);
-          entries.push({origin:u.origin,path:u.pathname,queryKeys:[...u.searchParams.keys()]});
+          const offline=u.pathname==='/offline'||u.pathname==='/offline.html';
+          const cached=offline?await (await cache.match(request)).text():'';
+          entries.push({origin:u.origin,path:u.pathname,queryKeys:[...u.searchParams.keys()],
+            offlineGeneric:!offline || (cached.includes('Um intervalo na sessão') && !cached.includes('Conta de demonstração') && !cached.includes('Cinema com amigos'))});
         }
       }
       return {names,entries};
@@ -76,7 +79,9 @@ def cache_inventory(page):
     static_suffixes=(".js",".css",".png",".svg",".webp",".ico",".woff2")
     for item in entries:
         path=item["path"]
-        assert item["origin"]==ORIGIN and (path in ("/offline.html","/manifest.json") or path.endswith(static_suffixes)),item
+        public_build_json=path.startswith("/_nuxt/builds/") and path.endswith(".json")
+        assert item["origin"]==ORIGIN and (path in ("/offline","/offline.html","/manifest.json") or path.endswith(static_suffixes) or public_build_json),item
+        assert item["offlineGeneric"],item
         assert not path.startswith(("/api/","/movies/collections","/profile","/adm","/movie/discover")),item
         assert all(k=="__WB_REVISION__" for k in item["queryKeys"]),item
     return {"cacheNames":result["names"],"entryCount":len(entries),
