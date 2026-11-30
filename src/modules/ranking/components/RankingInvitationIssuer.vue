@@ -3,10 +3,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
 import { isInvitationAddress } from '../services/RankingInvitationService';
-import issuer, { type IssuedInvitation } from '../services/RankingInvitationIssuerService';
+import issuer, {
+  validInvitationEmail,
+  type IssuedInvitation,
+} from '../services/RankingInvitationIssuerService';
 
 const props = defineProps<{ rankingId: string; canInvite: boolean }>();
-const emit = defineEmits<{ accessLost: [status: number] }>();
+const emit = defineEmits<{ accessLost: [status: number]; pending: [value: boolean] }>();
 const user = useUserStore();
 const { t, locale } = useI18n();
 const titleId = useId(),
@@ -14,10 +17,12 @@ const titleId = useId(),
   hintId = useId(),
   resultId = useId();
 const open = ref(false);
+const emailMode = ref(false);
 const recipient = ref('');
 const feedback = ref('');
 const pending = ref(false);
 const uncertain = ref(false);
+watch(pending, (value) => emit('pending', value), { flush: 'sync' });
 const scopeBlocked = ref(false);
 const receipt = ref<IssuedInvitation | null>(null);
 const now = ref(Date.now());
@@ -39,6 +44,7 @@ let epoch = 0;
 function reset() {
   epoch++;
   open.value = false;
+  emailMode.value = false;
   recipient.value = '';
   feedback.value = '';
   pending.value = false;
@@ -66,9 +72,11 @@ onBeforeUnmount(() => {
 function allowed() {
   return props.canInvite && user.user.isLoged && !scopeBlocked.value;
 }
-async function show() {
+async function show(email = false) {
   if (!allowed() || pending.value || uncertain.value) return;
   open.value = true;
+  emailMode.value = email;
+  recipient.value = '';
   receipt.value = null;
   feedback.value = '';
   await nextTick();
@@ -98,8 +106,12 @@ function loseAccess(status: number) {
 }
 async function submit() {
   if (!allowed() || !open.value || pending.value || uncertain.value || receipt.value) return;
-  if (!isInvitationAddress(recipient.value)) {
-    feedback.value = 'invalid';
+  if (
+    emailMode.value
+      ? !validInvitationEmail(recipient.value.trim())
+      : !isInvitationAddress(recipient.value)
+  ) {
+    feedback.value = emailMode.value ? 'emailInvalid' : 'invalid';
     field.value?.focus();
     return;
   }
@@ -107,6 +119,15 @@ async function submit() {
   feedback.value = '';
   pending.value = true;
   try {
+    if (emailMode.value) {
+      const request = issuer.issueEmail(props.rankingId, recipient.value);
+      recipient.value = '';
+      await request;
+      if (started !== epoch) return;
+      feedback.value = 'emailAccepted';
+      open.value = false;
+      return;
+    }
     const request = issuer.issue(props.rankingId, recipient.value);
     recipient.value = '';
     const result = await request;
@@ -117,7 +138,18 @@ async function submit() {
     if (started !== epoch) return;
     recipient.value = '';
     const { status, code } = failure(error);
-    if (status === 400 && code === 'ranking.invalid_invitation') feedback.value = 'invalid';
+    if (emailMode.value && status === 400) feedback.value = 'emailInvalid';
+    else if (
+      emailMode.value &&
+      status !== 401 &&
+      status !== 403 &&
+      status !== 404 &&
+      status !== 429
+    ) {
+      feedback.value = 'emailUncertain';
+      uncertain.value = true;
+      open.value = false;
+    } else if (status === 400 && code === 'ranking.invalid_invitation') feedback.value = 'invalid';
     else if (status === 404 || status === 403 || status === 401) loseAccess(status);
     else if (status === 409 && code === 'ranking.invitation_exists') feedback.value = 'duplicate';
     else if (status === 503 && code === 'ranking.invitation_address_unavailable')
@@ -194,9 +226,17 @@ function expires(raw: string) {
       ref="opener"
       type="button"
       class="mm-button"
-      @click="show"
+      @click="show(false)"
     >
       {{ t('rankingInvitationIssuer.open') }}
+    </button>
+    <button
+      v-if="!open && !uncertain && !scopeBlocked"
+      type="button"
+      class="mm-button mm-email-invite"
+      @click="show(true)"
+    >
+      {{ t('rankingInvitationIssuer.emailOpen') }}
     </button>
     <form
       v-if="open && !receipt && !uncertain && !pending"
@@ -206,22 +246,28 @@ function expires(raw: string) {
       @submit.prevent="submit"
       @keydown.esc.prevent.stop="close"
     >
-      <label :for="fieldId">{{ t('rankingInvitationIssuer.code') }}</label>
-      <p :id="hintId">{{ t('rankingInvitationIssuer.hint') }}</p>
+      <label :for="fieldId">{{
+        t(emailMode ? 'rankingInvitationIssuer.email' : 'rankingInvitationIssuer.code')
+      }}</label>
+      <p :id="hintId">
+        {{ t(emailMode ? 'rankingInvitationIssuer.emailHint' : 'rankingInvitationIssuer.hint') }}
+      </p>
       <input
         :id="fieldId"
         ref="field"
         v-model="recipient"
         class="mm-issuer-input"
-        type="text"
+        :type="emailMode ? 'email' : 'text'"
         autocomplete="off"
         spellcheck="false"
         autocapitalize="none"
         translate="no"
         dir="ltr"
         :disabled="pending"
-        :aria-invalid="feedback === 'invalid'"
-        :aria-describedby="feedback === 'invalid' ? `${hintId} ${resultId}` : hintId"
+        :aria-invalid="feedback === 'invalid' || feedback === 'emailInvalid'"
+        :aria-describedby="
+          feedback === 'invalid' || feedback === 'emailInvalid' ? `${hintId} ${resultId}` : hintId
+        "
       />
       <div class="mm-issuer-actions">
         <button type="submit" class="mm-button mm-button-primary" :disabled="pending">
@@ -274,7 +320,11 @@ function expires(raw: string) {
     <p
       v-else-if="feedback"
       :id="resultId"
-      :role="feedback === 'sent' || feedback === 'revoked' ? 'status' : 'alert'"
+      :role="
+        feedback === 'sent' || feedback === 'revoked' || feedback === 'emailAccepted'
+          ? 'status'
+          : 'alert'
+      "
     >
       {{ t(`rankingInvitationIssuer.${feedback}`) }}
     </p>
@@ -330,5 +380,13 @@ function expires(raw: string) {
 .mm-issuer-input:focus-visible {
   outline: var(--mm-focus-width) solid var(--mm-focus-ring);
   outline-offset: var(--mm-focus-offset);
+}
+.mm-email-invite {
+  margin-inline-start: 8px;
+}
+@media (max-width: 520px) {
+  .mm-email-invite {
+    margin: 8px 0 0;
+  }
 }
 </style>

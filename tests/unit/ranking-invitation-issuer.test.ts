@@ -6,11 +6,13 @@ import enLocale from '../../i18n/locales/en';
 import ptLocale from '../../i18n/locales/pt-BR';
 const fixture = vi.hoisted(() => ({
   issue: vi.fn(),
+  issueEmail: vi.fn(),
   revoke: vi.fn(),
   user: null as { user: { generation: string; isLoged: boolean } } | null,
 }));
 vi.mock('~/core/stores/UserStore', () => ({ useUserStore: () => fixture.user }));
-vi.mock('../../src/modules/ranking/services/RankingInvitationIssuerService', () => ({
+vi.mock('../../src/modules/ranking/services/RankingInvitationIssuerService', async (original) => ({
+  ...(await original<object>()),
   default: fixture,
 }));
 import Issuer from '../../src/modules/ranking/components/RankingInvitationIssuer.vue';
@@ -167,3 +169,19 @@ test.each([401, 403, 404])(
     expect(w!.find('button').exists()).toBe(false);
   },
 );
+
+test('email invitation has uniform generic acceptance and clears recipient without showing account information', async () => {
+  fixture.issueEmail.mockResolvedValue(undefined);
+  const view = render();
+  await click(en.emailOpen);
+  await submit('bad');
+  expect(fixture.issueEmail).not.toHaveBeenCalled();
+  expect(view.text()).toContain(en.emailInvalid);
+  await submit('synthetic@example.invalid');
+  expect(fixture.issueEmail).toHaveBeenCalledExactlyOnceWith(id, 'synthetic@example.invalid');
+  expect(fixture.issue).not.toHaveBeenCalled();
+  expect(view.text()).toContain(en.emailAccepted);
+  expect(view.html()).not.toContain('synthetic@example.invalid');
+  expect(view.find('input').exists()).toBe(false);
+  expect(view.find('time').exists()).toBe(false);
+});

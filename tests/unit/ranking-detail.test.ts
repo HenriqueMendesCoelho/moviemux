@@ -710,7 +710,8 @@ test('narrowed grants clear a same-collection directory and ignore the old pendi
 test.each(['en', 'pt-BR'])(
   'authorized approval detail remains readable with no request action (%s)',
   async (locale) => {
-    const labels = (locale === 'en' ? enLocale : ptLocale).rankings;
+    const fullLabels = locale === 'en' ? enLocale : ptLocale;
+    const labels = fullLabels.rankings;
     mocks.summary.mockResolvedValue({
       ranking_id: id,
       name: 'Existing collection',
@@ -721,12 +722,12 @@ test.each(['en', 'pt-BR'])(
     const page = await render(locale);
     expect(page.get('h1').text()).toBe('Existing collection');
     expect(page.text()).toContain(labels.admission.APPROVAL);
-    expect(page.text()).toContain(labels.approvalRequestsUnavailable);
+    expect(page.text()).toContain(fullLabels.rankingDetail.admissionApprovalHint);
     expect(page.findComponent(Issuer).exists()).toBe(false);
     expect(page.find('.mm-ranking-entry-card').exists()).toBe(true);
     mocks.user.user.isLoged = false;
     await flushPromises();
-    expect(page.text()).not.toContain(labels.approvalRequestsUnavailable);
+    expect(page.text()).not.toContain(fullLabels.rankingDetail.admissionApprovalHint);
   },
 );
 
@@ -936,3 +937,29 @@ test('repeat-enabled collection opens newest round and only one round at a time 
   expect(w.get('.mm-round-choice[aria-pressed="true"]').text()).toContain('Round 1');
   expect(w.findAllComponents(Round)).toHaveLength(1);
 });
+
+test.each([
+  ['PRIVATE', true, true],
+  ['PUBLIC', true, true],
+  ['UNLISTED', true, false],
+  ['PRIVATE', false, false],
+] as const)(
+  'approval join link requires owner authority and never exposes an unlisted raw link (%s %s)',
+  async (visibility, owner, expected) => {
+    mocks.summary.mockResolvedValue({
+      ranking_id: id,
+      name: 'Approval collection',
+      visibility,
+      admission: 'APPROVAL',
+      capabilities: ['READ'],
+      can_manage_settings: owner,
+      can_share_open_link: false,
+    });
+    const page = await render();
+    expect(
+      page
+        .findAll('button')
+        .some((button) => button.text() === enLocale.rankingDetail.copyOpenLink),
+    ).toBe(expected);
+  },
+);

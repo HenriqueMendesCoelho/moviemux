@@ -16,6 +16,8 @@ import CollectionFilmTrailers from '../components/CollectionFilmTrailers.vue';
 import MoviePageSkeleton from '~/modules/movie/components/MoviePageSkeleton.vue';
 import library from '../services/CollectionLibraryService';
 import type { LibraryDetail } from '../utils/collectionLibraryContract';
+import RankingAdmissionSettings from '../components/RankingAdmissionSettings.vue';
+import type { AdmissionSettings } from '../services/RankingAdmissionService';
 import RankingMemberRoster from '../components/RankingMemberRoster.vue';
 import RankingEntryRecovery from '../components/RankingEntryRecovery.vue';
 import RankingEntryCard from '../components/RankingEntryCard.vue';
@@ -25,6 +27,7 @@ import RankingCatalogPicker from '../components/RankingCatalogPicker.vue';
 import AdministratorManualMovieTab from '~/modules/administrator/components/AdministratorManualMovieTab.vue';
 import catalogPickerService from '../services/RankingCatalogPickerService';
 import type { ImportReceipt } from '../services/RankingTmdbPickerService';
+import type { CollectionVisibility } from '../services/RankingVisibilityService';
 import RankingVisibilitySettings from '../components/RankingVisibilitySettings.vue';
 import RankingNameSettings from '../components/RankingNameSettings.vue';
 import RankingLeaveButton from '../components/RankingLeaveButton.vue';
@@ -116,7 +119,9 @@ const loading = ref(false);
 const error = ref('');
 const selected = ref<RankingEntry | null>(null);
 const pane = ref<'catalog' | 'settings' | 'add'>(props.initialPane || 'catalog');
-const settingsTab = ref<'general' | 'members' | 'integrations' | 'recovery'>('general');
+const settingsTab = ref<'general' | 'members' | 'admission' | 'integrations' | 'recovery'>(
+  'general',
+);
 const filmHeading = ref<HTMLElement>();
 const catalogRegion = ref<HTMLElement>();
 
@@ -163,6 +168,21 @@ const detailError = ref('');
 const aggregate = ref<RatingAggregate | null>(null);
 const canRate = ref(false);
 const approvalAdmission = ref(false);
+const admissionState = ref<'idle' | 'draft' | 'pending' | 'uncertain'>('idle');
+const issuerPending = ref(false);
+function admissionUpdated(value: AdmissionSettings) {
+  approvalAdmission.value = value.admission === 'APPROVAL';
+  if (value.admission === 'INVITATION') resetOpenLink();
+  if (value.admission !== 'INVITATION') canInvite.value = false;
+}
+function visibilityUpdated(value: CollectionVisibility | null) {
+  if (value === 'UNLISTED') resetOpenLink();
+}
+function admissionChanged() {
+  canInvite.value = false;
+  resetOpenLink();
+  void load(false, true);
+}
 const recoveryGrant = ref('');
 const rosterState = ref<'idle' | 'draft' | 'pending'>('idle');
 const recoveryState = ref<'idle' | 'draft' | 'pending'>('idle');
@@ -182,6 +202,8 @@ async function copyOpenLink() {
     !user.user.isLoged ||
     loading.value ||
     copyingOpenLink.value ||
+    visibilityState.value !== 'idle' ||
+    admissionState.value !== 'idle' ||
     !rankingIdPattern.test(id)
   )
     return;
@@ -282,6 +304,7 @@ const guardBusy = ref<
   | 'roster'
   | 'integration'
   | 'description'
+  | 'admission'
   | null
 >(null);
 const dialogKey = ref(0);
@@ -296,6 +319,8 @@ function settle(allow: boolean) {
       rosterState.value !== 'pending' &&
       recoveryState.value === 'idle' &&
       !integrationPending.value &&
+      !issuerPending.value &&
+      admissionState.value !== 'pending' &&
       descriptionState.value !== 'pending' &&
       !hasRatingRequest() &&
       !hasRepeatRequest() &&
@@ -306,6 +331,8 @@ function settle(allow: boolean) {
   decision = undefined;
 }
 function resetInterruption() {
+  admissionState.value = 'idle';
+  issuerPending.value = false;
   descriptionState.value = 'idle';
   interactions.value.clear();
   guardBusy.value = null;
@@ -369,8 +396,19 @@ watch(
   },
   { flush: 'sync' },
 );
+watch(
+  [admissionState, issuerPending],
+  ([state, issuer]) => {
+    if (state !== 'pending' && !issuer && guardBusy.value === 'admission') guardBusy.value = null;
+  },
+  { flush: 'sync' },
+);
 function allowInterruption(entryOnly = false): boolean | Promise<boolean> {
   if (leavePending.value) return false;
+  if (user.user.isLoged && (admissionState.value === 'pending' || issuerPending.value)) {
+    guardBusy.value = 'admission';
+    return false;
+  }
   if (user.user.isLoged && descriptionState.value === 'pending') {
     guardBusy.value = 'description';
     return false;
@@ -393,6 +431,7 @@ function allowInterruption(entryOnly = false): boolean | Promise<boolean> {
     repeatSettingsState.value,
     newRoundState.value,
     nameState.value,
+    admissionState.value,
     entryOnly && visibilityState.value !== 'pending' ? 'idle' : visibilityState.value,
   ];
   const repeatEdited = states.some((state) => state !== 'idle');
@@ -429,63 +468,73 @@ function allowInterruption(entryOnly = false): boolean | Promise<boolean> {
   });
   const ratingDraft = interactions.value.size > 0;
   const copy =
-    !entryOnly && descriptionState.value !== 'idle'
+    admissionState.value !== 'idle'
       ? {
           title: 'rankingRepeatedRounds.leaveTitle',
           message:
-            descriptionState.value === 'uncertain'
+            admissionState.value === 'uncertain'
               ? 'rankingRepeatedRounds.leaveUncertain'
-              : 'rankingDetail.entryDescriptionDiscard',
+              : 'rankingDetail.admissionDiscard',
           ok: 'rankingRepeatedRounds.leave',
           cancel: 'rankingRepeatedRounds.stay',
         }
-      : [...interactions.value.values()].includes('uncertain')
+      : !entryOnly && descriptionState.value !== 'idle'
         ? {
             title: 'rankingRepeatedRounds.leaveTitle',
-            message: 'rankingRepeatedRounds.leaveUncertain',
+            message:
+              descriptionState.value === 'uncertain'
+                ? 'rankingRepeatedRounds.leaveUncertain'
+                : 'rankingDetail.entryDescriptionDiscard',
             ok: 'rankingRepeatedRounds.leave',
             cancel: 'rankingRepeatedRounds.stay',
           }
-        : repeatEdited && pickerState !== 'uncertain'
+        : [...interactions.value.values()].includes('uncertain')
           ? {
               title: 'rankingRepeatedRounds.leaveTitle',
-              message: repeatUncertain
-                ? 'rankingRepeatedRounds.leaveUncertain'
-                : 'rankingRepeatedRounds.leaveDraft',
+              message: 'rankingRepeatedRounds.leaveUncertain',
               ok: 'rankingRepeatedRounds.leave',
               cancel: 'rankingRepeatedRounds.stay',
             }
-          : pickerState === 'uncertain'
+          : repeatEdited && pickerState !== 'uncertain'
             ? {
-                title: 'rankingTmdbPicker.uncertainLeaveTitle',
-                message: ratingDraft
-                  ? 'rankingTmdbPicker.uncertainAndRating'
-                  : 'rankingTmdbPicker.uncertainLeaveHint',
-                ok: 'rankingTmdbPicker.leaveAnyway',
-                cancel: 'rankingTmdbPicker.stay',
+                title: 'rankingRepeatedRounds.leaveTitle',
+                message: repeatUncertain
+                  ? 'rankingRepeatedRounds.leaveUncertain'
+                  : 'rankingRepeatedRounds.leaveDraft',
+                ok: 'rankingRepeatedRounds.leave',
+                cancel: 'rankingRepeatedRounds.stay',
               }
-            : pickerState === 'draft'
+            : pickerState === 'uncertain'
               ? {
-                  title: 'rankingTmdbPicker.discardTitle',
+                  title: 'rankingTmdbPicker.uncertainLeaveTitle',
                   message: ratingDraft
-                    ? 'rankingTmdbPicker.discardAndRating'
-                    : 'rankingTmdbPicker.discardHint',
-                  ok: 'rankingTmdbPicker.discard',
+                    ? 'rankingTmdbPicker.uncertainAndRating'
+                    : 'rankingTmdbPicker.uncertainLeaveHint',
+                  ok: 'rankingTmdbPicker.leaveAnyway',
                   cancel: 'rankingTmdbPicker.stay',
                 }
-              : rosterEdited && !ratingDraft
+              : pickerState === 'draft'
                 ? {
-                    title: 'rankingMemberRoster.discardTitle',
-                    message: 'rankingMemberRoster.discardHint',
-                    ok: 'rankingRepeatedRounds.leave',
-                    cancel: 'rankingRepeatedRounds.stay',
+                    title: 'rankingTmdbPicker.discardTitle',
+                    message: ratingDraft
+                      ? 'rankingTmdbPicker.discardAndRating'
+                      : 'rankingTmdbPicker.discardHint',
+                    ok: 'rankingTmdbPicker.discard',
+                    cancel: 'rankingTmdbPicker.stay',
                   }
-                : {
-                    title: 'rankingRoundPanel.discardTitle',
-                    message: 'rankingRoundPanel.discardHint',
-                    ok: 'rankingRoundPanel.discard',
-                    cancel: 'rankingRoundPanel.stay',
-                  };
+                : rosterEdited && !ratingDraft
+                  ? {
+                      title: 'rankingMemberRoster.discardTitle',
+                      message: 'rankingMemberRoster.discardHint',
+                      ok: 'rankingRepeatedRounds.leave',
+                      cancel: 'rankingRepeatedRounds.stay',
+                    }
+                  : {
+                      title: 'rankingRoundPanel.discardTitle',
+                      message: 'rankingRoundPanel.discardHint',
+                      ok: 'rankingRoundPanel.discard',
+                      cancel: 'rankingRoundPanel.stay',
+                    };
   void discardDialog.value.show({
     title: () => t(copy.title),
     message: () => t(copy.message),
@@ -563,7 +612,10 @@ async function load(more = false, replace = false) {
     if (props.initialPane === 'settings' && !manageSettings.value) settingsTab.value = 'members';
     approvalAdmission.value = access.admission === 'APPROVAL';
     canRate.value = access.capabilities.includes('RATE_OWN');
-    const share = access.can_share_open_link === true && access.admission === 'OPEN';
+    const share =
+      access.visibility !== 'UNLISTED' &&
+      ((access.can_share_open_link === true && access.admission === 'OPEN') ||
+        (access.can_manage_settings === true && access.admission === 'APPROVAL'));
     if (!share) resetOpenLink();
     canShareOpenLink.value = share;
     canInvite.value =
@@ -940,21 +992,23 @@ async function refreshAggregate() {
     <p v-if="guardBusy" role="status">
       {{
         t(
-          guardBusy === 'description'
-            ? 'rankingDetail.entryDescriptionBusy'
-            : guardBusy === 'integration'
-              ? 'rankingIntegrations.busy'
-              : guardBusy === 'roster'
-                ? 'rankingMemberRoster.busy'
-                : guardBusy === 'recovery'
-                  ? 'rankingEntryRecovery.busy'
-                  : guardBusy === 'visibility'
-                    ? 'rankingVisibility.busy'
-                    : guardBusy === 'repeat'
-                      ? 'rankingRepeatedRounds.busy'
-                      : guardBusy === 'picker'
-                        ? 'rankingTmdbPicker.busyLeave'
-                        : 'rankingRoundPanel.busy',
+          guardBusy === 'admission'
+            ? 'rankingDetail.admissionBusy'
+            : guardBusy === 'description'
+              ? 'rankingDetail.entryDescriptionBusy'
+              : guardBusy === 'integration'
+                ? 'rankingIntegrations.busy'
+                : guardBusy === 'roster'
+                  ? 'rankingMemberRoster.busy'
+                  : guardBusy === 'recovery'
+                    ? 'rankingEntryRecovery.busy'
+                    : guardBusy === 'visibility'
+                      ? 'rankingVisibility.busy'
+                      : guardBusy === 'repeat'
+                        ? 'rankingRepeatedRounds.busy'
+                        : guardBusy === 'picker'
+                          ? 'rankingTmdbPicker.busyLeave'
+                          : 'rankingRoundPanel.busy',
         )
       }}
     </p>
@@ -1011,9 +1065,17 @@ async function refreshAggregate() {
       <div v-show="pane === 'settings'" class="mm-collection-notices">
         <p v-if="approvalAdmission">
           <strong>{{ t('rankings.admission.APPROVAL') }}</strong
-          >: {{ t('rankings.approvalRequestsUnavailable') }}
+          >: {{ t('rankingDetail.admissionApprovalHint') }}
         </p>
-        <div v-if="canShareOpenLink && user.user.isLoged && !loading">
+        <div
+          v-if="
+            canShareOpenLink &&
+            user.user.isLoged &&
+            !loading &&
+            visibilityState === 'idle' &&
+            admissionState === 'idle'
+          "
+        >
           <button type="button" class="mm-button" :disabled="copyingOpenLink" @click="copyOpenLink">
             {{ t('rankingDetail.copyOpenLink') }}
           </button>
@@ -1040,7 +1102,7 @@ async function refreshAggregate() {
         <nav class="mm-settings-tabs" :aria-label="t('rankingDetail.settings')">
           <button
             v-for="tab in !initialPane || manageSettings
-              ? (['general', 'members', 'integrations', 'recovery'] as const)
+              ? (['general', 'members', 'admission', 'integrations', 'recovery'] as const)
               : ([
                   'members',
                   ...(recoveryGrant.includes('REMOVE_') ? (['recovery'] as const) : []),
@@ -1081,6 +1143,7 @@ async function refreshAggregate() {
             :ranking-id="rankingId"
             :can-invite="canInvite"
             @access-lost="lostInvitationAccess"
+            @pending="issuerPending = $event"
           />
           <RankingMemberRoster
             v-if="
@@ -1155,6 +1218,8 @@ async function refreshAggregate() {
               descriptionState !== 'idle' ||
               pickerInteraction === 'pending'
             "
+            @settings="visibilityUpdated"
+            @changed="admissionChanged"
             @scope-lost="lostRepeatOwner"
             @interaction="visibilityState = $event"
           />
@@ -1189,9 +1254,40 @@ async function refreshAggregate() {
               interactions.size > 0 ||
               nameState !== 'idle' ||
               visibilityState !== 'idle' ||
-              repeatSettingsState !== 'idle'
+              repeatSettingsState !== 'idle' ||
+              admissionState !== 'idle' ||
+              issuerPending
             "
             @pending="leavePending = $event"
+          />
+        </section>
+        <section
+          v-if="
+            manageSettings &&
+            settingsTab === 'admission' &&
+            pane === 'settings' &&
+            user.user.isLoged
+          "
+          id="collection-settings-admission"
+          class="mm-settings-section"
+          :aria-label="t('rankingDetail.tab_admission')"
+        >
+          <RankingAdmissionSettings
+            :ranking-id="rankingId"
+            :block-write="
+              rosterState !== 'idle' ||
+              recoveryState !== 'idle' ||
+              visibilityState !== 'idle' ||
+              nameState !== 'idle' ||
+              repeatSettingsState !== 'idle' ||
+              integrationPending ||
+              issuerPending ||
+              leavePending
+            "
+            @updated="admissionUpdated"
+            @changed="admissionChanged"
+            @scope-lost="lostRepeatOwner"
+            @interaction="admissionState = $event"
           />
         </section>
         <section

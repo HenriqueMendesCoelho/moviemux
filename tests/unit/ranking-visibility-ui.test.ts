@@ -9,6 +9,8 @@ import pt from '../../i18n/locales/pt-BR/ranking-visibility.json';
 const kit = vi.hoisted(() => ({
   settings: vi.fn(),
   save: vi.fn(),
+  share: vi.fn(),
+  rotateShare: vi.fn(),
   user: null as { user: { generation: string; isLoged: boolean } } | null,
 }));
 vi.mock('~/core/stores/UserStore', () => ({ useUserStore: () => kit.user }));
@@ -189,4 +191,43 @@ test('a draft remains unwritten when blocked or collection changes', async () =>
   await flushPromises();
   expect(view.emitted('interaction')?.at(-1)).toEqual(['idle']);
   expect(kit.save).not.toHaveBeenCalled();
+});
+
+test('UNLISTED offers explicit secret fragment copy and confirmed rotation, not a raw link', async () => {
+  kit.settings.mockResolvedValueOnce('UNLISTED');
+  const token = 'A'.repeat(43);
+  kit.share.mockResolvedValue(token);
+  kit.rotateShare.mockResolvedValue(undefined);
+  const clipboard = vi.fn(async () => {});
+  const prior = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: clipboard },
+  });
+  try {
+    const view = await show();
+    expect(view.text()).toContain(en.unlisted);
+    expect(kit.share).not.toHaveBeenCalled();
+    await click(en.copyShare);
+    expect(clipboard).toHaveBeenCalledWith(
+      new URL('/movies/collections/shared#' + token, window.location.origin).href,
+    );
+    expect(view.html()).not.toContain(token);
+    await click(en.rotate);
+    expect(view.text()).toContain(en.rotateHint);
+    expect(kit.rotateShare).not.toHaveBeenCalled();
+    // Dialog confirmation has the same label as the opener.
+    await view
+      .get('dialog')
+      .findAll('button')
+      .find((b) => b.text() === en.rotate)!
+      .trigger('click');
+    await flushPromises();
+    expect(kit.rotateShare).toHaveBeenCalledExactlyOnceWith(id);
+    expect(view.text()).toContain(en.shareRotated);
+    expect(view.html()).not.toContain(token);
+  } finally {
+    if (prior) Object.defineProperty(navigator, 'clipboard', prior);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  }
 });

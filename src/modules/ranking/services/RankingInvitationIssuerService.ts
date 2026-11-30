@@ -10,7 +10,21 @@ function path(rankingId: string) {
   if (!rankingIdPattern.test(rankingId)) throw new Error('Invalid ranking identifier');
   return `/movies/collections/${rankingId}/invitations`;
 }
+export function validInvitationEmail(email: string) {
+  return (
+    Array.from(email).length <= 100 &&
+    !/[\p{Cc}\p{Cs}]/u.test(email) &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  );
+}
 export default {
+  async issueEmail(rankingId: string, email: string): Promise<void> {
+    const normalized = email.trim().toLowerCase();
+    if (!validInvitationEmail(normalized)) throw new Error('Invalid invitation email');
+    const { status, data } = await api.post(`${path(rankingId)}/email`, { email: normalized });
+    if (status !== 202 || (data != null && data !== ''))
+      throw new Error('Unconfirmed invitation issuance');
+  },
   async issue(rankingId: string, code: string): Promise<IssuedInvitation> {
     if (!isInvitationAddress(code)) throw new Error('Invalid invitation address');
     const { data, status } = await api.post(path(rankingId), { recipient_code: code });

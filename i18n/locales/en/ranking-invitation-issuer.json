@@ -22,5 +22,11 @@
   "issueUncertain": "Invitation creation could not be confirmed. Ask the recipient to check their MovieMux inbox before trying again.",
   "revokeUncertain": "Revocation could not be confirmed. Do not assume this invitation can no longer be accepted.",
   "expiryPassed": "Expiration date passed",
-  "issuedStatus": "Issued invitation"
+  "issuedStatus": "Issued invitation",
+  "emailOpen": "Invite by email",
+  "email": "Email address",
+  "emailHint": "Enter the address you want to invite. For privacy, the response does not indicate whether an account exists or an invitation was delivered.",
+  "emailInvalid": "Enter a valid email address.",
+  "emailAccepted": "If this address is eligible, the invitation will be processed.",
+  "emailUncertain": "Could not confirm the request. Do not send it again until you have checked with the recipient."
 }

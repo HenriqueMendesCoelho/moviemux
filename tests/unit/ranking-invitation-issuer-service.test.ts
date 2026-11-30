@@ -37,3 +37,15 @@ test('revoke takes known IDs, bodyless DELETE and 204 only', async () => {
   expect(api.delete).toHaveBeenCalledTimes(2);
   expect(api.post).not.toHaveBeenCalled();
 });
+
+test('email invite is exact normalized email only, generic empty 202, no account receipt', async () => {
+  api.post.mockResolvedValueOnce({ status: 202, data: '' });
+  await expect(issuer.issueEmail(rank, ' Synthetic@Example.invalid ')).resolves.toBeUndefined();
+  expect(api.post).toHaveBeenCalledExactlyOnceWith(
+    `/movies/collections/${rank}/invitations/email`,
+    { email: 'synthetic@example.invalid' },
+  );
+  await expect(issuer.issueEmail(rank, 'x'.repeat(100) + '@example.invalid')).rejects.toThrow();
+  api.post.mockResolvedValueOnce({ status: 202, data: { account: 'unexpected' } });
+  await expect(issuer.issueEmail(rank, 'synthetic@example.invalid')).rejects.toThrow();
+});

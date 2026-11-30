@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
-const api = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }));
+const api = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn() }));
 vi.mock('~/core/http', () => ({ default: api }));
 import service from '../../src/modules/ranking/services/RankingVisibilityService';
 
@@ -31,4 +31,21 @@ test('bad scope fails closed and mismatched desired receipt is rejected', async 
   api.put.mockResolvedValue({ status: 200, data: { visibility: 'PRIVATE' } });
   await expect(service.save(id, 'PUBLIC')).rejects.toThrow();
   expect(api.put).toHaveBeenCalledTimes(1);
+});
+
+test('unlisted visibility is explicit and share token validated with canonical base64url grammar', async () => {
+  const token = 'A'.repeat(43);
+  const endpoint = `/movies/collections/${id}/settings/share`;
+  api.get.mockResolvedValueOnce({ status: 200, data: { visibility: 'UNLISTED' } });
+  expect(await service.settings(id)).toBe('UNLISTED');
+  api.put.mockResolvedValueOnce({ status: 200, data: { visibility: 'UNLISTED' } });
+  expect(await service.save(id, 'UNLISTED')).toBe('UNLISTED');
+  api.get.mockResolvedValueOnce({ status: 200, data: { token } });
+  await expect(service.share(id)).resolves.toBe(token);
+  expect(api.get).toHaveBeenLastCalledWith(endpoint, { signal: undefined });
+  api.get.mockResolvedValueOnce({ status: 200, data: { token: 'A'.repeat(42) + 'B' } });
+  await expect(service.share(id)).rejects.toThrow();
+  api.post.mockResolvedValueOnce({ status: 200, data: { token } });
+  await expect(service.rotateShare(id)).resolves.toBeUndefined();
+  expect(api.post).toHaveBeenCalledExactlyOnceWith(endpoint + '/rotate', { confirm: true });
 });

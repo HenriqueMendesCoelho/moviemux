@@ -22,5 +22,11 @@
   "issueUncertain": "Não foi possível confirmar a criação. Peça para a pessoa consultar os convites no MovieMux antes de tentar de novo.",
   "revokeUncertain": "Não foi possível confirmar a revogação. O convite ainda pode ser aceito.",
   "expiryPassed": "Data de expiração já passou",
-  "issuedStatus": "Convite emitido"
+  "issuedStatus": "Convite emitido",
+  "emailOpen": "Convidar por e-mail",
+  "email": "Endereço de e-mail",
+  "emailHint": "Informe o endereço que deseja convidar. Por privacidade, a resposta não informa se existe uma conta ou se o convite foi entregue.",
+  "emailInvalid": "Informe um e-mail válido.",
+  "emailAccepted": "Se este endereço estiver elegível, o convite será processado.",
+  "emailUncertain": "Não foi possível confirmar a solicitação. Não a envie novamente antes de conferir com a pessoa."
 }
