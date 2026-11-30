@@ -8,7 +8,7 @@
   "retryImport": "Retry adding the same movie",
   "working": "Working…",
   "empty": "No movies found.",
-  "disabled": "TMDB import is not enabled for this collection.",
+  "disabled": "TMDB import is disabled for this installation. Ask the administrator to enable the integration.",
   "invalid": "Enter a movie title with 2 to 120 characters.",
   "archived": "This archived collection is read-only.",
   "providerError": "TMDB is unavailable right now.",
@@ -36,5 +36,8 @@
   "leaveAnyway": "Leave anyway",
   "stay": "Stay here",
   "discardAndRating": "The current search, results, and your unsaved rating will be cleared.",
-  "uncertainAndRating": "The import may already have taken effect. Leaving does not cancel it, and your unsaved rating will be lost."
+  "uncertainAndRating": "The import may already have taken effect. Leaving does not cancel it, and your unsaved rating will be lost.",
+  "resultsTitle": "TMDB results",
+  "retrySearch": "Retry TMDB search",
+  "allInCatalog": "The results on this page already appear in the MovieMux catalog."
 }

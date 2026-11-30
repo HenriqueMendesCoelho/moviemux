@@ -1,10 +1,10 @@
 {
   "title": "Add movie",
   "open": "Add movie",
-  "intro": "Search the MovieMux catalog before looking elsewhere.",
+  "intro": "Search by title in MovieMux and, when available, TMDB.",
   "close": "Close add movie",
   "query": "Movie title",
-  "search": "Search MovieMux catalog",
+  "search": "Search movies",
   "working": "Working…",
   "invalid": "Enter a movie title with 2 to 120 characters.",
   "searchError": "Could not search the MovieMux catalog.",
@@ -15,7 +15,7 @@
   "next": "More results",
   "provider": "Search TMDB instead",
   "noMatchProvider": "None match? Search TMDB instead",
-  "providerDisabled": "TMDB search is unavailable. You can keep searching MovieMux.",
+  "providerDisabled": "TMDB search is disabled for this installation. MovieMux remains available; ask the administrator to enable the integration.",
   "returnToCatalog": "Back to MovieMux catalog",
   "added": "Movie added to this collection.",
   "present": "Movie confirmed in this collection.",
@@ -28,5 +28,6 @@
   "recheckError": "Could not verify this collection. Check again before retrying.",
   "alreadyAdded": "Already in this collection",
   "viewFilm": "View film",
-  "addAnother": "Add another"
+  "addAnother": "Add another",
+  "catalogResults": "MovieMux results"
 }

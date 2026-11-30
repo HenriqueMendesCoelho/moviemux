@@ -47,6 +47,7 @@ const searching = ref(false);
 const writing = ref(false);
 const checking = ref(false);
 const providerQuery = ref('');
+const providerEpoch = ref(0);
 const providerLanguage = ref<CatalogPickerLanguage>();
 const providerState = ref<'idle' | 'draft' | 'pending' | 'uncertain'>('idle');
 const unresolved = ref<{ movieId: string; reviewed: boolean }>();
@@ -54,6 +55,17 @@ const language = computed<CatalogPickerLanguage>(() =>
   locale.value === 'pt-BR' ? 'pt-BR' : 'en-US',
 );
 const allowed = computed(() => props.canAdd && user.user.isLoged);
+const providerBusy = computed(
+  () => providerState.value === 'pending' || providerState.value === 'uncertain',
+);
+const providerBlocked = computed(
+  () => writing.value || checking.value || searching.value || !!unresolved.value,
+);
+const excludedTmdbIds = computed(() =>
+  (requestResult.value?.items ?? []).flatMap((item) =>
+    typeof item.tmdb_id === 'number' ? [item.tmdb_id] : [],
+  ),
+);
 const interaction = computed(() =>
   writing.value || providerState.value === 'pending'
     ? 'pending'
@@ -97,6 +109,8 @@ watch(
 function clearProvider() {
   providerQuery.value = '';
   providerLanguage.value = undefined;
+  providerEpoch.value++;
+  if (!providerBusy.value) providerState.value = 'idle';
 }
 function expireProvider() {
   if (
@@ -135,7 +149,7 @@ async function open() {
   field.value?.focus();
 }
 async function close() {
-  if (writing.value || checking.value || unresolved.value || providerQuery.value) return;
+  if (writing.value || checking.value || unresolved.value || providerBusy.value) return;
   reset();
   await nextTick();
   opener.value?.focus();
@@ -169,7 +183,7 @@ async function search(page = 1) {
     searching.value ||
     writing.value ||
     unresolved.value ||
-    providerQuery.value
+    providerBusy.value
   )
     return;
   const text = catalogPickerQuery(query.value);
@@ -182,6 +196,7 @@ async function search(page = 1) {
   const localeAtStart = language.value;
   const request = new AbortController();
   clearSearch();
+  if (page === 1) clearProvider();
   const version = searchRevision;
   searchRequest = request;
   searching.value = true;
@@ -189,13 +204,18 @@ async function search(page = 1) {
   const valid = () => start === epoch && version === searchRevision && !request.signal.aborted;
   try {
     const found = await picker.search(props.rankingId, text, page, localeAtStart, request.signal);
-    if (valid())
+    if (valid()) {
       requestResult.value = {
         ...found,
         items: found.items.map((item) => ({ ...item })),
         query: text,
         language: localeAtStart,
       };
+      if (props.providerEnabled && !providerQuery.value) {
+        providerLanguage.value = localeAtStart;
+        providerQuery.value = text;
+      }
+    }
   } catch (error) {
     if (!valid()) return;
     if (!synchronizeDenial(error))
@@ -204,30 +224,6 @@ async function search(page = 1) {
     if (valid()) searching.value = false;
   }
 }
-function provider() {
-  const result = requestResult.value;
-  if (
-    !allowed.value ||
-    !props.providerEnabled ||
-    !result ||
-    searching.value ||
-    writing.value ||
-    unresolved.value ||
-    issue.value ||
-    result.language !== language.value ||
-    result.query !== catalogPickerQuery(query.value)
-  )
-    return;
-  providerLanguage.value = result.language;
-  providerQuery.value = result.query;
-}
-async function returnToCatalog() {
-  if (providerState.value === 'pending' || providerState.value === 'uncertain') return;
-  clearProvider();
-  providerState.value = 'idle';
-  await nextTick();
-  field.value?.focus();
-}
 async function attach(movieId: string, retry = false) {
   if (
     !opened.value ||
@@ -235,7 +231,7 @@ async function attach(movieId: string, retry = false) {
     writing.value ||
     searching.value ||
     checking.value ||
-    providerQuery.value
+    providerBusy.value
   )
     return;
   if (retry) {
@@ -271,6 +267,7 @@ async function attach(movieId: string, retry = false) {
       // A lost response is not proof the attach failed. Never fall back to provider automatically.
       unresolved.value = { movieId, reviewed: false };
       clearSearch();
+      clearProvider();
       notice.value = 'uncertain';
     }
   } finally {
@@ -327,32 +324,13 @@ async function reconcile() {
     <button v-if="!opened" ref="opener" type="button" class="mm-button" @click="open">
       {{ t('rankingCatalogPicker.open') }}
     </button>
-    <template v-else-if="providerQuery">
-      <button
-        type="button"
-        class="mm-button"
-        :disabled="providerState === 'pending' || providerState === 'uncertain'"
-        @click="returnToCatalog"
-      >
-        {{ t('rankingCatalogPicker.returnToCatalog') }}
-      </button>
-      <RankingTmdbPicker
-        :ranking-id="rankingId"
-        :can-add="canAdd"
-        :enabled="providerEnabled"
-        :fixed-query="providerQuery"
-        @scope-lost="denied"
-        @interaction="providerState = $event"
-        @imported="emit('imported', $event)"
-      />
-    </template>
     <template v-else>
       <p>{{ t('rankingCatalogPicker.intro') }}</p>
       <button
         v-if="!unresolved"
         type="button"
         class="mm-button"
-        :disabled="writing || checking"
+        :disabled="writing || checking || providerBusy"
         @click="close"
       >
         {{ t('rankingCatalogPicker.close') }}
@@ -365,11 +343,15 @@ async function reconcile() {
           v-model="query"
           type="search"
           autocomplete="off"
-          :disabled="writing"
+          :disabled="writing || providerBusy"
           :aria-invalid="issue === 'invalid'"
           :aria-describedby="issue ? errorId : undefined"
         />
-        <button type="submit" class="mm-button mm-button-primary" :disabled="searching || writing">
+        <button
+          type="submit"
+          class="mm-button mm-button-primary"
+          :disabled="searching || writing || providerBusy"
+        >
           {{ t('rankingCatalogPicker.search') }}
         </button>
       </form>
@@ -392,6 +374,7 @@ async function reconcile() {
         </button>
       </div>
       <template v-if="requestResult && !unresolved">
+        <h3 class="mm-catalog-source">{{ t('rankingCatalogPicker.catalogResults') }}</h3>
         <p v-if="!requestResult.items.length" role="status">
           {{ t('rankingCatalogPicker.empty') }}
         </p>
@@ -422,7 +405,7 @@ async function reconcile() {
               type="button"
               class="mm-button"
               :aria-label="t('rankingCatalogPicker.addNamed', { title: movie.title })"
-              :disabled="writing || searching"
+              :disabled="writing || searching || providerBusy"
               @click="attach(movie.movie_id)"
             >
               {{ t('rankingCatalogPicker.add') }}
@@ -434,7 +417,7 @@ async function reconcile() {
             v-if="requestResult.page > 1"
             type="button"
             class="mm-button"
-            :disabled="writing || searching"
+            :disabled="writing || searching || providerBusy"
             @click="search(requestResult.page - 1)"
           >
             {{ t('rankingCatalogPicker.previous') }}
@@ -443,29 +426,28 @@ async function reconcile() {
             v-if="requestResult.has_more"
             type="button"
             class="mm-button"
-            :disabled="writing || searching"
+            :disabled="writing || searching || providerBusy"
             @click="search(requestResult.page + 1)"
           >
             {{ t('rankingCatalogPicker.next') }}
           </button>
-          <button
-            v-if="providerEnabled"
-            type="button"
-            class="mm-button"
-            :disabled="writing || searching"
-            @click="provider"
-          >
-            {{
-              t(
-                requestResult.items.length
-                  ? 'rankingCatalogPicker.noMatchProvider'
-                  : 'rankingCatalogPicker.provider',
-              )
-            }}
-          </button>
-          <p v-else>{{ t('rankingCatalogPicker.providerDisabled') }}</p>
+          <p v-if="!providerEnabled">{{ t('rankingCatalogPicker.providerDisabled') }}</p>
         </div>
       </template>
+      <RankingTmdbPicker
+        v-if="providerQuery && !unresolved"
+        :key="providerEpoch"
+        :ranking-id="rankingId"
+        :can-add="canAdd"
+        :enabled="providerEnabled"
+        :fixed-query="providerQuery"
+        :embedded="true"
+        :external-blocked="providerBlocked"
+        :excluded-tmdb-ids="excludedTmdbIds"
+        @scope-lost="denied"
+        @interaction="providerState = $event"
+        @imported="emit('imported', $event)"
+      />
       <p v-if="notice" :role="notice === 'added' || notice === 'present' ? 'status' : 'alert'">
         {{ t(`rankingCatalogPicker.${notice}`) }}
       </p>
@@ -484,6 +466,10 @@ async function reconcile() {
 }
 .mm-catalog-picker h2 {
   margin-top: 0;
+}
+.mm-catalog-source {
+  margin: 20px 0 10px;
+  font-size: 1rem;
 }
 .mm-catalog-search {
   display: grid;

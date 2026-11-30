@@ -15,7 +15,15 @@ import picker, {
 } from '../services/RankingTmdbPickerService';
 
 const props = withDefaults(
-  defineProps<{ rankingId: string; canAdd: boolean; enabled?: boolean; fixedQuery?: string }>(),
+  defineProps<{
+    rankingId: string;
+    canAdd: boolean;
+    enabled?: boolean;
+    fixedQuery?: string;
+    embedded?: boolean;
+    externalBlocked?: boolean;
+    excludedTmdbIds?: number[];
+  }>(),
   { enabled: false },
 );
 const emit = defineEmits<{
@@ -39,6 +47,10 @@ const result = ref<PickerPage | null>(null),
   issue = ref('');
 const unresolved = ref<{ tmdbId: number; ready: boolean } | null>(null);
 const scopeBlocked = ref(false);
+const importedEntries = ref(new Map<number, string>());
+const visibleItems = computed(() =>
+  (result.value?.items ?? []).filter((item) => !props.excludedTmdbIds?.includes(item.tmdb_id)),
+);
 const opener = ref<HTMLButtonElement>(),
   field = ref<HTMLInputElement>();
 const failed = ref(new Set<string>());
@@ -80,6 +92,7 @@ function reset() {
   unresolved.value = null;
   scopeBlocked.value = false;
   feedback.value = '';
+  importedEntries.value.clear();
 }
 watch(
   [
@@ -94,10 +107,11 @@ watch(
 );
 watch(query, clearSearch, { flush: 'sync' });
 watch(language, clearSearch, { flush: 'sync' });
-onMounted(() => {
+onMounted(async () => {
   if (!props.fixedQuery || !allowed.value) return;
   query.value = props.fixedQuery;
-  void show();
+  await show();
+  if (props.embedded) void search();
 });
 onBeforeUnmount(reset);
 
@@ -107,7 +121,7 @@ async function show() {
   if (props.fixedQuery) query.value = props.fixedQuery;
   feedback.value = unresolved.value ? 'uncertain' : '';
   await nextTick();
-  field.value?.focus();
+  if (!props.embedded) field.value?.focus();
 }
 async function hide() {
   if (writing.value) return;
@@ -200,11 +214,21 @@ async function search(page = 1) {
   }
 }
 async function importMovie(tmdbId: number, retry = false) {
-  if (!panel.value || !allowed.value || searching.value || writing.value || checking.value) return;
+  if (
+    !panel.value ||
+    !allowed.value ||
+    searching.value ||
+    writing.value ||
+    checking.value ||
+    props.externalBlocked
+  )
+    return;
   if (
     retry
       ? !unresolved.value?.ready || unresolved.value.tmdbId !== tmdbId
-      : unresolved.value || !result.value?.items.some((movie) => movie.tmdb_id === tmdbId)
+      : unresolved.value ||
+        importedEntries.value.has(tmdbId) ||
+        !visibleItems.value.some((movie) => movie.tmdb_id === tmdbId)
   )
     return;
   const session = scopeEpoch,
@@ -217,6 +241,7 @@ async function importMovie(tmdbId: number, retry = false) {
     if (session !== scopeEpoch) return;
     unresolved.value = null;
     feedback.value = receipt.disposition === 'new' ? 'added' : 'present';
+    if (props.embedded) importedEntries.value.set(tmdbId, receipt.entryId);
     emit('imported', { rankingId, ...receipt });
   } catch (e) {
     if (session !== scopeEpoch) return;
@@ -236,7 +261,15 @@ async function importMovie(tmdbId: number, retry = false) {
 }
 async function reconcile() {
   const target = unresolved.value;
-  if (!target || !allowed.value || !panel.value || writing.value || checking.value) return;
+  if (
+    !target ||
+    !allowed.value ||
+    !panel.value ||
+    writing.value ||
+    checking.value ||
+    props.externalBlocked
+  )
+    return;
   unresolved.value = { ...target, ready: false };
   const session = scopeEpoch,
     rankingId = props.rankingId;
@@ -257,6 +290,7 @@ async function reconcile() {
     if (match) {
       unresolved.value = null;
       feedback.value = 'present';
+      if (props.embedded) importedEntries.value.set(target.tmdbId, match.entry_id);
       emit('imported', { rankingId, entryId: match.entry_id, disposition: 'verified' });
     } else {
       // A single authorized page cannot prove absence. A further invocation is explicit
@@ -286,10 +320,12 @@ function poster(path: string | null) {
     :aria-labelledby="titleId"
     :aria-busy="searching || writing || checking"
   >
-    <h2 :id="titleId">{{ t('rankingTmdbPicker.title') }}</h2>
+    <h2 :id="titleId">
+      {{ t(embedded ? 'rankingTmdbPicker.resultsTitle' : 'rankingTmdbPicker.title') }}
+    </h2>
     <p v-if="!enabled">{{ t('rankingTmdbPicker.disabled') }}</p>
     <button
-      v-else-if="!panel && !scopeBlocked"
+      v-else-if="!panel && !scopeBlocked && !embedded"
       ref="opener"
       class="mm-button"
       type="button"
@@ -298,11 +334,11 @@ function poster(path: string | null) {
       {{ t('rankingTmdbPicker.open') }}
     </button>
     <template v-else-if="panel">
-      <button class="mm-button" type="button" :disabled="writing" @click="hide">
+      <button v-if="!embedded" class="mm-button" type="button" :disabled="writing" @click="hide">
         {{ t('rankingTmdbPicker.close') }}
       </button>
       <form
-        v-if="!unresolved"
+        v-if="!unresolved && !embedded"
         class="mm-tmdb-search"
         @submit.prevent="search()"
         @keydown.esc.prevent.stop="hide"
@@ -325,15 +361,20 @@ function poster(path: string | null) {
           {{ t('rankingTmdbPicker.search') }}
         </button>
       </form>
-      <div v-else class="mm-tmdb-actions">
-        <button class="mm-button" type="button" :disabled="writing || checking" @click="reconcile">
+      <div v-else-if="unresolved" class="mm-tmdb-actions">
+        <button
+          class="mm-button"
+          type="button"
+          :disabled="writing || checking || externalBlocked"
+          @click="reconcile"
+        >
           {{ t('rankingTmdbPicker.check') }}
         </button>
         <button
           v-if="unresolved.ready"
           class="mm-button"
           type="button"
-          :disabled="writing || checking"
+          :disabled="writing || checking || externalBlocked"
           @click="importMovie(unresolved.tmdbId, true)"
         >
           {{ t('rankingTmdbPicker.retryImport') }}
@@ -344,10 +385,23 @@ function poster(path: string | null) {
         <BaseSkeleton v-if="searching" shape="block" height="68px" />
       </div>
       <p v-if="issue" :id="errorId" role="alert">{{ t(`rankingTmdbPicker.${issue}`) }}</p>
+      <button
+        v-if="embedded && issue && !unresolved"
+        type="button"
+        class="mm-button"
+        :disabled="externalBlocked || searching || writing"
+        @click="search()"
+      >
+        {{ t('rankingTmdbPicker.retrySearch') }}
+      </button>
       <template v-if="result && !unresolved">
-        <p v-if="!result.items.length" role="status">{{ t('rankingTmdbPicker.empty') }}</p>
+        <p v-if="!visibleItems.length" role="status">
+          {{
+            t(result.items.length ? 'rankingTmdbPicker.allInCatalog' : 'rankingTmdbPicker.empty')
+          }}
+        </p>
         <ul v-else class="mm-tmdb-results">
-          <li v-for="movie in result.items" :key="movie.tmdb_id">
+          <li v-for="movie in visibleItems" :key="movie.tmdb_id">
             <span class="mm-tmdb-poster" aria-hidden="true">
               <img
                 v-if="poster(movie.poster_path) && !failed.has(movie.poster_path || '')"
@@ -369,11 +423,20 @@ function poster(path: string | null) {
               }}</small>
               <small v-if="movie.release_date">{{ movie.release_date.slice(0, 4) }}</small>
             </span>
+            <NuxtLink
+              v-if="embedded && importedEntries.has(movie.tmdb_id)"
+              class="mm-button"
+              :to="
+                '/movies/collections/' + rankingId + '/films/' + importedEntries.get(movie.tmdb_id)
+              "
+              >{{ t('rankingCatalogPicker.viewFilm') }}</NuxtLink
+            >
             <button
+              v-else
               class="mm-button"
               type="button"
               :aria-label="t('rankingTmdbPicker.addNamed', { title: movie.title })"
-              :disabled="writing"
+              :disabled="writing || externalBlocked"
               @click="importMovie(movie.tmdb_id)"
             >
               {{ t('rankingTmdbPicker.add') }}
@@ -385,7 +448,7 @@ function poster(path: string | null) {
             v-if="result.page > 1"
             class="mm-button"
             type="button"
-            :disabled="writing"
+            :disabled="writing || externalBlocked"
             @click="search(result.page - 1)"
           >
             {{ t('rankingTmdbPicker.previous') }}
@@ -394,7 +457,7 @@ function poster(path: string | null) {
             v-if="result.has_more"
             class="mm-button"
             type="button"
-            :disabled="writing"
+            :disabled="writing || externalBlocked"
             @click="search(result.page + 1)"
           >
             {{ t('rankingTmdbPicker.next') }}

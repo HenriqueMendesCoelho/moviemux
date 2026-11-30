@@ -1,10 +1,10 @@
 {
   "title": "Adicionar filme",
   "open": "Adicionar filme",
-  "intro": "Busque primeiro no catálogo MovieMux.",
+  "intro": "Busque pelo título no catálogo MovieMux e, quando disponível, no TMDB.",
   "close": "Fechar adição de filme",
   "query": "Título do filme",
-  "search": "Buscar no catálogo MovieMux",
+  "search": "Buscar filmes",
   "working": "Aguarde…",
   "invalid": "Digite um título de 2 a 120 caracteres.",
   "searchError": "Não foi possível buscar no catálogo MovieMux.",
@@ -15,7 +15,7 @@
   "next": "Mais resultados",
   "provider": "Buscar no TMDB",
   "noMatchProvider": "Nenhum corresponde? Buscar no TMDB",
-  "providerDisabled": "A busca no TMDB não está disponível. Você ainda pode buscar no MovieMux.",
+  "providerDisabled": "A busca no TMDB está desabilitada nesta instalação. O catálogo MovieMux continua disponível; peça ao administrador para habilitar a integração.",
   "returnToCatalog": "Voltar ao catálogo MovieMux",
   "added": "Filme adicionado à coleção.",
   "present": "Filme confirmado nesta coleção.",
@@ -28,5 +28,6 @@
   "recheckError": "Não foi possível conferir a coleção. Confira novamente antes de tentar adicionar.",
   "alreadyAdded": "Já está nesta coleção",
   "viewFilm": "Ver filme",
-  "addAnother": "Adicionar outro"
+  "addAnother": "Adicionar outro",
+  "catalogResults": "Resultados do MovieMux"
 }

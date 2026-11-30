@@ -62,3 +62,27 @@ test('invalid requests and inaccessible catalogs do not try TMDB or global disco
   expect(e).not.toHaveProperty('response');
   expect(axios.post).toHaveBeenCalledTimes(1);
 });
+
+test.each([null, 321])('accepts scoped canonical TMDB identity %s', async (tmdb_id) => {
+  const enriched = { ...film, poster_path: null, already_added: false, entry_id: null, tmdb_id };
+  axios.post.mockResolvedValueOnce({ status: 200, data: { ...page, items: [enriched] } });
+  await expect(picker.search(rank, 'movie', 1, 'en-US')).resolves.toEqual({
+    ...page,
+    items: [enriched],
+  });
+});
+test.each([0, -1, 1.2, Number.MAX_SAFE_INTEGER + 1, '123'])(
+  'rejects invalid canonical TMDB identity %s',
+  async (tmdb_id) => {
+    axios.post.mockResolvedValueOnce({
+      status: 200,
+      data: {
+        ...page,
+        items: [{ ...film, poster_path: null, already_added: false, entry_id: null, tmdb_id }],
+      },
+    });
+    await expect(picker.search(rank, 'movie', 1, 'en-US')).rejects.toBeInstanceOf(
+      CatalogPickerError,
+    );
+  },
+);

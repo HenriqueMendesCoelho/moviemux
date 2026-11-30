@@ -8,7 +8,7 @@
   "retryImport": "Tentar adicionar o mesmo filme novamente",
   "working": "Aguarde…",
   "empty": "Nenhum filme encontrado.",
-  "disabled": "A importação do TMDB não está habilitada para esta coleção.",
+  "disabled": "A importação do TMDB está desabilitada nesta instalação. Peça ao administrador para habilitar a integração.",
   "invalid": "Digite um título de filme com 2 a 120 caracteres.",
   "archived": "Esta coleção arquivada é somente leitura.",
   "providerError": "O TMDB está indisponível no momento.",
@@ -36,5 +36,8 @@
   "leaveAnyway": "Sair mesmo assim",
   "stay": "Ficar aqui",
   "discardAndRating": "A busca, os resultados e sua nota não salva serão limpos.",
-  "uncertainAndRating": "A importação pode já ter sido concluída. Sair não cancela a operação, e sua nota não salva será perdida."
+  "uncertainAndRating": "A importação pode já ter sido concluída. Sair não cancela a operação, e sua nota não salva será perdida.",
+  "resultsTitle": "Resultados do TMDB",
+  "retrySearch": "Tentar buscar novamente no TMDB",
+  "allInCatalog": "Os resultados desta página já aparecem no catálogo MovieMux."
 }

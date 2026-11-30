@@ -9,6 +9,7 @@ export interface CatalogPickerMovie {
   poster_path?: string | null;
   already_added?: boolean;
   entry_id?: string | null;
+  tmdb_id?: number | null;
 }
 export interface CatalogPickerPage {
   items: CatalogPickerMovie[];
@@ -96,7 +97,7 @@ export function catalogPickerPage(
   const items: CatalogPickerMovie[] = [];
   const seen = new Set<string>();
   for (const item of record.items) {
-    const extended = exactRecord(
+    const withTmdb = exactRecord(
       item,
       'movie_id',
       'title',
@@ -104,7 +105,19 @@ export function catalogPickerPage(
       'poster_path',
       'already_added',
       'entry_id',
+      'tmdb_id',
     );
+    const extended =
+      withTmdb ||
+      exactRecord(
+        item,
+        'movie_id',
+        'title',
+        'release_date',
+        'poster_path',
+        'already_added',
+        'entry_id',
+      );
     const movie = extended || exactRecord(item, 'movie_id', 'title', 'release_date');
     if (!movie) return undefined;
     const { movie_id, title, release_date } = movie;
@@ -126,6 +139,16 @@ export function catalogPickerPage(
           : extended.entry_id !== null))
     )
       return undefined;
+    if (
+      withTmdb &&
+      !(
+        withTmdb.tmdb_id === null ||
+        (typeof withTmdb.tmdb_id === 'number' &&
+          Number.isSafeInteger(withTmdb.tmdb_id) &&
+          withTmdb.tmdb_id > 0)
+      )
+    )
+      return undefined;
     items.push({
       movie_id,
       title,
@@ -135,6 +158,7 @@ export function catalogPickerPage(
             poster_path: extended.poster_path as string | null,
             already_added: extended.already_added as boolean,
             entry_id: extended.entry_id as string | null,
+            ...(withTmdb ? { tmdb_id: withTmdb.tmdb_id as number | null } : {}),
           }
         : {}),
     });

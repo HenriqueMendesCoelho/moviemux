@@ -12,6 +12,7 @@ const kit = vi.hoisted(() => ({
   summary: vi.fn(),
   entries: vi.fn(),
   externalSearch: vi.fn(),
+  externalAdd: vi.fn(),
   user: null as { user: { generation: string; isLoged: boolean } } | null,
 }));
 vi.mock('~/core/stores/UserStore', () => ({ useUserStore: () => kit.user }));
@@ -22,7 +23,7 @@ vi.mock('../../src/modules/ranking/services/RankingCatalogPickerService', async 
 vi.mock('../../src/modules/ranking/services/RankingCatalogService', () => ({ default: kit }));
 vi.mock('../../src/modules/ranking/services/RankingTmdbPickerService', async (original) => ({
   ...(await original<object>()),
-  default: { search: kit.externalSearch },
+  default: { search: kit.externalSearch, add: kit.externalAdd },
 }));
 import Picker from '../../src/modules/ranking/components/RankingCatalogPicker.vue';
 import Tmdb from '../../src/modules/ranking/components/RankingTmdbPicker.vue';
@@ -34,6 +35,15 @@ const nextRank = '44444444-4444-4444-8444-444444444444';
 const localTitle = 'Manual <Film>';
 const item = { movie_id: movie, title: localTitle, release_date: '2019-01-02' };
 const page = { items: [item], page: 1, has_more: false };
+const externalItem = {
+  tmdb_id: 123,
+  title: 'Duplicate movie',
+  original_title: null,
+  release_date: null,
+  poster_path: null,
+};
+const distinctItem = { ...externalItem, tmdb_id: 456, title: 'Distinct movie' };
+const providerPage = { items: [externalItem, distinctItem], page: 1, has_more: false };
 const review = 'Title to find';
 let view: VueWrapper | undefined;
 let currentLocale: ReturnType<typeof lang>;
@@ -64,6 +74,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   kit.user = reactive({ user: { generation: 'a', isLoged: true } });
   kit.search.mockResolvedValue(page);
+  kit.externalSearch.mockResolvedValue(providerPage);
+  kit.externalAdd.mockResolvedValue({ entryId: entry, disposition: 'new' });
   kit.add.mockResolvedValue({ entryId: entry, disposition: 'new' });
   kit.summary.mockResolvedValue({ capabilities: ['READ', 'ADD_ENTRY'] });
   kit.entries.mockResolvedValue({ items: [], next_cursor: null });
@@ -101,7 +113,7 @@ test.each(['en', 'pt-BR'])(
     expect(kit.externalSearch).not.toHaveBeenCalled();
   },
 );
-test('internal failure is not a miss; external option only appears after successful exact reviewed query', async () => {
+test('internal failure never falls back; a successful search automatically starts enabled TMDB', async () => {
   const words = en.rankingCatalogPicker;
   const panel = render(true);
   kit.search.mockRejectedValueOnce(new Error('provider internal error'));
@@ -114,20 +126,55 @@ test('internal failure is not a miss; external option only appears after success
   await panel.get('form').trigger('submit');
   await flushPromises();
   expect(panel.text()).toContain(words.empty);
-  expect(panel.findComponent(Tmdb).exists()).toBe(false);
-  await click(words.provider);
   expect(panel.getComponent(Tmdb).props('fixedQuery')).toBe(review);
-  expect(kit.externalSearch).not.toHaveBeenCalled();
+  expect(panel.findAll('form')).toHaveLength(1);
+  expect(panel.findAll('input')).toHaveLength(1);
+  expect(kit.externalSearch).toHaveBeenCalledExactlyOnceWith(
+    rank,
+    review,
+    1,
+    'en-US',
+    true,
+    expect.any(AbortSignal),
+  );
+  expect(kit.externalAdd).not.toHaveBeenCalled();
 });
-test('reviewed none-of-these fallback remains explicit for nonempty result; edit invalidates eligibility', async () => {
-  const words = en.rankingCatalogPicker;
+test('catalog results and distinct provider IDs coexist; edit invalidates results', async () => {
+  kit.search.mockResolvedValueOnce({ ...page, items: [{ ...item, tmdb_id: 123 }] });
   const panel = render(true);
   await search();
-  expect(panel.text()).toContain(words.noMatchProvider);
+  expect(panel.text()).toContain(localTitle);
+  expect(panel.text()).not.toContain('Duplicate movie');
+  expect(panel.text()).toContain('Distinct movie');
   await panel.get('input').setValue('Different title');
-  expect(panel.text()).not.toContain(words.noMatchProvider);
   expect(panel.findComponent(Tmdb).exists()).toBe(false);
-  expect(kit.externalSearch).not.toHaveBeenCalled();
+  expect(kit.externalSearch).toHaveBeenCalledTimes(1);
+});
+test('provider error keeps catalog result and offers explicit retry', async () => {
+  kit.externalSearch.mockRejectedValueOnce(new Error('TMDB down'));
+  const panel = render(true);
+  await search();
+  expect(panel.text()).toContain(localTitle);
+  await click(en.rankingTmdbPicker.retrySearch);
+  expect(panel.text()).toContain('Distinct movie');
+  expect(kit.externalSearch).toHaveBeenCalledTimes(2);
+  expect(kit.externalAdd).not.toHaveBeenCalled();
+});
+test('provider import is explicit and blocks catalog writes while pending', async () => {
+  const pending = Promise.withResolvers<{ entryId: string; disposition: string }>();
+  kit.externalAdd.mockReturnValueOnce(pending.promise);
+  const panel = render(true);
+  await search();
+  expect(kit.externalAdd).not.toHaveBeenCalled();
+  await panel.get('.mm-tmdb-results li button').trigger('click');
+  await flushPromises();
+  expect(panel.get('.mm-catalog-results li button').attributes('disabled')).toBeDefined();
+  expect(kit.externalAdd).toHaveBeenCalledExactlyOnceWith(rank, 123, true);
+  pending.resolve({ entryId: entry, disposition: 'new' });
+  await flushPromises();
+  expect(panel.emitted('imported')).toEqual([
+    [{ rankingId: rank, entryId: entry, disposition: 'new' }],
+  ]);
 });
 test('unknown attach demands exact scoped reconciliation, never remaps or auto retries', async () => {
   const words = en.rankingCatalogPicker;
@@ -192,7 +239,6 @@ test('locale changed during a pending provider write requires new catalog search
   const panel = render(true);
   kit.search.mockResolvedValueOnce({ ...page, items: [] });
   await search();
-  await click(en.rankingCatalogPicker.provider);
   panel.getComponent(Tmdb).vm.$emit('interaction', 'pending');
   currentLocale.global.locale.value = 'pt-BR';
   await flushPromises();
@@ -202,5 +248,5 @@ test('locale changed during a pending provider write requires new catalog search
   expect(panel.findComponent(Tmdb).exists()).toBe(false);
   expect(panel.text()).not.toContain(pt.rankingCatalogPicker.provider);
   expect(kit.search).toHaveBeenCalledTimes(1);
-  expect(kit.externalSearch).not.toHaveBeenCalled();
+  expect(kit.externalSearch).toHaveBeenCalledTimes(1);
 });
