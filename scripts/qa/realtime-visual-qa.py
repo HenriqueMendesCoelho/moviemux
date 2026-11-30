@@ -61,7 +61,9 @@ try:
                 mean=page.locator('.mm-film-average strong').first
                 expect(mean).to_be_visible();wait_subscription(page,before,'film-subscription')
                 page.wait_for_timeout(1300)
+                mean.scroll_into_view_if_needed()
                 old=mean.inner_text();detail_reads=reads('/library/'+ENTRY)
+                capture(page,locale,theme,width,'film-before-invalidation')
                 stage='film-unrelated-invalidation'
                 update(10);invalidate(OTHER);page.wait_for_timeout(700)
                 assert mean.inner_text()==old and reads('/library/'+ENTRY)==detail_reads
@@ -70,6 +72,7 @@ try:
                 expected='9,7' if locale=='pt-BR' else '9.7'
                 expect(mean).to_contain_text(expected,timeout=6000)
                 assert reads('/library/'+ENTRY)==detail_reads+1
+                mean.scroll_into_view_if_needed()
                 capture(page,locale,theme,width,'film-realtime')
                 stage='film-reconnect'
                 page.wait_for_timeout(1300);before=count()
@@ -83,6 +86,7 @@ try:
                 stage='home-visible-invalidation'
                 page.wait_for_timeout(1300);update(10);invalidate()
                 expect(card.locator('.mm-rating')).to_contain_text(expected,timeout=6000)
+                card.scroll_into_view_if_needed()
                 capture(page,locale,theme,width,'home-realtime')
                 stage='statistics-initial'
                 before=count();page.goto(ORIGIN+HOME+'/statistics',wait_until='domcontentloaded')
