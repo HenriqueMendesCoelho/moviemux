@@ -67,6 +67,10 @@ async def main():
     for i in range(21):
      await asyncio.sleep(.12)
      snap=await page.evaluate(measure); snapshots.append(snap)
+     # A second wake signal just after the first cycle settled is still the
+     # same tab-return burst. The first snapshot must remain authoritative.
+     if expect_stable and i==11:
+      await page.evaluate("window.dispatchEvent(new Event('focus'))")
      if i==2: await page.screenshot(path=str(out / f'film-during-{width}.png'))
     after=await page.evaluate(measure)
     await page.screenshot(path=str(out / f'film-after-{width}.png'))

@@ -8,7 +8,7 @@ import type { RoundScope } from '../services/RankingRoundService';
 import service from '../services/CollectionRoundReviewsService';
 import type { Review, ReviewOrder } from '../utils/collectionRoundReviewsContract';
 const props = defineProps<{ scope: RoundScope; revision: number }>();
-const emit = defineEmits<{ scopeLost: [status: number] }>();
+const emit = defineEmits<{ scopeLost: [status: number]; concealed: [revealed: false | null] }>();
 const { t, n, locale } = useI18n();
 const user = useUserStore();
 const items = ref<Review[]>([]),
@@ -17,7 +17,8 @@ const items = ref<Review[]>([]),
   pageSize = ref('5'),
   order = ref<ReviewOrder>('NAME_ASC'),
   loading = ref(false),
-  error = ref(false);
+  error = ref(false),
+  initialized = ref(false);
 let generation = 0,
   request: AbortController | undefined;
 const pageCount = computed(() => Math.max(1, Math.ceil(total.value / Number(pageSize.value))));
@@ -54,6 +55,7 @@ function clear() {
   page.value = 1;
   loading.value = false;
   error.value = false;
+  initialized.value = false;
 }
 async function load() {
   const started = generation;
@@ -61,7 +63,6 @@ async function load() {
   const req = new AbortController();
   request = req;
   loading.value = true;
-  error.value = false;
   try {
     const result = await service.page(
       props.scope,
@@ -71,8 +72,11 @@ async function load() {
     if (started !== generation || req.signal.aborted) return;
     if (result.revealed !== true) {
       clear();
+      emit('concealed', result.revealed);
       return;
     }
+    error.value = false;
+    initialized.value = true;
     items.value = result.items;
     total.value = result.total;
     if (page.value > pageCount.value) {
@@ -145,10 +149,10 @@ onBeforeUnmount(clear);
       {{ t('rankingDetail.loadError') }}
       <button class="mm-button" @click="load">{{ t('rankingDetail.retry') }}</button>
     </p>
-    <div v-if="loading && !items.length" class="mm-review-skeleton" aria-hidden="true">
+    <div v-if="loading && !initialized" class="mm-review-skeleton" aria-hidden="true">
       <div v-for="i in 3" :key="i"><i /><span /><b /></div>
     </div>
-    <p v-else-if="!items.length && !error" class="mm-empty">
+    <p v-else-if="initialized && !items.length && !error" class="mm-empty">
       {{ t('catalog.movie.firstReviewHelp') }}
     </p>
     <template v-if="total">

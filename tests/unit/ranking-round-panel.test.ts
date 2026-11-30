@@ -230,3 +230,25 @@ test.each(['draft', 'pending'] as const)(
     expect(w!.findComponent(Own).exists()).toBe(false);
   },
 );
+
+test('background round read keeps disclosed average stable and concealment removes it immediately', async () => {
+  const panel = view(true);
+  await panel.get('button').trigger('click');
+  await flushPromises();
+  const held = Promise.withResolvers<{
+    round_id: string;
+    revealed: boolean;
+    total: bigint;
+    votes: bigint;
+  }>();
+  kit.aggregate.mockReturnValueOnce(held.promise);
+  await panel.setProps({ pollingRevision: 1 });
+  await flushPromises();
+  expect(panel.text()).toContain('9007199254740993 / 5');
+  expect(panel.get('[role=status]').classes()).toContain('mm-sr-only');
+  await panel.setProps({ round: { ...round, revealed: false } });
+  expect(panel.text()).not.toContain('9007199254740993 / 5');
+  held.resolve({ round_id: scope.roundId, revealed: true, total: 8n, votes: 1n });
+  await flushPromises();
+  expect(panel.text()).not.toContain('8 / 1');
+});
