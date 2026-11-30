@@ -15,5 +15,15 @@
   "retry": "Try joining again",
   "accessUnavailable": "You can’t open this collection until access is confirmed.",
   "checkError": "Could not check your collection access. Try checking again.",
-  "membershipLimitReached": "You’ve reached the participation limit of 300 collections. Leave a collection before trying again."
+  "membershipLimitReached": "You’ve reached the participation limit of 300 collections. Leave a collection before trying again.",
+  "approvalIntro": "Request access. The owner must approve before you can open the collection.",
+  "requestAccess": "Request access",
+  "pending": "Your request is pending owner approval.",
+  "invitationOnly": "This collection only accepts invitations.",
+  "checkSession": "Sign in or check access",
+  "signIn": "Sign in in a new tab",
+  "signInHint": "Keep this tab open. After signing in, return and check access. Your private link will not be sent to the sign-in page.",
+  "waitlistFull": "The waiting list is full. Try again later.",
+  "requestUncertain": "Your request could not be confirmed. Check access before sending again.",
+  "pendingPaused": "Your request is preserved, but approvals are currently paused."
 }

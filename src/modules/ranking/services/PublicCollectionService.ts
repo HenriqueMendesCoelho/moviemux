@@ -1,3 +1,5 @@
+import { canonicalShareToken } from './RankingJoinService';
+
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const canonical = new RegExp(`^${uuid}$`);
 export function publicCollectionId(value: unknown): string | null {
@@ -27,15 +29,21 @@ function invalid(): never {
 }
 
 const SAFE_CONTENT_LIMIT = 256 * 1024;
-async function request(id: string, suffix: string, signal?: AbortSignal) {
-  if (!publicCollectionId(id)) throw new PublicCollectionError(404);
-  const response = await fetch(`/api/public/movies/collections/${id}${suffix}`, {
+async function request(id: string, suffix: string, signal?: AbortSignal, token?: string) {
+  if (token !== undefined && (!canonicalShareToken(token) || id !== 'shared'))
+    throw new PublicCollectionError(404);
+  if (token === undefined && id !== '' && !publicCollectionId(id))
+    throw new PublicCollectionError(404);
+  const response = await fetch(`/api/public/movies/collections${id ? '/' + id : ''}${suffix}`, {
     method: 'GET',
     cache: 'no-store',
     credentials: 'omit',
     redirect: 'error',
     referrerPolicy: 'no-referrer',
-    headers: { accept: 'application/json' },
+    headers: {
+      accept: 'application/json',
+      ...(token !== undefined ? { 'X-MovieMux-Share': token } : {}),
+    },
     signal,
   });
   if (response.status !== 200) throw new PublicCollectionError(response.status);
@@ -115,24 +123,88 @@ function parsePage(raw: string, after: string | null): PublicCollectionPage {
   if (next_cursor !== null && (entries.length !== 20 || previous !== next_cursor)) return invalid();
   return { items: entries, next_cursor };
 }
+export interface PublicCollectionDirectory {
+  items: PublicCollectionSummary[];
+  next_cursor: string | null;
+}
+function parseSummary(raw: string, expected?: string): PublicCollectionSummary {
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return invalid();
+  }
+  const value = exact(data, ['ranking_id', 'ranking_name']);
+  if (
+    !publicCollectionId(value.ranking_id) ||
+    (expected && value.ranking_id !== expected) ||
+    !nullableText(value.ranking_name)
+  )
+    return invalid();
+  return { ranking_id: value.ranking_id as string, ranking_name: value.ranking_name };
+}
 export default {
-  async summary(id: string, signal?: AbortSignal): Promise<PublicCollectionSummary> {
-    const raw = await request(id, '', signal);
+  async directory(
+    query = '',
+    after: string | null = null,
+    signal?: AbortSignal,
+  ): Promise<PublicCollectionDirectory> {
+    const needle = query.trim();
+    if (Array.from(needle).length > 100 || (after !== null && !publicCollectionId(after)))
+      return invalid();
+    const params = new URLSearchParams({ limit: '20' });
+    if (needle) params.set('q', needle);
+    if (after) params.set('after', after);
+    const raw = await request('', '?' + params, signal);
     let data: unknown;
     try {
       data = JSON.parse(raw);
     } catch {
       return invalid();
     }
-    const value = exact(data, ['ranking_id', 'ranking_name']);
-    if (value.ranking_id !== id || !nullableText(value.ranking_name)) return invalid();
-    return { ranking_id: id, ranking_name: value.ranking_name };
+    const page = exact(data, ['items', 'next_cursor']);
+    if (
+      !Array.isArray(page.items) ||
+      page.items.length > 20 ||
+      (page.next_cursor !== null && !publicCollectionId(page.next_cursor))
+    )
+      return invalid();
+    let previous = after;
+    const items = page.items.map((value) => {
+      const row = exact(value, ['ranking_id', 'ranking_name']);
+      const id = publicCollectionId(row.ranking_id);
+      if (!id || (previous !== null && id <= previous) || !nullableText(row.ranking_name))
+        return invalid();
+      previous = id;
+      return { ranking_id: id, ranking_name: row.ranking_name };
+    });
+    if (page.next_cursor !== null && (items.length !== 20 || page.next_cursor !== previous))
+      return invalid();
+    return { items, next_cursor: page.next_cursor as string | null };
+  },
+  async sharedSummary(token: string, signal?: AbortSignal): Promise<PublicCollectionSummary> {
+    return parseSummary(await request('shared', '', signal, token));
+  },
+  async sharedEntries(
+    token: string,
+    after: string | null = null,
+    signal?: AbortSignal,
+  ): Promise<PublicCollectionPage> {
+    if (after !== null && !publicCollectionId(after)) return invalid();
+    const query = new URLSearchParams({ limit: '20' });
+    if (after) query.set('after', after);
+    return parsePage(await request('shared', `/entries?${query}`, signal, token), after);
+  },
+  async summary(id: string, signal?: AbortSignal): Promise<PublicCollectionSummary> {
+    if (!publicCollectionId(id)) throw new PublicCollectionError(404);
+    return parseSummary(await request(id, '', signal), id);
   },
   async entries(
     id: string,
     after: string | null = null,
     signal?: AbortSignal,
   ): Promise<PublicCollectionPage> {
+    if (!publicCollectionId(id)) throw new PublicCollectionError(404);
     if (after !== null && !publicCollectionId(after)) return invalid();
     const query = new URLSearchParams({ limit: '20' });
     if (after !== null) query.set('after', after);

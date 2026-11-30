@@ -5,7 +5,17 @@ import { createI18n } from 'vue-i18n';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import en from '../../i18n/locales/en/public-collection.json';
 import pt from '../../i18n/locales/pt-BR/public-collection.json';
-const stubs = vi.hoisted(() => ({ summary: vi.fn(), entries: vi.fn() }));
+import joinEn from '../../i18n/locales/en/ranking-join.json';
+import joinPt from '../../i18n/locales/pt-BR/ranking-join.json';
+vi.mock('~/core/stores/UserStore', () => ({
+  useUserStore: () => ({ user: { generation: '', isLoged: false }, fetchSession: vi.fn() }),
+}));
+const stubs = vi.hoisted(() => ({
+  summary: vi.fn(),
+  entries: vi.fn(),
+  sharedSummary: vi.fn(),
+  sharedEntries: vi.fn(),
+}));
 vi.mock('~/core/i18n/LanguageSelector.vue', () => ({ default: { template: '<span />' } }));
 vi.mock('../../src/modules/ranking/services/PublicCollectionService', async (original) => ({
   ...(await original<
@@ -25,7 +35,10 @@ const locales = (locale: string) =>
   createI18n({
     legacy: false,
     locale,
-    messages: { en: { publicCollection: en }, 'pt-BR': { publicCollection: pt } },
+    messages: {
+      en: { publicCollection: en, rankingJoin: joinEn },
+      'pt-BR': { publicCollection: pt, rankingJoin: joinPt },
+    },
   });
 const view = (id: unknown = rank, language = 'en') => {
   w = mount(View, { props: { rankingId: id }, global: { plugins: [locales(language)] } });
@@ -134,4 +147,31 @@ test('bfcache departure discards displayed values; restored navigation checks fr
   await flushPromises();
   expect(w!.text()).toContain(en.unavailable);
   expect(stubs.summary).toHaveBeenCalledTimes(2);
+});
+
+test('shared view never renders token and rejects stale/rotated token with old contents cleared', async () => {
+  const token = 'A'.repeat(43),
+    rotated = 'E'.repeat(43);
+  stubs.sharedSummary
+    .mockResolvedValueOnce({ ...summary, ranking_name: 'Shared title' })
+    .mockRejectedValueOnce(new PublicCollectionError(404));
+  stubs.sharedEntries.mockResolvedValueOnce({
+    items: [{ ...item, title: 'Shared movie' }],
+    next_cursor: null,
+  });
+  w = mount(View, {
+    props: { shared: true, shareToken: token },
+    global: { plugins: [locales('en')], stubs: {} },
+  });
+  await flushPromises();
+  expect(w.text()).toContain('Shared title');
+  expect(w.text()).toContain('Shared movie');
+  expect(w.html()).not.toContain(token);
+  expect(stubs.summary).not.toHaveBeenCalled();
+  expect(stubs.sharedSummary).toHaveBeenCalledWith(token, expect.any(AbortSignal));
+  await w.setProps({ shareToken: rotated });
+  await flushPromises();
+  expect(w.text()).toContain(en.unavailable);
+  expect(w.text()).not.toContain('Shared title');
+  expect(w.text()).not.toContain('Shared movie');
 });

@@ -23,7 +23,7 @@ const search = ref('');
 const filter = ref('ALL');
 const sort = ref('ACTIVITY');
 const filters = computed(() =>
-  ['ALL', 'OWNED', 'MEMBER', 'PUBLIC', 'PRIVATE', 'ARCHIVED'].map((value) => ({
+  ['ALL', 'OWNED', 'MEMBER', 'PUBLIC', 'PRIVATE', 'UNLISTED', 'ARCHIVED'].map((value) => ({
     value,
     label: t('rankings.directoryFilter.' + value),
   })),
@@ -42,7 +42,7 @@ const visibleItems = computed(() => {
         return false;
       if (filter.value === 'OWNED') return item.owned === true;
       if (filter.value === 'MEMBER') return item.owned === false;
-      if (filter.value === 'PUBLIC' || filter.value === 'PRIVATE')
+      if (['PUBLIC', 'PRIVATE', 'UNLISTED'].includes(filter.value))
         return item.visibility === filter.value;
       if (filter.value === 'ARCHIVED') return item.archived === true;
       return true;
@@ -211,10 +211,12 @@ let epoch = 0;
 let listEpoch = 0;
 let controller: AbortController | undefined;
 const visibilityOptions = computed(() =>
-  ['PRIVATE', 'PUBLIC'].map((value) => ({ value, label: t(`rankings.visibility.${value}`) })),
+  ['PRIVATE', 'UNLISTED', 'PUBLIC'].map((value) => ({
+    value,
+    label: t(`rankings.visibility.${value}`),
+  })),
 );
-// Requests for admission are gated until their lifecycle is ready. Keep reading old APPROVAL records.
-const creatableAdmissions = ['INVITATION', 'OPEN'] as const;
+const creatableAdmissions = ['INVITATION', 'APPROVAL', 'OPEN'] as const;
 function isCreatableAdmission(value: string): value is (typeof creatableAdmissions)[number] {
   return creatableAdmissions.some((admission) => admission === value);
 }
@@ -400,6 +402,9 @@ async function create() {
         <p>{{ t('rankings.subtitle') }}</p>
       </div>
       <div class="mm-ranking-actions">
+        <NuxtLink to="/public/movies/collections" class="mm-button" no-prefetch>
+          <BaseIcon name="search" /> {{ t('rankings.discoverPublic') }}
+        </NuxtLink>
         <button type="button" class="mm-button" @click="invitesModal = true">
           {{ t('rankings.invitations') }}
           <span

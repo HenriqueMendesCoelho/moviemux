@@ -13,5 +13,13 @@
   "mean": "Mean from revealed rounds",
   "exactRatio": "Exact division for revealed rounds: {total} divided by {votes}.",
   "noVotes": "No numeric votes from revealed rounds.",
-  "more": "Load more movies"
+  "more": "Load more movies",
+  "discoverTitle": "Discover public collections",
+  "discoverHint": "Explore collections made public by their owners. Private and unlisted collections never appear here.",
+  "search": "Search public collections",
+  "discoverEmpty": "No public collections found.",
+  "join": "Check admission",
+  "view": "View collection",
+  "back": "My collections",
+  "searchAction": "Search"
 }

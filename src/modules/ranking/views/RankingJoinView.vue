@@ -1,16 +1,27 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
 import BaseContainerMain from '~/core/components/BaseContainerMain.vue';
-import joinOpenRanking, { canonicalJoinId } from '../services/RankingJoinService';
+import joinOpenRanking, {
+  canonicalJoinId,
+  canonicalShareToken,
+  visitorAdmission,
+  requestAdmission,
+  joinSharedRanking,
+  type VisitorAdmission,
+} from '../services/RankingJoinService';
 import catalog from '../services/RankingCatalogService';
 import type { RankingSummary } from '../services/RankingService';
 
-const props = defineProps<{ rankingId: unknown }>();
+const props = defineProps<{ rankingId: unknown; shareToken?: string; embedded?: boolean }>();
 const { t } = useI18n();
 const user = useUserStore();
 const rankingId = computed(() => canonicalJoinId(props.rankingId));
+const share = computed(() => (props.embedded ? canonicalShareToken(props.shareToken) : undefined));
+const admission = ref<VisitorAdmission | null>(null);
+const sessionChecked = ref(false);
+let mounted = false;
 const phase = ref<
   'ready' | 'joining' | 'checking' | 'reconcile' | 'retry' | 'unavailable' | 'joined'
 >('ready');
@@ -23,12 +34,28 @@ function reset() {
   epoch++;
   request?.abort();
   phase.value = 'ready';
+  admission.value = null;
   authorized.value = null;
   feedback.value = '';
   membershipConfirmed = false;
 }
-watch([rankingId, () => user.user.generation, () => user.user.isLoged], reset, { flush: 'sync' });
-onBeforeUnmount(reset);
+watch(
+  [rankingId, share, () => user.user.generation, () => user.user.isLoged],
+  () => {
+    reset();
+    if (mounted && user.user.isLoged && (!props.embedded || sessionChecked.value))
+      void readAdmission();
+  },
+  { flush: 'sync' },
+);
+onMounted(() => {
+  mounted = true;
+  if (!props.embedded && user.user.isLoged) void readAdmission();
+});
+onBeforeUnmount(() => {
+  mounted = false;
+  reset();
+});
 
 function problem(e: unknown) {
   const response = (e as { response?: { status?: number; data?: { data?: { code?: string } } } })
@@ -91,12 +118,95 @@ async function verify(id: string, started: number, readMembership: boolean) {
     feedback.value = membershipConfirmed ? 'accessUnavailable' : 'checkError';
   }
 }
+async function readAdmission(afterWrite = false) {
+  const id = rankingId.value;
+  if (!id || !user.user.isLoged || (props.embedded && !share.value)) return;
+  const started = epoch;
+  phase.value = 'checking';
+  request?.abort();
+  const current = new AbortController();
+  request = current;
+  try {
+    const state = await visitorAdmission(id, current.signal, share.value || undefined);
+    if (started !== epoch || current.signal.aborted) return;
+    admission.value = state;
+    if (state.state === 'MEMBER') {
+      membershipConfirmed = true;
+      await verify(id, started, false);
+    } else if (afterWrite && state.state === 'NONE') {
+      phase.value = 'reconcile';
+      feedback.value = 'requestUncertain';
+    } else {
+      phase.value = 'ready';
+      feedback.value = '';
+    }
+  } catch (error) {
+    if (started !== epoch || current.signal.aborted) return;
+    const { status } = problem(error);
+    admission.value = null;
+    if ([401, 403, 404].includes(status || 0)) unavailable(status);
+    else {
+      phase.value = 'reconcile';
+      feedback.value = 'checkError';
+    }
+  }
+}
+async function checkSession() {
+  if (!props.embedded || phase.value === 'checking' || !share.value) return;
+  phase.value = 'checking';
+  try {
+    await user.fetchSession();
+  } catch {
+    phase.value = 'reconcile';
+    feedback.value = 'checkError';
+    return;
+  }
+  sessionChecked.value = true;
+  if (!mounted) return;
+  if (user.user.isLoged) await readAdmission();
+  else phase.value = 'ready';
+}
+async function requestAccess() {
+  const id = rankingId.value;
+  if (
+    !id ||
+    !user.user.isLoged ||
+    phase.value !== 'ready' ||
+    admission.value?.admission !== 'APPROVAL' ||
+    admission.value.state !== 'NONE'
+  )
+    return;
+  const started = epoch;
+  phase.value = 'joining';
+  feedback.value = '';
+  try {
+    await requestAdmission(id, share.value || undefined);
+  } catch (error) {
+    if (started !== epoch) return;
+    const { status, code } = problem(error);
+    if ([401, 403, 404].includes(status || 0)) {
+      unavailable(status);
+      return;
+    }
+    if (status === 409 && code === 'ranking.waitlist_full') {
+      phase.value = 'ready';
+      feedback.value = 'waitlistFull';
+      return;
+    }
+    phase.value = 'reconcile';
+    feedback.value = 'requestUncertain';
+    return;
+  }
+  if (started === epoch) await readAdmission(true);
+}
 async function join() {
   const id = rankingId.value;
   if (
     !id ||
     !user.user.isLoged ||
     membershipConfirmed ||
+    admission.value?.admission !== 'OPEN' ||
+    admission.value.state === 'MEMBER' ||
     !(phase.value === 'ready' || phase.value === 'retry')
   )
     return;
@@ -104,7 +214,10 @@ async function join() {
   feedback.value = '';
   phase.value = 'joining';
   try {
-    await joinOpenRanking(id);
+    if (props.embedded) {
+      if (!share.value) return;
+      await joinSharedRanking(share.value);
+    } else await joinOpenRanking(id);
   } catch (error) {
     if (started !== epoch) return;
     const { status, code } = problem(error);
@@ -131,22 +244,52 @@ async function join() {
 }
 async function recheck() {
   const id = rankingId.value;
-  if (!id || !user.user.isLoged || phase.value !== 'reconcile') return;
-  await verify(id, epoch, true);
+  if (!id || !user.user.isLoged || !['reconcile', 'ready'].includes(phase.value)) return;
+  if (admission.value?.admission === 'OPEN' && phase.value === 'reconcile' && !props.embedded)
+    await verify(id, epoch, true);
+  else await readAdmission();
 }
 </script>
 <template>
-  <BaseContainerMain>
+  <component :is="embedded ? 'div' : BaseContainerMain">
     <section
       class="mm-join-ranking"
       aria-labelledby="ranking-join-title"
       :aria-busy="phase === 'joining' || phase === 'checking'"
     >
-      <NuxtLink to="/movies/collections" class="mm-contextual-back mm-join-back" no-prefetch
+      <NuxtLink
+        v-if="!embedded"
+        to="/movies/collections"
+        class="mm-contextual-back mm-join-back"
+        no-prefetch
         ><BaseIcon name="chevron-left" />{{ t('rankingJoin.back') }}</NuxtLink
       >
-      <h1 id="ranking-join-title">{{ t('rankingJoin.title') }}</h1>
-      <p v-if="!rankingId" role="alert">{{ t('rankingJoin.unavailable') }}</p>
+      <component :is="embedded ? 'h2' : 'h1'" id="ranking-join-title">{{
+        t('rankingJoin.title')
+      }}</component>
+      <p v-if="!rankingId || (embedded && !share)" role="alert">
+        {{ t('rankingJoin.unavailable') }}
+      </p>
+      <template v-else-if="embedded && (!sessionChecked || !user.user.isLoged)">
+        <p v-if="sessionChecked">{{ t('rankingJoin.signInHint') }}</p>
+        <a
+          v-if="sessionChecked"
+          href="/login"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="mm-button"
+          >{{ t('rankingJoin.signIn') }}</a
+        >
+        <button
+          type="button"
+          class="mm-button mm-button-primary"
+          :disabled="phase === 'checking'"
+          @click="checkSession"
+        >
+          {{ t('rankingJoin.checkSession') }}
+        </button>
+        <p v-if="feedback" role="alert">{{ t(`rankingJoin.${feedback}`) }}</p>
+      </template>
       <template v-else-if="user.user.isLoged">
         <template v-if="authorized">
           <p role="status">
@@ -160,13 +303,43 @@ async function recheck() {
           >
         </template>
         <template v-else>
-          <p v-if="phase === 'ready'">{{ t('rankingJoin.intro') }}</p>
+          <p v-if="phase === 'ready' && admission?.admission === 'OPEN'">
+            {{ t('rankingJoin.intro') }}
+          </p>
+          <p
+            v-if="
+              phase === 'ready' && admission?.admission === 'APPROVAL' && admission.state === 'NONE'
+            "
+          >
+            {{ t('rankingJoin.approvalIntro') }}
+          </p>
+          <p
+            v-if="
+              phase === 'ready' && admission?.state === 'PENDING' && admission.admission !== 'OPEN'
+            "
+            role="status"
+          >
+            {{
+              t(
+                admission.admission === 'INVITATION'
+                  ? 'rankingJoin.pendingPaused'
+                  : 'rankingJoin.pending',
+              )
+            }}
+          </p>
+          <p v-if="phase === 'ready' && admission?.admission === 'INVITATION'">
+            {{ t('rankingJoin.invitationOnly') }}
+          </p>
           <p v-if="phase === 'joining' || phase === 'checking'" role="status">
             {{ t('rankingJoin.working') }}
           </p>
           <p v-if="feedback" role="alert">{{ t(`rankingJoin.${feedback}`) }}</p>
           <button
-            v-if="phase === 'ready' || phase === 'retry'"
+            v-if="
+              (phase === 'ready' || phase === 'retry') &&
+              admission?.admission === 'OPEN' &&
+              admission.state !== 'MEMBER'
+            "
             type="button"
             class="mm-button mm-button-primary"
             @click="join"
@@ -174,18 +347,30 @@ async function recheck() {
             {{ t(phase === 'retry' ? 'rankingJoin.retry' : 'rankingJoin.join') }}
           </button>
           <button
-            v-else-if="phase === 'reconcile'"
+            v-else-if="
+              phase === 'reconcile' || (phase === 'ready' && admission?.state === 'PENDING')
+            "
             type="button"
             class="mm-button"
             @click="recheck"
           >
             {{ t('rankingJoin.check') }}
           </button>
+          <button
+            v-if="
+              phase === 'ready' && admission?.admission === 'APPROVAL' && admission.state === 'NONE'
+            "
+            type="button"
+            class="mm-button mm-button-primary"
+            @click="requestAccess"
+          >
+            {{ t('rankingJoin.requestAccess') }}
+          </button>
         </template>
       </template>
       <p v-else role="status">{{ t('rankingJoin.sessionExpired') }}</p>
     </section>
-  </BaseContainerMain>
+  </component>
 </template>
 <style scoped>
 .mm-join-ranking {
@@ -197,7 +382,8 @@ async function recheck() {
   background: var(--mm-surface);
   overflow-wrap: anywhere;
 }
-.mm-join-ranking h1 {
+.mm-join-ranking h1,
+.mm-join-ranking h2 {
   margin: 0.5rem 0;
 }
 .mm-join-ranking p {

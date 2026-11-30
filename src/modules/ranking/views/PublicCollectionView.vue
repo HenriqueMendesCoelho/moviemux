@@ -9,11 +9,19 @@ import service, {
   type PublicCollectionEntry,
   type PublicCollectionSummary,
 } from '../services/PublicCollectionService';
+import RankingJoinView from './RankingJoinView.vue';
+import { canonicalShareToken } from '../services/RankingJoinService';
 import { formatRatingMean } from '../utils/formatRatingMean';
 
-const props = defineProps<{ rankingId: unknown }>();
+const props = defineProps<{
+  rankingId?: unknown;
+  shareToken?: string | null;
+  shared?: boolean;
+  showJoin?: boolean;
+}>();
 const { t, locale } = useI18n();
 const id = computed(() => publicCollectionId(props.rankingId));
+const token = computed(() => (props.shared ? canonicalShareToken(props.shareToken) : null));
 const summary = ref<PublicCollectionSummary | null>(null),
   entries = ref<PublicCollectionEntry[]>([]);
 const cursor = ref<string | null>(null),
@@ -34,8 +42,9 @@ function clear() {
 }
 async function load(more = false) {
   const rank = id.value;
+  const share = token.value;
   if (!mounted || working.value) return;
-  if (!rank) {
+  if (props.shared ? !share : !rank) {
     feedback.value = 'unavailable';
     return;
   }
@@ -47,10 +56,16 @@ async function load(more = false) {
   feedback.value = '';
   working.value = true;
   try {
-    const current = more ? summary.value : await service.summary(rank, request.signal);
+    const current = more
+      ? summary.value
+      : share
+        ? await service.sharedSummary(share, request.signal)
+        : await service.summary(rank!, request.signal);
     if (started !== epoch) return;
-    if (!current || current.ranking_id !== rank) throw new PublicCollectionError(502);
-    const page = await service.entries(rank, after, request.signal);
+    if (!current || (!share && current.ranking_id !== rank)) throw new PublicCollectionError(502);
+    const page = share
+      ? await service.sharedEntries(share, after, request.signal)
+      : await service.entries(rank!, after, request.signal);
     if (started !== epoch) return;
     summary.value = current;
     entries.value = more ? [...entries.value, ...page.items] : page.items;
@@ -72,7 +87,7 @@ function reload() {
 function onPageShow(event: PageTransitionEvent) {
   if (event.persisted) reload();
 }
-watch(id, reload, { flush: 'sync' });
+watch([id, token], reload, { flush: 'sync' });
 onMounted(() => {
   mounted = true;
   window.addEventListener('pagehide', clear);
@@ -118,6 +133,19 @@ onBeforeUnmount(() => {
       </button>
     </div>
     <template v-if="summary">
+      <RankingJoinView
+        v-if="shared && token"
+        :ranking-id="summary.ranking_id"
+        :share-token="token"
+        embedded
+      />
+      <NuxtLink
+        v-else-if="showJoin"
+        :to="`/movies/collections/${summary.ranking_id}/join`"
+        class="mm-button mm-button-primary"
+        no-prefetch
+        >{{ t('publicCollection.join') }}</NuxtLink
+      >
       <h2>{{ t('publicCollection.movies') }}</h2>
       <p v-if="!entries.length">{{ t('publicCollection.empty') }}</p>
       <ul v-else class="mm-public-collection-list">

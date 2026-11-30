@@ -7,6 +7,9 @@ import en from '../../i18n/locales/en/ranking-join.json';
 import pt from '../../i18n/locales/pt-BR/ranking-join.json';
 const mocks = vi.hoisted(() => ({
   join: vi.fn(),
+  visitorAdmission: vi.fn(),
+  requestAdmission: vi.fn(),
+  joinSharedRanking: vi.fn(),
   summary: vi.fn(),
   access: vi.fn(),
   user: null as { user: { generation: string; isLoged: boolean } } | null,
@@ -17,6 +20,9 @@ vi.mock('../../src/modules/ranking/services/RankingCatalogService', () => ({ def
 vi.mock('../../src/modules/ranking/services/RankingJoinService', async (original) => ({
   ...(await original<typeof import('../../src/modules/ranking/services/RankingJoinService')>()),
   default: mocks.join,
+  visitorAdmission: mocks.visitorAdmission,
+  requestAdmission: mocks.requestAdmission,
+  joinSharedRanking: mocks.joinSharedRanking,
 }));
 import View from '../../src/modules/ranking/views/RankingJoinView.vue';
 const id = 'abcdefab-2222-4222-8222-222222222222',
@@ -55,6 +61,7 @@ function view(rankingId: unknown = id, locale = 'en') {
   return w;
 }
 async function click(name: string) {
+  await flushPromises();
   const btn = w?.findAll('button').find((b) => b.text() === name);
   if (!btn) throw new Error(`Missing ${name}`);
   await btn.trigger('click');
@@ -68,6 +75,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.user = reactive({ user: { generation: 'a', isLoged: true } });
   mocks.join.mockResolvedValue(undefined);
+  mocks.visitorAdmission.mockResolvedValue({ admission: 'OPEN', state: 'NONE' });
+  mocks.requestAdmission.mockResolvedValue(undefined);
   mocks.summary.mockResolvedValue(summary);
   mocks.access.mockResolvedValue({ ranking_id: id, capabilities: ['READ'] });
 });
@@ -75,7 +84,7 @@ afterEach(() => {
   w?.unmount();
   w = undefined;
 });
-test('neutral authenticated view has no pre-join network, IDs/titles, or action unless explicitly clicked', async () => {
+test('authenticated view checks only policy before explicit mutation, with no private title', async () => {
   view(id.toUpperCase());
   await flushPromises();
   expect(w!.text()).toContain(en.join);
@@ -84,6 +93,11 @@ test('neutral authenticated view has no pre-join network, IDs/titles, or action 
   expect(mocks.join).not.toHaveBeenCalled();
   expect(mocks.summary).not.toHaveBeenCalled();
   expect(mocks.access).not.toHaveBeenCalled();
+  expect(mocks.visitorAdmission).toHaveBeenCalledExactlyOnceWith(
+    id,
+    expect.any(AbortSignal),
+    undefined,
+  );
   await click(en.join);
   expect(mocks.join).toHaveBeenCalledExactlyOnceWith(id);
   expect(mocks.summary).toHaveBeenCalledExactlyOnceWith(id, expect.any(AbortSignal));
@@ -97,7 +111,8 @@ test('SSR and invalid UUID render safe strings without membership requests', asy
   app.component('NuxtLink', { template: '<span><slot/></span>' });
   const html = await renderToString(app);
   expect(html).not.toContain(id);
-  expect(html).toContain(en.join);
+  expect(html).toContain(en.title);
+  expect(html).not.toContain(en.join);
   view(['not-id'], 'pt-BR');
   expect(w!.text()).toContain(pt.unavailable);
   expect(w!.find('button').exists()).toBe(false);
@@ -168,6 +183,7 @@ test('repeated click sends once; old session POST cannot fetch summary', async (
   const result = pending<void>();
   mocks.join.mockReturnValueOnce(result.promise);
   view();
+  await flushPromises();
   const btn = w!.get('button');
   const first = btn.trigger('click');
   await btn.trigger('click');
@@ -192,18 +208,58 @@ test('stale scope summary cannot reveal previous ranking', async () => {
   expect((mocks.summary.mock.calls[0]![1] as AbortSignal).aborted).toBe(true);
 });
 
+test.each(['en', 'pt-BR'])(
+  'membership quota is a confirmed denial, not an uncertain join (%s)',
+  async (locale) => {
+    const messages = locale === 'en' ? en : pt;
+    mocks.join.mockRejectedValueOnce({
+      response: { status: 409, data: { data: { code: 'ranking.membership_limit_reached' } } },
+    });
+    view(id, locale);
+    expect(w!.text()).not.toContain(messages.membershipLimitReached);
+    await click(messages.join);
+    expect(w!.text()).toContain(messages.membershipLimitReached);
+    expect(w!.text()).toContain(messages.retry);
+    expect(mocks.access).not.toHaveBeenCalled();
+    expect(mocks.summary).not.toHaveBeenCalled();
+    expect(mocks.join).toHaveBeenCalledTimes(1);
+  },
+);
 
-test.each(['en', 'pt-BR'])('membership quota is a confirmed denial, not an uncertain join (%s)', async (locale) => {
-  const messages = locale === 'en' ? en : pt;
-  mocks.join.mockRejectedValueOnce({
-    response: { status: 409, data: { data: { code: 'ranking.membership_limit_reached' } } },
-  });
-  view(id, locale);
-  expect(w!.text()).not.toContain(messages.membershipLimitReached);
-  await click(messages.join);
-  expect(w!.text()).toContain(messages.membershipLimitReached);
-  expect(w!.text()).toContain(messages.retry);
-  expect(mocks.access).not.toHaveBeenCalled();
+test('approval request is explicit, read back as pending, then approved membership opens collection', async () => {
+  mocks.visitorAdmission
+    .mockResolvedValueOnce({ admission: 'APPROVAL', state: 'NONE' })
+    .mockResolvedValueOnce({ admission: 'APPROVAL', state: 'PENDING' })
+    .mockResolvedValueOnce({ admission: 'APPROVAL', state: 'MEMBER' });
+  view();
+  await flushPromises();
+  expect(w!.text()).toContain(en.requestAccess);
+  expect(mocks.requestAdmission).not.toHaveBeenCalled();
+  await click(en.requestAccess);
+  expect(mocks.requestAdmission).toHaveBeenCalledExactlyOnceWith(id, undefined);
+  expect(w!.text()).toContain(en.pending);
   expect(mocks.summary).not.toHaveBeenCalled();
-  expect(mocks.join).toHaveBeenCalledTimes(1);
+  await click(en.check);
+  expect(w!.text()).toContain(summary.name);
+  expect(mocks.join).not.toHaveBeenCalled();
+});
+test('invite-only and unavailable policy never offer join mutation', async () => {
+  mocks.visitorAdmission.mockResolvedValueOnce({ admission: 'INVITATION', state: 'NONE' });
+  view();
+  await flushPromises();
+  expect(w!.text()).toContain(en.invitationOnly);
+  expect(w!.find('button').exists()).toBe(false);
+  expect(mocks.join).not.toHaveBeenCalled();
+});
+test('uncertain approval write requires fresh read and explicit retry', async () => {
+  mocks.visitorAdmission.mockResolvedValue({ admission: 'APPROVAL', state: 'NONE' });
+  mocks.requestAdmission.mockRejectedValueOnce(new Error('private data'));
+  view();
+  await click(en.requestAccess);
+  expect(w!.text()).toContain(en.requestUncertain);
+  expect(w!.text()).not.toContain('private data');
+  expect(w!.text()).not.toContain(en.requestAccess);
+  await click(en.check);
+  expect(w!.text()).toContain(en.requestAccess);
+  expect(mocks.requestAdmission).toHaveBeenCalledTimes(1);
 });

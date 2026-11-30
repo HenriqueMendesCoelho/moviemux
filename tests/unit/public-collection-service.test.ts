@@ -63,3 +63,35 @@ test.each([
   response(raw);
   await expect(service.entries(rank, rank)).rejects.toMatchObject({ status: 502 });
 });
+
+test('shared summary and entries use only fixed header capability, never a token URL or cookie', async () => {
+  const token = 'A'.repeat(43);
+  response(`{"ranking_name":"Shared","ranking_id":"${rank}"}`);
+  expect(await service.sharedSummary(token)).toEqual({ ranking_id: rank, ranking_name: 'Shared' });
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(
+    '/api/public/movies/collections/shared',
+    expect.objectContaining({
+      credentials: 'omit',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      headers: { accept: 'application/json', 'X-MovieMux-Share': token },
+    }),
+  );
+  await expect(service.sharedSummary(token + '!')).rejects.toMatchObject({ status: 404 });
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+test('directory search/cursor request exposes strictly public minimal names, rejects extra metadata', async () => {
+  response(`{"items":[{"ranking_id":"${rank}","ranking_name":"Public"}],"next_cursor":null}`);
+  expect(await service.directory('  café & cinema  ')).toEqual({
+    items: [{ ranking_id: rank, ranking_name: 'Public' }],
+    next_cursor: null,
+  });
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(
+    '/api/public/movies/collections?limit=20&q=caf%C3%A9+%26+cinema',
+    expect.objectContaining({ credentials: 'omit', cache: 'no-store' }),
+  );
+  response(
+    `{"items":[{"ranking_id":"${rank}","ranking_name":"Public","token":"secret"}],"next_cursor":null}`,
+  );
+  await expect(service.directory()).rejects.toMatchObject({ status: 502 });
+});

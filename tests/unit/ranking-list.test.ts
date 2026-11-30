@@ -184,7 +184,7 @@ test('verified inbox join resets the ranking cursor, supersedes stale pagination
 });
 
 test.each(['en', 'pt-BR'])(
-  'new approval admission is unavailable, while authorized existing collections are still linked (%s)',
+  'approval and unlisted creation are supported, with existing authorized collections linked (%s)',
   async (locale) => {
     const labels = locale === 'en' ? en : pt;
     mocks.list.mockResolvedValue({
@@ -199,24 +199,27 @@ test.each(['en', 'pt-BR'])(
       .find((s) => s.props('label') === labels.admissionLabel);
     expect(selector?.props('options')).toEqual([
       { value: 'INVITATION', label: labels.admission.INVITATION },
+      { value: 'APPROVAL', label: labels.admission.APPROVAL },
       { value: 'OPEN', label: labels.admission.OPEN },
     ]);
     if (!selector) throw new Error('Missing admission control');
     await w.get('#ranking-name').setValue('Keep this draft');
     selector.vm.$emit('update:modelValue', 'APPROVAL');
-    await w.get('form').trigger('submit');
-    await flushPromises();
-    expect(mocks.create).not.toHaveBeenCalled();
-    expect(w.text()).toContain(labels.errors.admissionUnavailable);
-    expect((w.get('#ranking-name').element as HTMLInputElement).value).toBe('Keep this draft');
-    selector.vm.$emit('update:modelValue', 'OPEN');
-    mocks.create.mockResolvedValue({ ...item, admission: 'OPEN' });
+    const visibility = w
+      .findAllComponents(BaseSelect)
+      .find((s) => s.props('label') === labels.visibilityLabel);
+    expect(visibility?.props('options')).toContainEqual({
+      value: 'UNLISTED',
+      label: labels.visibility.UNLISTED,
+    });
+    visibility?.vm.$emit('update:modelValue', 'UNLISTED');
+    mocks.create.mockResolvedValue({ ...item, admission: 'APPROVAL', visibility: 'UNLISTED' });
     await w.get('form').trigger('submit');
     await flushPromises();
     expect(mocks.create).toHaveBeenCalledExactlyOnceWith({
       name: 'Keep this draft',
-      visibility: 'PRIVATE',
-      admission: 'OPEN',
+      visibility: 'UNLISTED',
+      admission: 'APPROVAL',
     });
   },
 );

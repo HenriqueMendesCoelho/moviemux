@@ -13,13 +13,14 @@
   "name": "Nome da coleção",
   "visibilityLabel": "Quem pode ver?",
   "admissionLabel": "Como as pessoas entram?",
-  "visibilityHint": "Visibilidade e entrada são independentes. Leitura pública não dá permissão para alterar uma coleção.",
+  "visibilityHint": "Privada: somente membros. Não listada: quem tem o link vigente. Pública: aparece no MovieMux. A entrada é independente.",
   "created": "Coleção criada. Ela já está na sua lista.",
   "creating": "Criando…",
   "checkList": "Conferir a lista",
   "visibility": {
     "PRIVATE": "Privada",
-    "PUBLIC": "Pública"
+    "PUBLIC": "Pública",
+    "UNLISTED": "Não listada"
   },
   "admission": {
     "INVITATION": "Somente por convite",
@@ -61,7 +62,8 @@
     "MEMBER": "Participo",
     "PUBLIC": "Públicas",
     "PRIVATE": "Privadas",
-    "ARCHIVED": "Arquivadas"
+    "ARCHIVED": "Arquivadas",
+    "UNLISTED": "Não listadas"
   },
   "directorySort": {
     "ACTIVITY": "Última atividade",
@@ -70,5 +72,6 @@
   },
   "switchCollection": "Trocar coleção",
   "pendingInvites": "Convites pendentes: {count}",
-  "archivedQuotaHint": "Coleções arquivadas são somente leitura e continuam contando para seu limite de coleções."
+  "archivedQuotaHint": "Coleções arquivadas são somente leitura e continuam contando para seu limite de coleções.",
+  "discoverPublic": "Descobrir coleções públicas"
 }

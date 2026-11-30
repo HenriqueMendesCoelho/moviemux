@@ -2,7 +2,7 @@ import api from '~/core/http';
 export interface RankingSummary {
   ranking_id: string;
   name: string | null;
-  visibility: 'PUBLIC' | 'PRIVATE';
+  visibility: 'PUBLIC' | 'PRIVATE' | 'UNLISTED';
   admission: 'OPEN' | 'APPROVAL' | 'INVITATION';
   capabilities: string[];
   owned?: boolean;
@@ -30,7 +30,7 @@ export function rankingSummary(value: unknown): RankingSummary {
     typeof v.ranking_id !== 'string' ||
     !rankingIdPattern.test(v.ranking_id) ||
     !(v.name === null || typeof v.name === 'string') ||
-    !['PUBLIC', 'PRIVATE'].includes(String(v.visibility)) ||
+    !['PUBLIC', 'PRIVATE', 'UNLISTED'].includes(String(v.visibility)) ||
     !['OPEN', 'APPROVAL', 'INVITATION'].includes(String(v.admission)) ||
     !Array.isArray(v.capabilities) ||
     !v.capabilities.every((c) => typeof c === 'string')

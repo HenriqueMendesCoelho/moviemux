@@ -13,13 +13,14 @@
   "name": "Collection name",
   "visibilityLabel": "Who can see it?",
   "admissionLabel": "How do people join?",
-  "visibilityHint": "Visibility and joining are separate. Public reading never grants permission to change a collection.",
+  "visibilityHint": "Private: members only. Unlisted: anyone with the current share link. Public: discoverable in MovieMux. Admission is independent.",
   "created": "Collection created. It is now in your list.",
   "creating": "Creating…",
   "checkList": "Check the list",
   "visibility": {
     "PRIVATE": "Private",
-    "PUBLIC": "Public"
+    "PUBLIC": "Public",
+    "UNLISTED": "Unlisted"
   },
   "admission": {
     "INVITATION": "Invitation only",
@@ -61,7 +62,8 @@
     "MEMBER": "Member of",
     "PUBLIC": "Public",
     "PRIVATE": "Private",
-    "ARCHIVED": "Archived"
+    "ARCHIVED": "Archived",
+    "UNLISTED": "Unlisted"
   },
   "directorySort": {
     "ACTIVITY": "Latest activity",
@@ -70,5 +72,6 @@
   },
   "switchCollection": "Switch collection",
   "pendingInvites": "Pending invitations: {count}",
-  "archivedQuotaHint": "Archived collections are read-only and still count toward your collection quota."
+  "archivedQuotaHint": "Archived collections are read-only and still count toward your collection quota.",
+  "discoverPublic": "Discover public collections"
 }

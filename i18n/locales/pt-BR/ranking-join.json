@@ -15,5 +15,15 @@
   "retry": "Tentar entrar novamente",
   "accessUnavailable": "Você só pode abrir esta coleção depois que o acesso for confirmado.",
   "checkError": "Não foi possível consultar seu acesso à coleção. Tente consultar novamente.",
-  "membershipLimitReached": "Você atingiu o limite de participação de 300 coleções. Saia de uma coleção antes de tentar novamente."
+  "membershipLimitReached": "Você atingiu o limite de participação de 300 coleções. Saia de uma coleção antes de tentar novamente.",
+  "approvalIntro": "Solicite acesso. O proprietário precisa aprovar antes que você possa abrir a coleção.",
+  "requestAccess": "Solicitar acesso",
+  "pending": "Sua solicitação aguarda a aprovação do proprietário.",
+  "invitationOnly": "Esta coleção só aceita entrada por convite.",
+  "checkSession": "Entrar ou verificar acesso",
+  "signIn": "Entrar em outra aba",
+  "signInHint": "Mantenha esta aba aberta. Depois de entrar, volte e consulte o acesso. Seu link privado não será enviado à página de login.",
+  "waitlistFull": "A fila de espera está cheia. Tente novamente mais tarde.",
+  "requestUncertain": "Não foi possível confirmar sua solicitação. Consulte o acesso antes de enviar novamente.",
+  "pendingPaused": "Sua solicitação foi preservada, mas as aprovações estão pausadas."
 }
