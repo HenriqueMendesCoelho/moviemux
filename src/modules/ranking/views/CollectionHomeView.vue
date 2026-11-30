@@ -171,7 +171,7 @@ async function pollVisibleLibrary() {
     !user.user.isLoged ||
     document.visibilityState !== 'visible'
   )
-    return;
+    return false;
   const scope = generation,
     previousRequest = request;
   const req = new AbortController();

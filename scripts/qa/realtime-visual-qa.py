@@ -75,7 +75,8 @@ try:
                 mean.scroll_into_view_if_needed()
                 capture(page,locale,theme,width,'film-realtime')
                 stage='film-reconnect'
-                page.wait_for_timeout(1300);before=count()
+                # Deliberately reconnect inside the existing 2s focus coalesce window.
+                page.wait_for_timeout(300);before=count()
                 update(7);request(SOCKET+'/qa/reconnect',{'collection_id':RANK})
                 wait_subscription(page,before,'film-reconnect-subscription')
                 expect(mean).to_contain_text('8,7' if locale=='pt-BR' else '8.7',timeout=10000)

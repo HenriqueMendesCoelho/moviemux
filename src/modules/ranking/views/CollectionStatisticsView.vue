@@ -67,9 +67,13 @@ const charts = computed(() =>
     : undefined,
 );
 const personal = computed(() => data.value?.personal);
-async function refresh(background = false) {
-  if (!user.user.isLoged || loading.value || (background && Date.now() - lastRefreshAt < 1_000))
-    return;
+async function refresh(background = false, realtime = false) {
+  if (
+    !user.user.isLoged ||
+    loading.value ||
+    (background && !realtime && Date.now() - lastRefreshAt < 1_000)
+  )
+    return false;
   lastRefreshAt = Date.now();
   const scope = generation;
   request?.abort();
@@ -129,7 +133,7 @@ function pollVisible() {
 }
 useCollectionRealtime(
   computed(() => (data.value ? props.rankingId : null)),
-  pollVisible,
+  () => refresh(true, true),
 );
 onMounted(() => {
   mounted = true;
