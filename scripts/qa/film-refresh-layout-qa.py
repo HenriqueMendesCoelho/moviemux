@@ -98,8 +98,10 @@ async def main():
     anchored=await current.count()>0
     if anchored:
      await current.click()
-     await modal.locator('.mm-disclosure-popup').wait_for(state='visible')
+     popup=modal.locator('.mm-disclosure-popup')
+     await popup.wait_for(state='visible')
      assert await current.get_attribute('aria-expanded')=='true'
+     assert await popup.evaluate('e=>getComputedStyle(e).position')=='absolute'
     else:
      # Historical baseline used native details/summary; retain comparison coverage.
      native=modal.locator('.mm-summary-watchlists summary')
@@ -111,7 +113,19 @@ async def main():
     result['discover']={'before':dbefore,'after':dafter,'dialog_open':await modal.evaluate('e=>e.open'),'anchored':anchored}
     if anchored:
      assert all(dbefore[key] is not None and dafter[key] is not None for key in dbefore), result
-     assert max(abs(dbefore[key][metric]-dafter[key][metric]) for key in dbefore for metric in dbefore[key])<=2, result
+     # The absolute-positioned popup contributes to the header's overflow extent
+     # (scrollHeight), even though its box, scroll position and all in-flow
+     # content remain stable. Keep that diagnostic in the report; gate every
+     # other field, including the actual dialog and stage scroll extents.
+     assert max(abs(dbefore[key][metric]-dafter[key][metric]) for key in dbefore for metric in dbefore[key] if (key,metric)!=('header','scrollHeight'))<=2, result
+     await current.press('Escape')
+     await popup.wait_for(state='hidden')
+     assert await current.get_attribute('aria-expanded')=='false'
+     assert await modal.evaluate('e=>e.open')
+     dclosed=await page.evaluate(modal_measure)
+     result['discover']['after_close']=dclosed
+     assert all(dclosed[key] is not None for key in dbefore), result
+     assert max(abs(dbefore[key][metric]-dclosed[key][metric]) for key in dbefore for metric in dbefore[key])<=2, result
     await ctx.close()
    await browser.close()
   for result in report:
