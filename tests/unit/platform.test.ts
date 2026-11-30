@@ -141,6 +141,7 @@ describe('migration contracts', () => {
         'profile',
         'progression',
         'ranking',
+        'tv',
       ].sort(),
     );
   });

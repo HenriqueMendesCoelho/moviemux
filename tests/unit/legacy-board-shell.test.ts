@@ -12,8 +12,8 @@ vi.stubGlobal('useRoute', () => ({ path: '/movies/collections' }));
 afterEach(() => vi.stubGlobal('useRuntimeConfig', useRuntimeConfig));
 
 test.each([
-  ['pt-BR', pt, ['Coleções', 'Descobrir']],
-  ['en', en, ['Collections', 'Discover']],
+  ['pt-BR', pt, ['Coleções', 'Descobrir', 'Coleções de séries']],
+  ['en', en, ['Collections', 'Discover', 'TV collections']],
 ] as const)(
   'retains shared links and locales in %s, retired links only when off',
   (locale, messages, labels) => {
@@ -31,6 +31,7 @@ test.each([
         });
         const names = wrapper.findAll('a').map((node) => node.attributes('data-route'));
         expect(names).toEqual([
+          'tv-collections',
           'collection-start',
           ...(!active ? ['home'] : []),
           'movie-discover',
@@ -40,6 +41,7 @@ test.each([
         ]);
         expect(wrapper.get('[data-route="collection-start"]').text()).toBe(labels[0]);
         expect(wrapper.get('[data-route="movie-discover"]').text()).toBe(labels[1]);
+        expect(wrapper.get('[data-route="tv-collections"]').text()).toBe(labels[2]);
         wrapper.unmount();
       }
     }
