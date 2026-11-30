@@ -254,13 +254,23 @@ try:
 
                 # Real forced colors accessibility fallback, without screenshot-only assumptions.
                 page.emulate_media(forced_colors="active")
+                assert page.evaluate("matchMedia('(forced-colors: active)').matches")
                 page.locator(".mm-switcher").click()
                 dialog=page.locator("dialog.mm-modal[open]")
                 expect(dialog).to_be_visible()
+                settle(page)
                 result=properties(dialog)
                 assert result["alpha"]==1 and result["blur"] in ("none",""),result
                 report.append({"theme":theme,"width":width,"surface":"forced-colors",**result})
                 close(page,dialog)
+                page.locator(".mm-browse-toolbar .mm-select-trigger").first.click()
+                forced_panel=page.locator(".mm-select-panel")
+                expect(forced_panel).to_be_visible()
+                settle(page)
+                forced_properties=properties(forced_panel)
+                assert forced_properties["alpha"]==1 and forced_properties["blur"] in ("none",""),forced_properties
+                report.append({"theme":theme,"width":width,"surface":"forced-colors-select",**forced_properties})
+                page.keyboard.press("Escape")
                 assert not page_errors,page_errors
             except Exception:
                 page.screenshot(path=str(OUT/f"{theme}-{width}-failure.png"),full_page=True)

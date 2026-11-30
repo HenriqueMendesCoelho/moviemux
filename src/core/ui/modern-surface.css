@@ -323,19 +323,19 @@ textarea {
   .mm-popup-surface,
   .mm-popup-surface.mm-popup-strong,
   .mm-search-suggestions-glass::before {
-    background: var(--mm-overlay-bg);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    background: var(--mm-overlay-bg) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
 }
 @media (forced-colors: active) {
   .mm-popup-surface,
   .mm-popup-surface.mm-popup-strong {
-    background: Canvas;
+    background: Canvas !important;
     color: CanvasText;
     border-color: CanvasText;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
     box-shadow: none;
   }
 }

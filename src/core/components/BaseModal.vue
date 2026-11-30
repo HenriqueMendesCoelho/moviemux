@@ -125,24 +125,24 @@ defineExpose({ close });
 @media (prefers-reduced-transparency: reduce) {
   .mm-modal-glass,
   .mm-modal-glass.mm-modal-strong {
-    background: var(--mm-overlay-bg);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    background: var(--mm-overlay-bg) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
   .mm-modal-glass::backdrop {
-    backdrop-filter: none;
+    backdrop-filter: none !important;
   }
 }
 @media (forced-colors: active) {
   .mm-modal-glass,
   .mm-modal-glass.mm-modal-strong {
-    background: Canvas;
+    background: Canvas !important;
     color: CanvasText;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
   .mm-modal::backdrop {
-    backdrop-filter: none;
+    backdrop-filter: none !important;
   }
 }
 .mm-modal-wide {
