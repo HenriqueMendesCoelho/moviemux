@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import en from '../../i18n/locales/en';
 import pt from '../../i18n/locales/pt-BR';
 import View from '../../src/modules/ranking/views/RankingRatingBatchCopyView.vue';
+import { safeReturnPath } from '../../src/modules/login/utils/AccountUtils';
 
 const kit = vi.hoisted(() => ({
   list: vi.fn(),
@@ -179,4 +180,11 @@ test('scope change discards prepared private state before write', async () => {
   expect(view.text()).not.toContain('Confirm copy');
   expect(kit.batchApply).not.toHaveBeenCalled();
   expect(view.html()).not.toContain(token);
+});
+
+test('the scoped return after login preserves only a canonical batch-copy path', () => {
+  const id = 'ABCDEFAB-2222-4222-8222-222222222222';
+  expect(safeReturnPath('/movies/collections/' + id + '/rating-copy?discard=1#discard')).toBe(
+    '/movies/collections/' + id.toLowerCase() + '/rating-copy',
+  );
 });
