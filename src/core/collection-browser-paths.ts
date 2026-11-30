@@ -17,7 +17,7 @@ export function legacyCollectionDestination(pathname: string): string | undefine
 }
 
 const canonicalPrivate = new RegExp(
-  `^${COLLECTIONS_PATH}/(${uuid})(/(?:join|settings|add|statistics|edit/${uuid}|films/${uuid}))?/?$`,
+  `^${COLLECTIONS_PATH}/(${uuid})(/(?:join|settings|add|statistics|rating-copy|edit/${uuid}|films/${uuid}))?/?$`,
 );
 
 export function collectionSignInReturnPath(pathname: string): string | undefined {
