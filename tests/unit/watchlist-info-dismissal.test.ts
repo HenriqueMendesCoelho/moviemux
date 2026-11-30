@@ -3,6 +3,11 @@ import { mount, type VueWrapper } from '@vue/test-utils';
 import Info from 'src/modules/movie-watchlist/components/MovieWatchlistTooltipInfo.vue';
 import type { WatchlistType } from 'src/core/types/movie-watchlist/WatchlistType';
 
+const auth = vi.hoisted(() => ({ user: { isLoged: false, id: 'owner' } }));
+vi.mock('~/core/stores/UserStore', () => ({ useUserStore: () => auth }));
+vi.mock('~/modules/progression/components/SelfIdentityBadges.vue', () => ({
+  default: { template: '<span class="self-badge-stub" />' },
+}));
 const watchlist: WatchlistType = {
   id: 'test-list',
   name: 'My list',
@@ -160,4 +165,15 @@ test('information popup clamps to the mobile viewport instead of overflowing to 
     if (descriptor) Object.defineProperty(window, 'visualViewport', descriptor);
     else Reflect.deleteProperty(window, 'visualViewport');
   }
+});
+
+test('only the authenticated matching owner sees their own earned badges', () => {
+  auth.user.isLoged = false;
+  expect(setup().find('.self-badge-stub').exists()).toBe(false);
+  auth.user.isLoged = true;
+  auth.user.id = 'unrelated';
+  expect(setup().find('.self-badge-stub').exists()).toBe(false);
+  auth.user.id = 'owner';
+  expect(setup().find('.self-badge-stub').exists()).toBe(true);
+  auth.user.isLoged = false;
 });

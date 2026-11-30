@@ -64,6 +64,7 @@ jobs:
           - overlays
           - progression
           - identity-badges
+          - mystery-badges
           - private-tv
           - rating-copy
           - realtime
@@ -107,6 +108,11 @@ jobs:
               QA_PROGRESSION_LEVEL=1001 QA_PROGRESSION_OUT=qa-artifacts/progression-1001 python scripts/qa/progression-visual-qa.py
               ;;
             identity-badges) python scripts/qa/identity-badge-visual-qa.py ;;
+            mystery-badges)
+              QA_PROGRESSION_LEVEL=1 QA_MYSTERY_OUT=qa-artifacts/mystery-level1 python scripts/qa/mystery-badge-visual-qa.py
+              QA_PROGRESSION_LEVEL=93 QA_MYSTERY_OUT=qa-artifacts/mystery-level93 python scripts/qa/mystery-badge-visual-qa.py
+              QA_PROGRESSION_LEVEL=1001 QA_MYSTERY_OUT=qa-artifacts/mystery-level1001 python scripts/qa/mystery-badge-visual-qa.py
+              ;;
             private-tv) python scripts/qa/tv-visual-qa.py ;;
             rating-copy) python scripts/qa/rating-batch-visual-qa.py ;;
             realtime) python scripts/qa/realtime-visual-qa.py ;;
