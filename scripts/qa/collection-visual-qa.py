@@ -172,7 +172,12 @@ def open_page(page, path, target):
     assert response is not None and response.ok, f"{path}: {response.status if response else 'no response'}"
     expect(page.locator(target).first).to_be_visible(timeout=10000)
     if path.endswith("/settings"):
-        expect(page.locator(".mm-settings-tabs button")).to_have_count(4)
+        tabs = page.locator(".mm-settings-tabs button")
+        expect(tabs).to_have_count(5)
+        assert tabs.evaluate_all("els => els.map(el => el.getAttribute('aria-controls'))") == [
+            "collection-settings-general", "collection-settings-members",
+            "collection-settings-admission", "collection-settings-integrations", "collection-settings-recovery",
+        ]
         expect(page.locator("#collection-name")).to_have_value("Cinema da galera")
     if "/films/" in path:
         expect(page.locator(".mm-rating-table tbody tr").first).to_be_visible()
@@ -525,6 +530,12 @@ try:
                     page.set_default_navigation_timeout(18000)
                     print(f"QA {locale}/{theme}/{width}", flush=True)
                     start_errors = len(errors)
+                    http_failures = []
+                    def observe_response(response):
+                        parsed = urlparse(response.url)
+                        if f"{parsed.scheme}://{parsed.netloc}" == ORIGIN and response.status >= 400:
+                            http_failures.append({"path": parsed.path, "method": response.request.method, "status": response.status})
+                    page.on("response", observe_response)
                     page.on("pageerror", lambda e: errors.append(str(e)))
                     page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
                     try:
@@ -798,6 +809,8 @@ try:
                     finally:
                         if len(errors) > start_errors:
                             results.append({"locale": locale, "theme": theme, "width": width, "console_errors": errors[start_errors:]})
+                        if http_failures:
+                            results.append({"locale": locale, "theme": theme, "width": width, "http_failures": http_failures})
                         context.close()
         browser.close()
 finally:
