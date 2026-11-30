@@ -120,3 +120,44 @@ test('registers once while open, removes on native close, and cleans up after re
     for (const args of added) expect(remove.mock.calls).toContainEqual(args);
   }
 });
+
+test('information popup clamps to the mobile viewport instead of overflowing to the right', async () => {
+  const wrapper = setup();
+  const details = wrapper.get('details').element;
+  const panel = wrapper.get<HTMLElement>('dl').element;
+  vi.spyOn(details, 'getBoundingClientRect').mockReturnValue({
+    x: 181,
+    y: 240,
+    left: 181,
+    right: 330,
+    top: 240,
+    bottom: 284,
+    width: 149,
+    height: 44,
+    toJSON: () => ({}),
+  });
+  Object.defineProperty(panel, 'offsetWidth', { configurable: true, value: 300 });
+  Object.defineProperty(panel, 'offsetHeight', { configurable: true, value: 145 });
+  const descriptor = Object.getOwnPropertyDescriptor(window, 'visualViewport');
+  Object.defineProperty(window, 'visualViewport', {
+    configurable: true,
+    value: {
+      offsetLeft: 0,
+      offsetTop: 0,
+      width: 390,
+      height: 844,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    },
+  });
+  try {
+    await setOpen(wrapper);
+    expect(panel.style.left).toBe('-103px');
+    expect(181 + Number.parseFloat(panel.style.left) + panel.offsetWidth).toBe(378);
+    expect(panel.classList.contains('mm-list-info-above')).toBe(false);
+    await setOpen(wrapper, false);
+  } finally {
+    if (descriptor) Object.defineProperty(window, 'visualViewport', descriptor);
+    else Reflect.deleteProperty(window, 'visualViewport');
+  }
+});
