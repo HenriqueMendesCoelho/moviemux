@@ -562,6 +562,17 @@ try:
                                 response = page.goto(ORIGIN + path, wait_until="domcontentloaded")
                                 assert response and response.ok
                                 expect(page.locator(target).first).to_be_visible()
+                                if suffix == "discover":
+                                    summary = page.locator("dialog.mm-summary-dialog")
+                                    expect(summary).to_be_visible()
+                                    glass = summary.evaluate("""el => {
+                                      const s = getComputedStyle(el), backdrop = getComputedStyle(el, '::backdrop');
+                                      return { surface: s.backgroundColor, filter: s.backdropFilter, opacity:s.opacity, scrim:backdrop.backgroundColor };
+                                    }""")
+                                    assert glass["filter"].startswith("blur(24px)") and glass["opacity"] == "1", glass
+                                    assert glass["surface"].startswith("rgba(") and 0.70 < float(glass["surface"].rsplit(",",1)[1].strip(" )")) < 0.82, glass
+                                    assert glass["scrim"].startswith("rgba(") and float(glass["scrim"].rsplit(",",1)[1].strip(" )")) < 0.5, glass
+                                    screenshot(page, locale, theme, width, "cast-discover-glass")
                                 cast = page.locator(".mm-film-cast").first
                                 expect(cast.locator(".mm-cast-preview-grid figure")).to_have_count(6)
                                 expect(cast.get_by_text("Pessoa fictícia 1", exact=True)).to_be_visible()
