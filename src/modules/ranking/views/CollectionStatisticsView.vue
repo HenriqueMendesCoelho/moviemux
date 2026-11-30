@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
+import { useCollectionRealtime } from '../composables/useCollectionRealtime';
 import BaseContainerMain from '~/core/components/BaseContainerMain.vue';
 import BaseIcon from '~/core/components/BaseIcon.vue';
 import BaseSkeleton from '~/core/components/BaseSkeleton.vue';
@@ -24,6 +25,8 @@ const href = computed(() => '/movies/collections/' + props.rankingId);
 let request: AbortController | undefined;
 let generation = 0;
 let mounted = false;
+let pollTimer: ReturnType<typeof setInterval> | undefined;
+let lastRefreshAt = 0;
 const cards = computed(() =>
   data.value
     ? [
@@ -64,14 +67,16 @@ const charts = computed(() =>
     : undefined,
 );
 const personal = computed(() => data.value?.personal);
-async function refresh() {
-  if (!user.user.isLoged || loading.value) return;
+async function refresh(background = false) {
+  if (!user.user.isLoged || loading.value || (background && Date.now() - lastRefreshAt < 1_000))
+    return;
+  lastRefreshAt = Date.now();
   const scope = generation;
   request?.abort();
   const req = new AbortController();
   request = req;
   loading.value = true;
-  error.value = false;
+  if (!background) error.value = false;
   try {
     const [summary, result] = await Promise.all([
       catalog.summary(props.rankingId, req.signal),
@@ -85,6 +90,7 @@ async function refresh() {
     }
     name.value = summary.name ?? '';
     data.value = result;
+    error.value = false;
   } catch (err) {
     if (scope === generation && !req.signal.aborted) {
       const status = (err as { response?: { status?: number } })?.response?.status;
@@ -92,14 +98,18 @@ async function refresh() {
         data.value = undefined;
         name.value = '';
       }
-      error.value = true;
+      if (!background || !data.value) error.value = true;
     }
   } finally {
-    if (scope === generation && !req.signal.aborted) loading.value = false;
+    if (scope === generation && !req.signal.aborted) {
+      loading.value = false;
+      lastRefreshAt = Date.now();
+    }
   }
 }
 function clear() {
   generation++;
+  lastRefreshAt = 0;
   request?.abort();
   data.value = undefined;
   name.value = '';
@@ -114,12 +124,25 @@ watch(
   },
   { flush: 'sync' },
 );
+function pollVisible() {
+  if (mounted && document.visibilityState === 'visible') return refresh(true);
+}
+useCollectionRealtime(
+  computed(() => (data.value ? props.rankingId : null)),
+  pollVisible,
+);
 onMounted(() => {
   mounted = true;
   void refresh();
+  pollTimer = setInterval(pollVisible, 30_000);
+  window.addEventListener('focus', pollVisible);
+  document.addEventListener('visibilitychange', pollVisible);
 });
 onBeforeUnmount(() => {
   mounted = false;
+  clearInterval(pollTimer);
+  window.removeEventListener('focus', pollVisible);
+  document.removeEventListener('visibilitychange', pollVisible);
   clear();
 });
 </script>
@@ -134,7 +157,7 @@ onBeforeUnmount(() => {
         <h1>{{ t('library.statistics') }}</h1>
         <p class="mm-muted">{{ t('collectionStatistics.caption') }}</p>
       </div>
-      <button class="mm-button" :disabled="loading" @click="refresh">
+      <button class="mm-button" :disabled="loading" @click="refresh()">
         {{ loading ? t('library.refreshing') : t('library.refresh') }}
       </button>
     </header>

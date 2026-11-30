@@ -123,7 +123,7 @@ const upstream = new Server(socketHttp, { path: '/ws' });
 const upstreamPort = await listen(socketHttp);
 const seenTokens: string[] = [];
 let forbiddenRelays = 0;
-for (const namespace of ['/movie/all', '/movie/note']) {
+for (const namespace of ['/movie/all', '/movie/note', '/collections']) {
   const channel = upstream.of(namespace);
   channel.use((socket, next) => {
     const token = socket.handshake.auth.token as string;
@@ -137,6 +137,32 @@ for (const namespace of ['/movie/all', '/movie/note']) {
     else next();
   });
   channel.on('connection', (socket) => {
+    if (namespace === '/collections') {
+      socket.on(
+        'collection:subscribe',
+        ({ collection_id }: { collection_id: string }, ack: (result: { ok: boolean }) => void) => {
+          const actor = tokens.get(socket.handshake.auth.token as string)?.name;
+          const permitted = actor?.startsWith('a') ? roomA : roomB;
+          if (socket.data.collection) void socket.leave(socket.data.collection);
+          socket.data.collection = undefined;
+          if (collection_id !== permitted) {
+            ack({ ok: false });
+            return;
+          }
+          socket.data.collection = collection_id;
+          void socket.join(collection_id);
+          ack({ ok: true });
+        },
+      );
+      socket.on(
+        'collection:unsubscribe',
+        (_value: unknown, ack?: (result: { ok: boolean }) => void) => {
+          if (socket.data.collection) void socket.leave(socket.data.collection);
+          socket.data.collection = undefined;
+          ack?.({ ok: true });
+        },
+      );
+    }
     socket.on('join-room', ({ room }: { room: string }) => {
       void socket.join(room);
     });
@@ -344,7 +370,52 @@ try {
     .emit('update-note', { movie: roomA, event: 'update-note', content: { note: 0 } });
   assert.equal((await restored).content.note, 0);
   checks.push('Upstream reconnect signals fail-closed state and rejoins once');
-  const ended = [event(sa, 'bridge:session-ended'), event(polling, 'bridge:session-ended')];
+  const ca = await connected(client(a, '/collections'));
+  const cb = await connected(client(b, '/collections'));
+  assert.deepEqual(
+    await ca.timeout(3000).emitWithAck('collection:subscribe', { collection_id: roomA }),
+    { ok: true },
+  );
+  assert.deepEqual(
+    await cb.timeout(3000).emitWithAck('collection:subscribe', { collection_id: roomB }),
+    { ok: true },
+  );
+  let unrelatedCollectionEvents = 0;
+  cb.on('collection:invalidate', () => {
+    unrelatedCollectionEvents++;
+  });
+  const invalidation = event(ca, 'collection:invalidate');
+  upstream.of('/collections').to(roomA).emit('collection:invalidate', { collection_id: roomA });
+  assert.deepEqual(await invalidation, { collection_id: roomA });
+  await pause(100);
+  assert.equal(unrelatedCollectionEvents, 0);
+  checks.push(
+    'Collection scope delivers identifier-only invalidation to the acknowledged collection',
+  );
+  assert.deepEqual(await ca.timeout(3000).emitWithAck('collection:unsubscribe', {}), { ok: true });
+  assert.deepEqual(
+    await ca.timeout(3000).emitWithAck('collection:subscribe', { collection_id: roomA }),
+    { ok: true },
+  );
+  const upstreamCollectionA = [...upstream.of('/collections').sockets.values()].find(
+    (socket) => tokens.get(socket.handshake.auth.token as string)?.name === 'a@fixture.test',
+  );
+  assert.ok(upstreamCollectionA);
+  const collectionLost = event<{ connected: boolean }>(ca, 'bridge:upstream');
+  upstreamCollectionA.conn.close();
+  assert.equal((await collectionLost).connected, false);
+  assert.equal((await event<{ connected: boolean }>(ca, 'bridge:upstream', 10000)).connected, true);
+  const collectionRestored = event(ca, 'collection:invalidate');
+  upstream.of('/collections').to(roomA).emit('collection:invalidate', { collection_id: roomA });
+  assert.deepEqual(await collectionRestored, { collection_id: roomA });
+  checks.push(
+    'Collection reconnect reauthorizes current scope before resuming identifier invalidations',
+  );
+  const ended = [
+    event(sa, 'bridge:session-ended'),
+    event(polling, 'bridge:session-ended'),
+    event(ca, 'bridge:session-ended'),
+  ];
   const logout = await fetch(`${base}/api/logout`, {
     method: 'POST',
     headers: { Origin: base, Cookie: a.cookie, 'x-csrf-token': a.csrfToken },
@@ -355,6 +426,8 @@ try {
   assert.equal(sa.connected, false);
   assert.equal(polling.connected, false);
   assert.equal(sb.connected, true);
+  assert.equal(ca.connected, false);
+  assert.equal(cb.connected, true);
   checks.push('Logout closes all matching namespaces, preserving another session');
   const replay = client(a),
     rejected = event(replay, 'connect_error');

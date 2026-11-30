@@ -4,6 +4,7 @@ import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router';
 import { useRuntimeConfig } from '#imports';
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
+import { useCollectionRealtime } from '../composables/useCollectionRealtime';
 import BaseContainerMain from '~/core/components/BaseContainerMain.vue';
 import BaseIcon from '~/core/components/BaseIcon.vue';
 import BaseContextMenu from '~/core/components/BaseContextMenu.vue';
@@ -661,6 +662,10 @@ watch(
   {
     flush: 'sync',
   },
+);
+useCollectionRealtime(
+  computed(() => (props.entryId && selected.value && directDetail.value ? props.rankingId : null)),
+  () => refreshFilm(true),
 );
 function pollVisible() {
   if (
