@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AccountIdentityBadges from '~/modules/progression/components/AccountIdentityBadges.vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
@@ -195,6 +196,10 @@ onBeforeUnmount(clear);
                 <div class="mm-review-identity">
                   <div class="mm-review-name">
                     {{ label(rating) }}
+                    <AccountIdentityBadges
+                      v-if="rating.display_name && !rating.deleted"
+                      :badge="rating.progression_badge"
+                    />
                     <span v-if="rating.own" class="mm-person-label">{{
                       t('catalog.movie.you')
                     }}</span>

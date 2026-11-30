@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 const port = Number(process.env.QA_API_PORT || 3001);
 const origin = `http://127.0.0.1:${port}`;
 const now = new Date().toISOString();
-const qaProgressLevel = Math.max(1, Number(process.env.QA_PROGRESSION_LEVEL) || 93);
+let qaProgressLevel = Math.max(1, Number(process.env.QA_PROGRESSION_LEVEL) || 93);
 const qaProgressMilestones = [
   10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000,
 ];
@@ -14,6 +14,14 @@ const qaLegacy = new Map<string, boolean>([
   [qaProgressOther, false],
 ]);
 let qaNavigationCount = 0;
+const qaCelebration = process.env.QA_BADGE_CELEBRATION === 'true';
+let qaAcknowledgedLevel: number | null = null;
+let qaAcknowledgedLegacy = false;
+let qaAckCount = 0;
+let qaFailAck = false;
+const identityBadges = process.env.QA_IDENTITY_BADGES === 'true';
+const badgeFixture = (highest_level_badge: number | null, legacy_badge: boolean) =>
+  identityBadges ? { progression_badge: { highest_level_badge, legacy_badge } } : {};
 const fixtureCount = Math.max(8, Math.min(120, Number(process.env.QA_MOVIE_COUNT) || 8));
 const dashboardScenario = process.env.QA_DASHBOARD_SCENARIO || '';
 const profileDelay = Math.max(0, Math.min(5000, Number(process.env.QA_PROFILE_DELAY_MS) || 0));
@@ -219,6 +227,7 @@ function resetMembershipFixture() {
   waiting.set('alex@ssr.test', {
     request_id: qaId(8100),
     display_name: 'Alex · demonstração',
+    ...badgeFixture(90, true),
     requested_at: now,
   });
 }
@@ -451,6 +460,7 @@ const server = createServer(async (req, res) => {
             waiting.set(actor, {
               request_id: qaId(8110 + waiting.size),
               display_name: 'Visitante · demonstração',
+              ...badgeFixture(20, false),
               requested_at: now,
             });
           return respond(202);
@@ -538,9 +548,46 @@ const server = createServer(async (req, res) => {
   }
   let data: unknown = {};
   if (path === '/qa/progression-metrics') {
-    data = { navigation_count: qaNavigationCount };
-  } else if (path === '/progression/me' || path === '/progression/me/navigation') {
+    data = {
+      navigation_count: qaNavigationCount,
+      ...(qaCelebration ? {
+        acknowledgement_count: qaAckCount,
+        acknowledged_level_badge: qaAcknowledgedLevel,
+        acknowledged_legacy_badge: qaAcknowledgedLegacy,
+      } : {}),
+    };
+  } else if (qaCelebration && path === '/qa/badge-celebration-state' && req.method === 'POST') {
+    if (typeof body.level === 'number' && Number.isSafeInteger(body.level) && body.level >= 1)
+      qaProgressLevel = body.level;
+    if (typeof body.legacy === 'boolean') qaLegacy.set(qaProgressAccount, body.legacy);
+    if (body.reset === true) {
+      qaAcknowledgedLevel = null;
+      qaAcknowledgedLegacy = false;
+      qaAckCount = 0;
+    }
+    if (typeof body.fail_ack === 'boolean') qaFailAck = body.fail_ack;
+    res.statusCode = 204;
+    res.end();
+    return;
+  } else if (path === '/progression/me' || path === '/progression/me/navigation' ||
+      (qaCelebration && path === '/progression/me/badges/acknowledge')) {
     if (path.endsWith('/navigation') && req.method === 'POST') qaNavigationCount += 1;
+    if (path.endsWith('/acknowledge') && req.method === 'POST') {
+      qaAckCount += 1;
+      if (qaFailAck) {
+        qaFailAck = false;
+        res.statusCode = 503;
+        res.end();
+        return;
+      }
+      if (typeof body.highest_level_badge === 'number' &&
+          qaProgressMilestones.includes(body.highest_level_badge) &&
+          body.highest_level_badge <= qaProgressLevel) {
+        qaAcknowledgedLevel = Math.max(qaAcknowledgedLevel ?? 0, body.highest_level_badge);
+      }
+      if (body.legacy_badge === true && qaLegacy.get(qaProgressAccount))
+        qaAcknowledgedLegacy = true;
+    }
     data = {
       policy_version: 'xp-v1',
       level: qaProgressLevel,
@@ -550,6 +597,10 @@ const server = createServer(async (req, res) => {
       highest_level_badge:
         [...qaProgressMilestones].reverse().find((value) => value <= qaProgressLevel) ?? null,
       legacy_badge: qaLegacy.get(qaProgressAccount) === true,
+      ...(qaCelebration ? {
+        acknowledged_level_badge: qaAcknowledgedLevel,
+        acknowledged_legacy_badge: qaAcknowledgedLegacy,
+      } : {}),
     };
   } else if (/^\/progression\/admin\/accounts\/[^/]+\/legacy-badge$/.test(path)) {
     const id = path.split('/')[4]!;
@@ -710,6 +761,7 @@ const server = createServer(async (req, res) => {
               {
                 membership_id: qaId(980),
                 display_name: 'Marina',
+                ...badgeFixture(50, true),
                 capabilities: ['READ', 'ADD_ENTRY', 'REVEAL_OWN_ENTRY'],
               },
             ]
@@ -777,6 +829,9 @@ const server = createServer(async (req, res) => {
           repeat_rounds_enabled: rank.ranking_id === QA_REPEAT,
           latest_round: qaRound(i, rank.ranking_id === QA_REPEAT ? 2 : 1),
           added_by_display_name: 'Alex',
+          ...(identityBadges
+            ? { added_by_progression_badge: { highest_level_badge: 90, legacy_badge: true } }
+            : {}),
           added_by_public_code: qaId(901),
           added_by_deleted: false,
         };
@@ -816,6 +871,7 @@ const server = createServer(async (req, res) => {
             {
               public_code: qaId(900),
               display_name: 'Marina',
+              ...badgeFixture(50, true),
               deleted: false,
               own: false,
               score: 10,
@@ -825,6 +881,7 @@ const server = createServer(async (req, res) => {
             {
               public_code: qaId(901),
               display_name: 'Alex',
+              ...badgeFixture(90, true),
               deleted: false,
               own: true,
               score: ownScore(i, r!),
@@ -834,6 +891,7 @@ const server = createServer(async (req, res) => {
             {
               public_code: qaId(902),
               display_name: 'Rafa',
+              ...badgeFixture(null, false),
               deleted: false,
               own: false,
               score: 9,
@@ -1023,9 +1081,10 @@ const server = createServer(async (req, res) => {
     data = {};
   } else if (path === '/restricted/user')
     data = [
-      user,
+      { ...user, ...badgeFixture(90, true) },
       {
         ...user,
+        ...badgeFixture(20, false),
         id: qaProgressOther,
         name: 'Outro cinéfilo',
         email: 'other@moviemux.test',
@@ -1033,7 +1092,11 @@ const server = createServer(async (req, res) => {
       },
     ];
   else if (path.startsWith('/restricted/user/'))
-    data = { ...user, email: decodeURIComponent(path.split('/')[3] || user.email) };
+    data = {
+      ...user,
+      ...badgeFixture(90, true),
+      email: decodeURIComponent(path.split('/')[3] || user.email),
+    };
   else if (path === '/user' || path.startsWith('/user/update')) {
     if (req.method === 'GET' && profileDelay)
       await new Promise((resolve) => setTimeout(resolve, profileDelay));

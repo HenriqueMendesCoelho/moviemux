@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AccountIdentityBadges from '~/modules/progression/components/AccountIdentityBadges.vue';
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import KitService from '~/core/services/KitService';
 import { useUserStore } from '~/core/stores/UserStore';
@@ -129,7 +130,13 @@ const imdb = computed(() =>
       <p v-if="detail.director">
         <span class="mm-muted">{{ t('catalog.movie.directing') }}</span> {{ detail.director }}
       </p>
-      <p v-if="addedBy" class="mm-muted">{{ t('rankingDetail.addedBy', { name: addedBy }) }}</p>
+      <p v-if="addedBy" class="mm-muted">
+        {{ t('rankingDetail.addedBy', { name: addedBy }) }}
+        <AccountIdentityBadges
+          v-if="detail.added_by_display_name && !detail.added_by_deleted"
+          :badge="detail.added_by_progression_badge"
+        />
+      </p>
       <details v-if="addedDate" class="mm-context-info">
         <summary>{{ t('rankingDetail.collectionFilmInfo') }}</summary>
         <p>

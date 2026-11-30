@@ -1,4 +1,5 @@
 export default class User {
+  progression_badge?: unknown;
   constructor(
     public id = '',
     public name = '',
@@ -16,6 +17,6 @@ export default class User {
       average_rating_movies: 0,
       consecutive_failed_login_attempts: 0,
       last_login_at: new Date(),
-    }
+    },
   ) {}
 }

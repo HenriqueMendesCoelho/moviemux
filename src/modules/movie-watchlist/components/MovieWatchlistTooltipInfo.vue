@@ -8,7 +8,10 @@
       :style="{ left: left + 'px' }"
     >
       <dt>{{ t('library.createdBy') }}</dt>
-      <dd>{{ watchlist.user.name }}</dd>
+      <dd>
+        {{ watchlist.user.name }}
+        <SelfIdentityBadges v-if="session.user.isLoged && watchlist.user.id === session.user.id" />
+      </dd>
       <dt>{{ t('library.movies') }}</dt>
       <dd>{{ watchlist.movies_wishlists?.length || 0 }}/100</dd>
       <dt>{{ t('library.creation') }}</dt>
@@ -20,8 +23,11 @@
 </template>
 
 <script setup lang="ts">
+import SelfIdentityBadges from '~/modules/progression/components/SelfIdentityBadges.vue';
+import { useUserStore } from '~/core/stores/UserStore';
 import { useI18n } from 'vue-i18n';
 const { t, locale } = useI18n();
+const session = useUserStore();
 import { onBeforeUnmount, ref } from 'vue';
 import type { WatchlistType } from 'src/core/types/movie-watchlist/WatchlistType';
 

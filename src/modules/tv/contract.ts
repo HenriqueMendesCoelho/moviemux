@@ -1,3 +1,4 @@
+import type { BadgeProjection } from '../progression/utils/badgeProjection';
 export const tvUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const tvCapabilities = [
   'READ',
@@ -31,6 +32,7 @@ export interface Invite {
 export interface Member {
   membership_id: string;
   display_name: string;
+  progression_badge?: BadgeProjection;
   owned: boolean;
   capabilities: Capability[];
 }
@@ -69,6 +71,7 @@ export interface EpisodeDetail extends Episode {
 }
 export interface Review {
   display_name: string;
+  progression_badge?: BadgeProjection;
   score: number;
 }
 export interface Reviews {

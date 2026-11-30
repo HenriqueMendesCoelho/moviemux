@@ -17,6 +17,8 @@ const grants = [
   'REVEAL_OWN_ENTRY',
   'REVEAL_ENTRY',
 ];
+const identityBadge = { highest_level_badge: 50, legacy_badge: true };
+const peerBadge = { highest_level_badge: 20, legacy_badge: false };
 let mode = 'INVITATION',
   score = null,
   revealed = false;
@@ -90,8 +92,25 @@ createServer(async (req, res) => {
     return json(summary());
   }
   if (path === scoped + '/invitations/email' && method === 'POST') return empty(202);
+  if (path === '/progression/me' && method === 'GET')
+    return json({
+      policy_version: 'xp-v1',
+      level: 53,
+      total_xp: '5300.0',
+      xp_into_level: '0.0',
+      xp_to_next_level: '100.0',
+      ...identityBadge,
+    });
   if (path === scoped + '/members' && method === 'GET')
-    return json([{ membership_id: M, display_name: 'QA TV', owned: true, capabilities: grants }]);
+    return json([
+      {
+        membership_id: M,
+        display_name: 'QA TV',
+        owned: true,
+        capabilities: grants,
+        progression_badge: identityBadge,
+      },
+    ]);
   if (path === scoped + '/entries' && method === 'GET')
     return json({ items: [item], next_cursor: null });
   if (path === scoped + '/entries/tmdb' && method === 'POST') return json(item);
@@ -115,8 +134,8 @@ createServer(async (req, res) => {
       revealed,
       reviews: revealed
         ? [
-            { display_name: 'QA TV', score: score ?? 0 },
-            { display_name: 'Colega de QA', score: 8 },
+            { display_name: 'QA TV', score: score ?? 0, progression_badge: identityBadge },
+            { display_name: 'Colega de QA', score: 8, progression_badge: peerBadge },
           ]
         : [],
     });

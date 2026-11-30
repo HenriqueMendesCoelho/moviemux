@@ -1,3 +1,4 @@
+import { badgeForVisibleName } from '../../modules/progression/utils/badgeProjection';
 import { createError } from 'nuxt/server';
 
 const idPattern = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
@@ -68,16 +69,23 @@ function unconfirmed(): never {
   throw createError({ status: 502, message: 'Unconfirmed collection admission response' });
 }
 
-// Accept only the flat primitive fields used on these boundaries. The scanner
-// rejects duplicate decoded keys, unknown nested data and trailing tokens.
+// Accept only flat primitive fields and the expressly allowed badge object on queue reads.
+// The scanner rejects duplicate decoded keys, unknown nested data and trailing tokens.
 const stringToken = String.raw`"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"`;
 const whitespace = String.raw`[ \t\r\n]*`;
 const fieldToken = new RegExp(
   `${whitespace}(${stringToken})${whitespace}:${whitespace}(${stringToken}|true|false|null|0|[1-9][0-9]*)${whitespace}`,
   'y',
 );
-type Flat = Record<string, string | boolean | number | null>;
-function readObject(raw: string, offset: number): { value: Flat; end: number } | undefined {
+interface Flat {
+  [key: string]: string | boolean | number | null | Flat;
+}
+const badgeToken = new RegExp(`${whitespace}(${stringToken})${whitespace}:${whitespace}`, 'y');
+function readObject(
+  raw: string,
+  offset: number,
+  allowBadge = false,
+): { value: Flat; end: number } | undefined {
   const start = /^[ \t\r\n]*\{/.exec(raw.slice(offset));
   if (!start) return;
   let pos = offset + start[0].length;
@@ -85,11 +93,27 @@ function readObject(raw: string, offset: number): { value: Flat; end: number } |
   while (Object.keys(value).length < 4) {
     fieldToken.lastIndex = pos;
     const match = fieldToken.exec(raw);
-    if (!match?.[1] || !match[2]) return;
-    const key: string = JSON.parse(match[1]);
-    if (Object.hasOwn(value, key)) return;
-    value[key] = JSON.parse(match[2]);
-    pos = fieldToken.lastIndex;
+    if (match?.[1] && match[2]) {
+      const key: string = JSON.parse(match[1]);
+      if (Object.hasOwn(value, key)) return;
+      value[key] = JSON.parse(match[2]);
+      pos = fieldToken.lastIndex;
+    } else {
+      if (!allowBadge) return;
+      badgeToken.lastIndex = pos;
+      const nested = badgeToken.exec(raw);
+      if (
+        !nested?.[1] ||
+        JSON.parse(nested[1]) !== 'progression_badge' ||
+        Object.hasOwn(value, 'progression_badge')
+      )
+        return;
+      const badge = readObject(raw, badgeToken.lastIndex);
+      if (!badge) return;
+      value.progression_badge = badge.value;
+      pos = badge.end;
+      while (/[ \t\r\n]/.test(raw[pos] ?? '')) pos++;
+    }
     if (raw[pos] === '}') return { value, end: pos + 1 };
     if (raw[pos++] !== ',') return;
   }
@@ -176,11 +200,14 @@ function queue(raw: string) {
   const ids = new Set<string>();
   while (raw[pos] !== ']') {
     if (items.length >= 50) return unconfirmed();
-    const row = readObject(raw, pos);
+    const row = readObject(raw, pos, true);
     if (!row) return unconfirmed();
     const v = row.value;
     if (
-      !exact(v, ['request_id', 'display_name', 'requested_at']) ||
+      !(
+        exact(v, ['request_id', 'display_name', 'requested_at']) ||
+        exact(v, ['request_id', 'display_name', 'requested_at', 'progression_badge'])
+      ) ||
       typeof v.request_id !== 'string' ||
       !new RegExp(`^${idPattern}$`).test(v.request_id) ||
       ids.has(v.request_id) ||
@@ -198,7 +225,9 @@ function queue(raw: string) {
     )
       return unconfirmed();
     ids.add(v.request_id);
+    const badge = badgeForVisibleName(v.progression_badge, v.display_name);
     items.push({
+      ...(badge ? { progression_badge: badge } : {}),
       request_id: v.request_id,
       display_name: v.display_name,
       requested_at: v.requested_at,

@@ -36,7 +36,10 @@
         <tbody>
           <tr v-for="user in pagedRows" :key="user.id">
             <td class="mm-user-identity">
-              <strong>{{ user.name }}</strong
+              <strong
+                >{{ user.name }}
+                <AccountIdentityBadges
+                  :badge="badgeForVisibleName(user.progression_badge, user.name)" /></strong
               ><span>{{ user.email }}</span>
             </td>
             <td :data-label="t('account.roles')">
@@ -95,6 +98,8 @@
 import { useI18n } from 'vue-i18n';
 const { t, locale } = useI18n();
 import { computed, onMounted, ref, useId, watch } from 'vue';
+import AccountIdentityBadges from '~/modules/progression/components/AccountIdentityBadges.vue';
+import { badgeForVisibleName } from '~/modules/progression/utils/badgeProjection';
 import AdminLegacyControl from '~/modules/progression/components/AdminLegacyControl.vue';
 import BaseIcon from '~/core/components/BaseIcon.vue';
 import BaseDisclosure from 'src/core/components/BaseDisclosure.vue';

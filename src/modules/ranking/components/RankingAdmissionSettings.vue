@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AccountIdentityBadges from '~/modules/progression/components/AccountIdentityBadges.vue';
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import BaseConfirmDialog from '~/core/components/BaseConfirmDialog.vue';
@@ -233,7 +234,11 @@ function date(value: string) {
         <ul v-else>
           <li v-for="request in requests" :key="request.request_id">
             <div>
-              <strong>{{ request.display_name ?? t('rankingDetail.admissionAnonymous') }}</strong
+              <strong
+                >{{ request.display_name ?? t('rankingDetail.admissionAnonymous') }}
+                <AccountIdentityBadges
+                  v-if="request.display_name"
+                  :badge="request.progression_badge" /></strong
               ><time :datetime="request.requested_at">{{ date(request.requested_at) }}</time>
             </div>
             <div class="mm-admission-actions">

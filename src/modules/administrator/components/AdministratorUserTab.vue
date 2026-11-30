@@ -22,7 +22,11 @@
     </form>
     <p v-if="error" role="alert" class="mm-error">{{ error }}</p>
     <template v-if="user.id"
-      ><BaseUserInfoPanel v-model="user" :all-read-only="true" :show-adm-info="true" />
+      ><h3 class="mm-admin-user-heading">
+        {{ user.name }}
+        <AccountIdentityBadges :badge="badgeForVisibleName(user.progression_badge, user.name)" />
+      </h3>
+      <BaseUserInfoPanel v-model="user" :all-read-only="true" :show-adm-info="true" />
       <div class="mm-actions">
         <button class="mm-btn" :disabled="busy || isMyself" @click="changeRole('promote')">
           {{ t('account.promote') }}</button
@@ -52,6 +56,8 @@
 import { useI18n } from 'vue-i18n';
 const { t } = useI18n();
 import { computed, ref, useId, watch } from 'vue';
+import AccountIdentityBadges from '~/modules/progression/components/AccountIdentityBadges.vue';
+import { badgeForVisibleName } from '~/modules/progression/utils/badgeProjection';
 import BaseIcon from '~/core/components/BaseIcon.vue';
 import User from 'src/core/domain/user/User';
 import BaseUserInfoPanel from 'src/core/components/BaseUserInfoPanel.vue';

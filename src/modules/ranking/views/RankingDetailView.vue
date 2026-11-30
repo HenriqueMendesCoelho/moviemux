@@ -12,6 +12,7 @@ import BaseMovieWatchProviders from '~/core/components/BaseMovieWatchProviders.v
 import { showError, showSuccess } from '~/core/utils/NotificationUtils';
 import CollectionEntryDescription from '../components/CollectionEntryDescription.vue';
 import CollectionFilmMetadata from '../components/CollectionFilmMetadata.vue';
+import { useProgressionStore } from '~/modules/progression/utils/progressionStore';
 import BaseMovieCastSection from '~/core/components/BaseMovieCastSection.vue';
 import CollectionFilmTrailers from '../components/CollectionFilmTrailers.vue';
 import MoviePageSkeleton from '~/modules/movie/components/MoviePageSkeleton.vue';
@@ -111,6 +112,7 @@ async function addManualMovie() {
 }
 const { t, locale } = useI18n();
 const user = useUserStore();
+const progression = useProgressionStore();
 const config = useRuntimeConfig();
 const pickerEnabled = computed(() => String(config.public.rankingTmdbPickerEnabled) === 'true');
 const copyEnabled = computed(() => String(config.public.rankingRatingCopyEnabled) === 'true');
@@ -892,6 +894,7 @@ function refreshAfterImport(result: ImportReceipt & { rankingId: string }) {
   if (result.rankingId !== props.rankingId || !canAdd.value || !user.user.isLoged) return;
   pickerNotice.value = '';
   lastAddedEntry.value = result.entryId;
+  void progression.refresh();
   cursor.value = null;
   void load(false, true);
 }

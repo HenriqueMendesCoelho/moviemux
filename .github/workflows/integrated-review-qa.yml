@@ -63,6 +63,7 @@ jobs:
           - film-refresh
           - overlays
           - progression
+          - identity-badges
           - private-tv
           - rating-copy
           - realtime
@@ -105,6 +106,7 @@ jobs:
               QA_PROGRESSION_LEVEL=93 QA_PROGRESSION_OUT=qa-artifacts/progression-93 python scripts/qa/progression-visual-qa.py
               QA_PROGRESSION_LEVEL=1001 QA_PROGRESSION_OUT=qa-artifacts/progression-1001 python scripts/qa/progression-visual-qa.py
               ;;
+            identity-badges) python scripts/qa/identity-badge-visual-qa.py ;;
             private-tv) python scripts/qa/tv-visual-qa.py ;;
             rating-copy) python scripts/qa/rating-batch-visual-qa.py ;;
             realtime) python scripts/qa/realtime-visual-qa.py ;;

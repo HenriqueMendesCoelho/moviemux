@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AccountIdentityBadges from '~/modules/progression/components/AccountIdentityBadges.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import BaseConfirmDialog from '~/core/components/BaseConfirmDialog.vue';
@@ -332,7 +333,10 @@ async function save() {
       <p v-if="members.length && !visibleMembers.length">{{ t('rankingMemberRoster.notFound') }}</p>
       <ul v-if="visibleMembers.length" class="mm-roster-members">
         <li v-for="{ member, index } in visibleMembers" :key="member.membership_id">
-          <h3>{{ label(member, index) }}</h3>
+          <h3>
+            {{ label(member, index) }}
+            <AccountIdentityBadges v-if="member.display_name" :badge="member.progression_badge" />
+          </h3>
           <p>{{ t('rankingMemberRoster.current') }}: {{ permissions(member.capabilities) }}</p>
           <button
             type="button"
@@ -350,7 +354,13 @@ async function save() {
           </button>
           <form v-if="draft?.memberId === member.membership_id" @submit.prevent>
             <fieldset :disabled="writing">
-              <legend>{{ t('rankingMemberRoster.editTitle', { member: draftLabel }) }}</legend>
+              <legend>
+                {{ t('rankingMemberRoster.editTitle', { member: draftLabel }) }}
+                <AccountIdentityBadges
+                  v-if="member.display_name"
+                  :badge="member.progression_badge"
+                />
+              </legend>
               <section
                 v-for="group in groups"
                 :key="group.label"

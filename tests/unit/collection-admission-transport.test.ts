@@ -373,3 +373,23 @@ test('unlisted visibility is accepted by exact existing settings and creation co
     ),
   ).toBe('{"name":"Coleção","visibility":"UNLISTED","admission":"APPROVAL"}');
 });
+
+test('queue carries only the named earned-badge projection, preserving duplicate/unknown field rejection', async () => {
+  const row = { request_id: reqId, display_name: 'Ana', requested_at: '2026-11-29T15:00:00Z' };
+  const badge = { highest_level_badge: null, legacy_badge: true };
+  respond(200, JSON.stringify([{ ...row, progression_badge: badge }]));
+  await expect(invoke(root + '/waitlist', 'GET').result).resolves.toEqual([
+    { ...row, progression_badge: badge },
+  ]);
+  respond(200, JSON.stringify([{ ...row, progression_badge: { ...badge, level: 93 } }]));
+  await expect(invoke(root + '/waitlist', 'GET').result).resolves.toEqual([row]);
+  respond(200, JSON.stringify([{ ...row, display_name: null, progression_badge: badge }]));
+  await expect(invoke(root + '/waitlist', 'GET').result).resolves.toEqual([
+    { ...row, display_name: null },
+  ]);
+  respond(
+    200,
+    `[{"request_id":"${reqId}","display_name":"Ana","requested_at":"2026-11-29T15:00:00Z","progression_badge":{"highest_level_badge":null,"legacy_badge":true,"legacy_badge":false}}]`,
+  );
+  await expect(invoke(root + '/waitlist', 'GET').result).rejects.toMatchObject({ status: 502 });
+});

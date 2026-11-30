@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import AccountIdentityBadges from '~/modules/progression/components/AccountIdentityBadges.vue';
+import SelfIdentityBadges from '~/modules/progression/components/SelfIdentityBadges.vue';
+import { useProgressionStore } from '~/modules/progression/utils/progressionStore';
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import BaseContainerMain from '~/core/components/BaseContainerMain.vue';
@@ -28,6 +31,7 @@ const failedPosters = ref(new Set<number>());
 const route = useRoute(),
   router = useRouter(),
   user = useUserStore();
+const progression = useProgressionStore();
 const collectionId = computed(() =>
   typeof route.params.collectionId === 'string' ? route.params.collectionId : '',
 );
@@ -354,6 +358,7 @@ function updateOwn() {
   if (!selected || !isScore(score) || !has('RATE_OWN')) return;
   void action(async (epoch) => {
     await tvApi.rate(collectionId.value, entryId.value, selected.episode_id, score);
+    if (epoch === current) void progression.refresh();
     if (epoch === current && selectedEpisode.value?.episode_id === selected.episode_id) {
       await chooseEpisode(selected.episode_id);
       const row = episodes.value.find((x) => x.episode_id === selected.episode_id);
@@ -560,6 +565,7 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
             >
               <strong
                 >{{ m.display_name }}
+                <AccountIdentityBadges :badge="m.progression_badge" />
                 <span v-if="m.owned" class="mm-muted">· {{ t('tv.owner') }}</span></strong
               >
               <div class="tw:flex tw:flex-wrap tw:gap-2">
@@ -697,7 +703,7 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
         <section v-if="selectedEpisode" class="mm-panel mm-glass-panel tw:grid tw:gap-4 tw:p-5">
           <h2>{{ t('tv.episode') }} {{ selectedEpisode.episode_number }}</h2>
           <div v-if="has('RATE_OWN')" class="tw:grid tw:gap-2">
-            <span>{{ t('tv.ownScore') }}</span>
+            <span>{{ t('tv.ownScore') }} <SelfIdentityBadges :show-name="true" /></span>
             <div class="tw:flex tw:flex-wrap tw:gap-2">
               <button
                 v-for="score in 11"

@@ -1,3 +1,4 @@
+import { badgeForVisibleName, type BadgeProjection } from '../../progression/utils/badgeProjection';
 export const ROSTER_CAPABILITIES = [
   'READ',
   'RATE_OWN',
@@ -13,6 +14,7 @@ export type RankingCapability = (typeof ROSTER_CAPABILITIES)[number];
 export interface OwnerRosterMember {
   membership_id: string;
   display_name: string | null;
+  progression_badge?: BadgeProjection;
   capabilities: RankingCapability[];
 }
 export interface OwnerRosterPage {
@@ -61,7 +63,9 @@ export function memberRosterPage(
   let previous = after;
   const items: OwnerRosterMember[] = [];
   for (const item of data.items) {
-    const row = rosterFields(item, 'membership_id', 'display_name', 'capabilities');
+    const row =
+      rosterFields(item, 'membership_id', 'display_name', 'capabilities') ??
+      rosterFields(item, 'membership_id', 'display_name', 'capabilities', 'progression_badge');
     if (!row) return undefined;
     const { membership_id, display_name, capabilities } = row;
     const grants = rosterCapabilities(capabilities);
@@ -78,7 +82,13 @@ export function memberRosterPage(
     // Never fall back to account data, even if an upstream labels it as a name.
     const name =
       display_name && display_name.trim() && !display_name.includes('@') ? display_name : null;
-    items.push({ membership_id, display_name: name, capabilities: grants });
+    const badge = badgeForVisibleName(row.progression_badge, name);
+    items.push({
+      membership_id,
+      display_name: name,
+      capabilities: grants,
+      ...(badge ? { progression_badge: badge } : {}),
+    });
   }
   if (
     next_cursor !== null &&
