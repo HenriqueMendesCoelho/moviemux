@@ -140,6 +140,7 @@ describe('migration contracts', () => {
         'not-found',
         'profile',
         'ranking',
+        'tv',
       ].sort(),
     );
   });
