@@ -118,11 +118,28 @@ try:
                     assert colors["earned"] == ("rgb(22, 100, 72)" if theme=="light" else "rgb(167, 243, 208)"), colors
                     assert colors["accent"] == ("rgb(101, 65, 173)" if theme=="light" else "rgb(216, 197, 255)"), colors
                     assert colors["root"] == ("rgb(32, 35, 54)" if theme=="light" else "rgb(240, 242, 250)"), colors
-                    # Wait for the committed navigation, not a read or hover.
+                    # Initial URL and reload are read-only. Only a subsequent
+                    # real hydrated router transition earns semantic XP.
+                    page.wait_for_timeout(250)
+                    assert metric() == before, "Initial hydration must not award XP"
+                    response = page.reload(wait_until="domcontentloaded")
+                    assert response and response.ok
+                    expect(progress).to_be_visible()
+                    page.wait_for_timeout(250)
+                    assert metric() == before, "Reload must not award XP"
+                    page.locator('a[href="/movie/discover"]:visible').first.click()
+                    page.wait_for_url("**/movie/discover")
                     for _ in range(50):
                         if metric() == before + 1: break
                         time.sleep(.1)
-                    assert metric() == before + 1, "Expected exactly one initial semantic navigation"
+                    assert metric() == before + 1, "Expected one deliberate Discover transition"
+                    page.go_back(wait_until="domcontentloaded")
+                    page.wait_for_url("**/profile")
+                    expect(progress).to_be_visible()
+                    for _ in range(50):
+                        if metric() == before + 2: break
+                        time.sleep(.1)
+                    assert metric() == before + 2, "Expected one deliberate return to Profile"
                     after = metric()
                     page.get_by_role("button", name=account["myDetails"], exact=True).click()
                     expect(page.locator(".mm-user-stats")).to_be_visible()
@@ -176,7 +193,7 @@ try:
                         row.get_by_role("button",name=messages["confirmChange"],exact=True).click()
                         expect(action).to_be_visible()
                     assert not errors, errors
-                    results.append({"locale":locale,"theme":theme,"width":width,"level":LEVEL,"earned":earned,"geometry":dims,"navigation_once":True,"legacy_admin":width in (390,1440)})
+                    results.append({"locale":locale,"theme":theme,"width":width,"level":LEVEL,"earned":earned,"geometry":dims,"navigation_once":True,"reload_read_only":True,"legacy_admin":width in (390,1440)})
                     context.close()
                     print(prefix, "PASS", flush=True)
         browser.close()

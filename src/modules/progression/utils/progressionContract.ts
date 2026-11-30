@@ -22,18 +22,15 @@ export function navigationForRoute(route: {
   name?: unknown;
   params: Record<string, unknown>;
 }): Navigation | undefined {
-  const collection_id = route.params.rankingId;
-  const entry_id = route.params.entryId;
   if (route.name === 'profile') return { action: 'OPEN_PROFILE' };
   if (route.name === 'movie-discover') return { action: 'OPEN_DISCOVER' };
-  if (route.name === 'ranking-detail' && isProgressionId(collection_id))
-    return { action: 'OPEN_COLLECTION', collection_id };
-  if (
-    route.name === 'collection-film' &&
-    isProgressionId(collection_id) &&
-    isProgressionId(entry_id)
-  )
-    return { action: 'OPEN_MOVIE_ENTRY', collection_id, entry_id };
+  // Neutral/public/shared and TV routes never inspect params or token fragments.
+  if (route.name !== 'ranking-detail' && route.name !== 'collection-film') return;
+  const collection_id = route.params.rankingId;
+  if (!isProgressionId(collection_id)) return;
+  if (route.name === 'ranking-detail') return { action: 'OPEN_COLLECTION', collection_id };
+  const entry_id = route.params.entryId;
+  if (isProgressionId(entry_id)) return { action: 'OPEN_MOVIE_ENTRY', collection_id, entry_id };
 }
 const decimal = /^(0|[1-9][0-9]{0,40})\.[0-9]$/;
 function isXp(value: unknown): value is string {
