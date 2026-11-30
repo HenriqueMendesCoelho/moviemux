@@ -10,7 +10,7 @@ RANK='11111111-1111-4111-8111-111111111111'; HOME=f'/movies/collections/{RANK}';
 env={**os.environ,'HOST':'127.0.0.1','PORT':'3100','QA_API_PORT':'3101','QA_MOVIE_COUNT':'14','QA_CAST_ONLY':'true','QA_MEMBERSHIP_ONLY':'true','QA_IDENTITY_BADGES':'true','QA_PROGRESSION_LEVEL':'93','NUXT_API_UPSTREAM':API,'NUXT_SOCKET_UPSTREAM':SOCKET,'NUXT_TRUSTED_ORIGINS':ORIGIN,'NUXT_PUBLIC_TURNSTILE_ENABLED':'false','NUXT_PUBLIC_TMDB_IMAGE_BASE':API+'/t/p','NUXT_APP_SECRET':secrets.token_urlsafe(48),'NUXT_SESSION_COOKIE_SECURE':'false','NODE_ENV':'production'}
 logs=[open(OUT/f'{x}.log','w') for x in ('api','socket','app')]
 processes=[subprocess.Popen(['node',file],cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT) for file,log in zip(('scripts/qa/collections-mock-api.ts','scripts/qa/realtime-socket-fixture.mjs','.output/server/index.mjs'),logs)]
-results=[]; errors=[]
+results=[]; errors=[]; http_failures=[]; stage="startup"
 def wait_ready():
     for _ in range(150):
         try:
@@ -53,6 +53,12 @@ try:
                     login=context.request.post(ORIGIN+'/api/login',headers={'Origin':ORIGIN,'Content-Type':'application/json'},data={'email':'demo@moviemux.test','password':'fictional-test-only'}); assert login.ok
                     page=context.new_page(); page.set_default_timeout(12000)
                     page.on('pageerror',lambda e:errors.append(str(e)))
+                    def observe(response):
+                        u=urlparse(response.url)
+                        if f'{u.scheme}://{u.netloc}'==ORIGIN and response.status>=400:
+                            http_failures.append({'path':u.path,'method':response.request.method,'status':response.status})
+                    page.on('response',observe)
+                    stage='film-revealed'
                     page.goto(ORIGIN+FILM,wait_until='domcontentloaded')
                     table=page.locator('.mm-rating-table');expect(table).to_be_visible()
                     badges(table.locator('tr').filter(has_text='Marina'),2)
@@ -80,17 +86,28 @@ try:
                     member=roster.locator('li').filter(has_text='Marina');badges(member,2);shot(page,locale,theme,width,'collection-member',member)
                     page.locator('[aria-controls=collection-settings-admission]').click()
                     pending=page.locator('.mm-admission-requests li').filter(has_text='Alex');badges(pending,2);shot(page,locale,theme,width,'admission-pending',pending)
-                    page.goto(ORIGIN+'/adm',wait_until='domcontentloaded');page.get_by_role('button',name=account['allUsers'],exact=True).click()
-                    users=page.locator('table.mm-data-table');badges(users.locator('tr').filter(has_text='Outro cinéfilo'),1)
+                    stage='admin-hydration'
+                    response=page.goto(ORIGIN+'/adm',wait_until='domcontentloaded');assert response and response.ok
+                    page.wait_for_function("""() => {const app=document.querySelector('#__nuxt')?.__vue_app__;return Boolean(app)&&app.config.globalProperties?.$nuxt?.isHydrating!==true}""")
+                    tab=page.get_by_role('button',name=account['allUsers'],exact=True);expect(tab).to_be_visible();tab.click();expect(tab).to_have_attribute('aria-pressed','true')
+                    users=page.locator('table.mm-data-table');expect(users).to_be_visible()
+                    peer_row=users.locator('tr').filter(has_text='Outro cinéfilo');expect(peer_row).to_be_visible();badges(peer_row,1)
                     shot(page,locale,theme,width,'admin-users',users)
+                    stage='self-watchlist-owner'
                     page.goto(ORIGIN+'/movie/watchlist/list-1',wait_until='domcontentloaded')
                     info=page.locator('.mm-list-info');expect(info).to_be_visible();info.locator('summary').click();badges(info.locator('dd').first,2)
                     shot(page,locale,theme,width,'self-watchlist-owner',info.locator('dl'))
                     context.close()
         browser.close()
     assert not errors,errors
+except Exception as error:
+    results.append({'stage':stage,'error':str(error),'passed':False})
+    if 'page' in locals():
+        try:page.screenshot(path=OUT/'failure.png',full_page=True,animations='disabled')
+        except Exception:pass
+    raise
 finally:
-    (OUT/'report.json').write_text(json.dumps({'results':results,'page_errors':errors},ensure_ascii=False,indent=2))
+    (OUT/'report.json').write_text(json.dumps({'results':results,'page_errors':errors,'http_failures':http_failures},ensure_ascii=False,indent=2))
     for process in processes:process.terminate()
     for process in processes:
         try:process.wait(timeout=10)
