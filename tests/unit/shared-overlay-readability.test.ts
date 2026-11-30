@@ -18,9 +18,27 @@ test('interactive overlay backgrounds share the readable token, rather than back
     'src/core/components/BaseContextMenu.vue',
     'src/core/components/BaseModal.vue',
     'src/modules/ranking/components/CollectionPosterCard.vue',
+  ]) {
+    expect(read(file)).toContain('background: var(--mm-overlay-bg,');
+  }
+});
+
+test('search suggestion dropdown uses isolated translucent surface with readable fallback', () => {
+  const css = read('src/core/ui/modern-surface.css');
+  expect(css).toMatch(
+    /\.mm-search-suggestions-glass::before\s*\{[^}]*background: var\(--mm-overlay-bg\)/,
+  );
+  expect(css).toMatch(
+    /\.mm-search-suggestions-glass::before\s*\{[^}]*background: var\(--mm-glass-raised\)[^}]*backdrop-filter: blur\(24px\)/,
+  );
+  expect(css).toMatch(/\.mm-search-suggestions-glass::before\s*\{[^}]*background: Canvas/);
+  for (const path of [
     'src/modules/ranking/views/CollectionHomeView.vue',
     'src/modules/movie-discover/views/MovieDiscoverView.vue',
   ]) {
-    expect(read(file)).toContain('background: var(--mm-overlay-bg,');
+    const view = read(path);
+    expect(view).toContain('class="mm-search-suggestions-glass"');
+    expect(view).toContain('role="listbox"');
+    expect(view).toContain('@keydown.esc');
   }
 });

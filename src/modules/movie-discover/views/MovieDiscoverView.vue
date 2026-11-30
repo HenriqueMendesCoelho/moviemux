@@ -43,28 +43,25 @@
           @keydown.esc="suggestionsOpen = false"
         />
         <template #suggestions>
-          <ul
-            v-if="suggestionsOpen && suggestions.length"
-            id="movie-suggestions"
-            class="mm-suggestions"
-            role="listbox"
-          >
-            <li
-              v-for="(movie, index) in suggestions"
-              :id="`movie-suggestion-${index}`"
-              :key="movie.id"
-              role="option"
-              :aria-selected="selectedSuggestion === index"
-            >
-              <button
-                type="button"
-                :class="{ 'mm-selected': selectedSuggestion === index }"
-                @click="chooseSuggestion(movie.title)"
+          <div v-if="suggestionsOpen && suggestions.length" class="mm-search-suggestions-glass">
+            <ul id="movie-suggestions" class="mm-suggestions" role="listbox">
+              <li
+                v-for="(movie, index) in suggestions"
+                :id="`movie-suggestion-${index}`"
+                :key="movie.id"
+                role="option"
+                :aria-selected="selectedSuggestion === index"
               >
-                {{ movie.title }} <span>{{ movie.release_date?.slice(0, 4) }}</span>
-              </button>
-            </li>
-          </ul>
+                <button
+                  type="button"
+                  :class="{ 'mm-selected': selectedSuggestion === index }"
+                  @click="chooseSuggestion(movie.title)"
+                >
+                  {{ movie.title }} <span>{{ movie.release_date?.slice(0, 4) }}</span>
+                </button>
+              </li>
+            </ul>
+          </div>
         </template>
       </BaseToolbarSearch>
       <BaseSelect
@@ -547,20 +544,12 @@ async function addMovieToWatchlist(id: string, movieId: number) {
   color: var(--mm-muted);
 }
 .mm-suggestions {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  z-index: 40;
   max-height: min(350px, 45dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(--mm-overlay-bg, var(--mm-surface));
-  border: 1px solid var(--mm-border);
-  border-radius: 12px;
   padding: 0.5rem;
   list-style: none;
-  box-shadow: 0 15px 40px #0003;
+  margin: 0;
 }
 .mm-suggestions button {
   display: flex;

@@ -631,28 +631,25 @@ watch(locale, () => {
               @keydown.esc="suggestionsFocused = false"
             />
             <template #suggestions>
-              <ul
-                v-if="showSuggestions"
-                id="collection-suggestions"
-                class="mm-suggestions"
-                role="listbox"
-              >
-                <li
-                  v-for="(film, index) in suggestions"
-                  :key="film.entry_id"
-                  role="option"
-                  :aria-selected="index === selectedSuggestion"
-                >
-                  <button
-                    type="button"
-                    :class="{ 'mm-selected': selectedSuggestion === index }"
-                    @mousedown.prevent
-                    @click="chooseSuggestion(film)"
+              <div v-if="showSuggestions" class="mm-search-suggestions-glass">
+                <ul id="collection-suggestions" class="mm-suggestions" role="listbox">
+                  <li
+                    v-for="(film, index) in suggestions"
+                    :key="film.entry_id"
+                    role="option"
+                    :aria-selected="index === selectedSuggestion"
                   >
-                    {{ entryTitle(film, locale, t('rankingDetail.untitled')) }}
-                  </button>
-                </li>
-              </ul>
+                    <button
+                      type="button"
+                      :class="{ 'mm-selected': selectedSuggestion === index }"
+                      @mousedown.prevent
+                      @click="chooseSuggestion(film)"
+                    >
+                      {{ entryTitle(film, locale, t('rankingDetail.untitled')) }}
+                    </button>
+                  </li>
+                </ul>
+              </div>
             </template>
           </BaseToolbarSearch>
           <BaseSelect
@@ -885,15 +882,9 @@ watch(locale, () => {
   opacity: 0.6;
 }
 .mm-suggestions {
-  position: absolute;
-  inset: 100% 0 auto;
-  z-index: 30;
   list-style: none;
   margin: 0;
   padding: 8px;
-  background: var(--mm-overlay-bg, var(--grey-dark2));
-  border: 1px solid var(--grey-mid2);
-  border-radius: 12px;
   max-height: 280px;
   overflow: auto;
 }
