@@ -4,6 +4,7 @@
     class="mm-summary-dialog"
     :title="t('components.movieDetails')"
     wide
+    glass
     :class="{ 'mm-summary-maximized': maximized }"
     @hide="onHide"
     ><template #header

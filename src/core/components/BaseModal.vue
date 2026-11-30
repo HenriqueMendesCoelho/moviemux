@@ -4,7 +4,7 @@
     class="mm-modal"
     :aria-labelledby="title ? titleId : undefined"
     :aria-label="title ? undefined : t('components.dialog')"
-    :class="{ 'mm-modal-wide': wide }"
+    :class="{ 'mm-modal-wide': wide, 'mm-modal-glass': glass }"
     @cancel="onCancel"
     @close="closed"
     @click="onBackdrop"
@@ -30,7 +30,13 @@ import { useI18n } from 'vue-i18n';
 const { t } = useI18n();
 import { nextTick, onMounted, onBeforeUnmount, ref, watch, useId } from 'vue';
 const props = withDefaults(
-  defineProps<{ modelValue: boolean; title?: string; persistent?: boolean; wide?: boolean }>(),
+  defineProps<{
+    modelValue: boolean;
+    title?: string;
+    persistent?: boolean;
+    wide?: boolean;
+    glass?: boolean;
+  }>(),
   { persistent: false },
 );
 const emit = defineEmits<{ 'update:modelValue': [value: boolean]; hide: [] }>();
@@ -88,6 +94,27 @@ defineExpose({ close });
 .mm-modal::backdrop {
   background: #040810bf;
   backdrop-filter: blur(8px);
+}
+/* Informational film summary only; confirm/destructive dialogs retain opaque default. */
+.mm-modal-glass::backdrop {
+  background: rgb(4 8 16 / 38%);
+  backdrop-filter: blur(6px);
+}
+@supports ((backdrop-filter: blur(24px)) or (-webkit-backdrop-filter: blur(24px))) {
+  .mm-modal-glass {
+    background: var(--mm-glass-raised);
+    -webkit-backdrop-filter: blur(24px) saturate(1.12);
+    backdrop-filter: blur(24px) saturate(1.12);
+    border-color: var(--mm-border);
+  }
+}
+@media (forced-colors: active) {
+  .mm-modal-glass {
+    background: Canvas;
+    color: CanvasText;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 .mm-modal-wide {
   width: min(1100px, calc(100vw - 32px));

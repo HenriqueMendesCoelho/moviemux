@@ -214,3 +214,12 @@ describe('shared interaction contracts', () => {
     wrapper.unmount();
   });
 });
+
+it('opts informational summary into glass without changing default opaque modals', () => {
+  const normal = mount(BaseModal, { props: { modelValue: false } });
+  const glass = mount(BaseModal, { props: { modelValue: false, glass: true } });
+  expect(normal.find('dialog').classes()).not.toContain('mm-modal-glass');
+  expect(glass.find('dialog').classes()).toContain('mm-modal-glass');
+  normal.unmount();
+  glass.unmount();
+});
