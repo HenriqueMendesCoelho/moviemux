@@ -14,20 +14,22 @@ results=[];errors=[];blocked=set()
 def request(url,body=None):
     args={'data':json.dumps(body).encode(),'headers':{'Content-Type':'application/json'}} if body is not None else {}
     with urllib.request.urlopen(urllib.request.Request(url,**args),timeout=3) as r:return json.loads(r.read()) if r.status==200 else None
-def wait(test,timeout=10):
+def wait(test,label,timeout=15,page=None):
     end=time.monotonic()+timeout
     while time.monotonic()<end:
         try:
             if test():return
         except Exception:pass
-        time.sleep(.1)
-    raise AssertionError('Timed out waiting for local socket/REST fixture')
+        page.wait_for_timeout(100) if page else time.sleep(.1)
+    raise AssertionError(f'Timed out at {label}')
 def block(route):
     parsed=urlparse(route.request.url)
     if f'{parsed.scheme}://{parsed.netloc}' in (ORIGIN,API,SOCKET,'ws://127.0.0.1:3100') or parsed.scheme in ('data','blob'):
         route.continue_()
     else:blocked.add(f'{parsed.scheme}://{parsed.netloc}');route.abort()
 def count():return request(SOCKET+'/qa/state').get(RANK,0)
+def active():return request(SOCKET+'/qa/active').get(RANK,0)
+def wait_subscription(page,before,label):wait(lambda:count()>before and active()==1,label,20,page)
 def update(score):request(API+'/qa/realtime-score',{'score':score})
 def invalidate(rank=RANK):request(SOCKET+'/qa/invalidate',{'collection_id':rank})
 def reads(suffix):
@@ -36,7 +38,7 @@ def capture(page,locale,theme,width,name):
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+2')
     page.screenshot(path=str(OUT/f'{locale}-{theme}-{width}-{name}.png'),animations='disabled')
 try:
-    wait(lambda: urllib.request.urlopen(ORIGIN,timeout=1).status==200)
+    wait(lambda: urllib.request.urlopen(ORIGIN,timeout=1).status==200,'app-startup')
     with sync_playwright() as p:
         browser=p.chromium.launch()
         for locale,theme,width in [('pt-BR','dark',390),('pt-BR','light',1440),('en','light',390),('en','dark',1440)]:
@@ -45,40 +47,57 @@ try:
             context.add_cookies([{'name':'moviemux-language','value':locale,'url':ORIGIN},{'name':'theme','value':theme,'url':ORIGIN}])
             page=context.new_page();page.set_default_timeout(10000)
             page.on('pageerror',lambda e:errors.append(str(e)))
+            observations=[]
+            def observe(response):
+                path=urlparse(response.url).path
+                if path.startswith('/api/movies/collections/') and response.request.method=='GET':
+                    observations.append({'path':path,'status':response.status})
+            page.on('response',observe)
+            stage='film-initial'
             try:
                 update(8)
                 login=context.request.post(ORIGIN+'/api/login',headers={'Origin':ORIGIN,'Content-Type':'application/json'},data={'email':'demo@moviemux.test','password':'fictional-test-only'});assert login.ok
                 before=count();page.goto(ORIGIN+DETAIL,wait_until='domcontentloaded')
                 mean=page.locator('.mm-film-average strong').first
-                expect(mean).to_be_visible();wait(lambda:count()>before)
+                expect(mean).to_be_visible();wait_subscription(page,before,'film-subscription')
                 page.wait_for_timeout(1300)
                 old=mean.inner_text();detail_reads=reads('/library/'+ENTRY)
+                stage='film-unrelated-invalidation'
                 update(10);invalidate(OTHER);page.wait_for_timeout(700)
                 assert mean.inner_text()==old and reads('/library/'+ENTRY)==detail_reads
+                stage='film-visible-invalidation'
                 invalidate();invalidate()
                 expected='9,7' if locale=='pt-BR' else '9.7'
                 expect(mean).to_contain_text(expected,timeout=6000)
                 assert reads('/library/'+ENTRY)==detail_reads+1
                 capture(page,locale,theme,width,'film-realtime')
+                stage='film-reconnect'
                 page.wait_for_timeout(1300);before=count()
                 update(7);request(SOCKET+'/qa/reconnect',{'collection_id':RANK})
-                wait(lambda:count()>before)
+                wait_subscription(page,before,'film-reconnect-subscription')
                 expect(mean).to_contain_text('8,7' if locale=='pt-BR' else '8.7',timeout=10000)
+                stage='home-initial'
                 before=count();page.goto(ORIGIN+HOME,wait_until='domcontentloaded')
                 card=page.locator('.mm-poster-grid .mm-poster-card').filter(has_text='Além do horizonte').first
-                expect(card.locator('.mm-rating')).to_be_visible();wait(lambda:count()>before)
+                expect(card.locator('.mm-rating')).to_be_visible();wait_subscription(page,before,'home-subscription')
+                stage='home-visible-invalidation'
                 page.wait_for_timeout(1300);update(10);invalidate()
                 expect(card.locator('.mm-rating')).to_contain_text(expected,timeout=6000)
                 capture(page,locale,theme,width,'home-realtime')
+                stage='statistics-initial'
                 before=count();page.goto(ORIGIN+HOME+'/statistics',wait_until='domcontentloaded')
-                expect(page.locator('.mm-stats-grid')).to_be_visible();wait(lambda:count()>before)
-                page.wait_for_timeout(1300);stat_reads=reads('/statistics')
-                update(6);invalidate();wait(lambda:reads('/statistics')>stat_reads,6)
+                expect(page.locator('.mm-stats-grid')).to_be_visible();wait_subscription(page,before,'statistics-subscription')
+                stage='statistics-visible-invalidation'
+                page.wait_for_timeout(1600)
+                with page.expect_response(lambda r: urlparse(r.url).path == '/api'+HOME+'/statistics' and r.request.method=='GET',timeout=10000) as refreshed:
+                    update(6);invalidate()
+                assert refreshed.value.ok
+                page.wait_for_timeout(300)
                 expect(page.locator('.mm-stats-grid')).to_be_visible()
                 capture(page,locale,theme,width,'statistics-realtime')
-                results.append({'locale':locale,'theme':theme,'width':width,'passed':True})
+                results.append({'locale':locale,'theme':theme,'width':width,'passed':True,'observations':observations[-30:]})
             except Exception as e:
-                results.append({'locale':locale,'theme':theme,'width':width,'error':str(e)[:1000]})
+                results.append({'locale':locale,'theme':theme,'width':width,'stage':stage,'error':str(e)[:1000],'observations':observations[-30:],'subscriptions':count(),'active':active()})
                 page.screenshot(path=str(OUT/f'{locale}-{theme}-{width}-failure.png'))
             finally:context.close()
         browser.close()

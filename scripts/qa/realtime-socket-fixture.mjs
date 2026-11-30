@@ -8,6 +8,15 @@ const ids = new Set([
 ]);
 const counts = new Map();
 const http = createServer(async (req, res) => {
+  if (req.url === '/qa/active' && req.method === 'GET') {
+    const active = {};
+    for (const socket of channel.sockets.values())
+      if (socket.data.collection)
+        active[socket.data.collection] = (active[socket.data.collection] || 0) + 1;
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify(active));
+    return;
+  }
   if (req.url === '/qa/state' && req.method === 'GET') {
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify(Object.fromEntries(counts)));
