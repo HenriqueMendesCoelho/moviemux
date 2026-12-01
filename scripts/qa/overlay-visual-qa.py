@@ -215,7 +215,13 @@ try:
                 expect(trigger).to_be_focused()
                 assert detail_geo(page)==before
                 trigger.click()
-                popup.locator(".mm-watchlist-menu button").first.click()
+                choice=popup.locator(".mm-watchlist-menu button").first
+                choice.click()
+                expect(popup).to_be_visible()
+                expect(choice).to_be_disabled()
+                expect(choice).to_contain_text("✓")
+                expect(summary).to_be_visible()
+                page.keyboard.press("Escape")
                 expect(popup).not_to_be_visible()
                 expect(summary).to_be_visible()
                 expect(trigger).to_be_focused()
