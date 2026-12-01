@@ -43,7 +43,10 @@ const { count } = useRecommendationUnread();
       <span v-if="count" aria-hidden="true">{{ count > 99 ? '99+' : count }}</span>
     </NuxtLink>
     <span class="mm-muted">{{ t('shell.story') }}</span
-    ><NuxtLink :to="{ name: 'movie-discover' }" class="mm-text-button"
+    ><NuxtLink
+      :to="{ name: 'movie-discover' }"
+      class="mm-text-button"
+      :aria-label="t('shell.explore')"
       >{{ t('shell.explore') }} <BaseIcon name="arrow"
     /></NuxtLink>
   </header>
@@ -54,6 +57,24 @@ const { count } = useRecommendationUnread();
   display: none;
 }
 @media (max-width: 760px) {
+  .mm-topbar {
+    gap: 8px;
+  }
+  .mm-topbar .mm-text-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 4px;
+    border: 1px solid var(--mm-border);
+    border-radius: var(--mm-control-radius);
+    background: var(--mm-control-bg);
+    color: var(--mm-link);
+    white-space: nowrap;
+  }
   .mm-mobile-recommendations {
     display: inline-grid;
     position: relative;
