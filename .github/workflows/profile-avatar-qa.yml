@@ -1,13 +1,13 @@
 name: MovieMux profile photo QA (isolated)
 on:
   push:
-    branches: [feat/profile-photo-r2]
+    branches: [feat/profile-photo-integrated]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
-    if: github.ref == 'refs/heads/feat/profile-photo-r2'
+    if: github.ref == 'refs/heads/feat/profile-photo-integrated'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:

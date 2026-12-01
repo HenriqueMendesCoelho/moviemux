@@ -9,13 +9,14 @@ on:
       - feat/review-friendships
       - feat/review-series-ratings
       - feat/review-friendship-handles
+      - feat/profile-photo-integrated
       - fix/post-release-ui-regressions
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
-    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles' || github.ref == 'refs/heads/fix/post-release-ui-regressions'
+    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles' || github.ref == 'refs/heads/fix/post-release-ui-regressions' || github.ref == 'refs/heads/feat/profile-photo-integrated'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -57,7 +58,7 @@ jobs:
           retention-days: 7
   browser:
     needs: verify
-    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles' || github.ref == 'refs/heads/fix/post-release-ui-regressions'
+    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles' || github.ref == 'refs/heads/fix/post-release-ui-regressions' || github.ref == 'refs/heads/feat/profile-photo-integrated'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
