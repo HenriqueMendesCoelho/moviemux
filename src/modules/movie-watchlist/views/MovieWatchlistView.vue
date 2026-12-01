@@ -778,6 +778,14 @@ function cancelReorder() {
 .mm-watchlist-density-heading {
   justify-content: flex-end;
 }
+@container movie-browse (max-width: 46em) {
+  .mm-browse-toolbar-watchlist {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mm-watchlist-density-heading {
+    justify-content: space-between;
+  }
+}
 .mm-poster-slot {
   min-width: 0;
   border-radius: 14px;

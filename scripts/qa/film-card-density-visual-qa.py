@@ -35,8 +35,10 @@ def load(page,path):
     page.goto(ORIGIN+path,wait_until='domcontentloaded');page.wait_for_function("""() => {const a=document.querySelector('#__nuxt')?.__vue_app__;return Boolean(a)&&a.config.globalProperties?.$nuxt?.isHydrating!==true}""")
     expect(page.locator('.mm-density-toggle')).to_be_visible();expect(page.locator('.mm-film-grid .mm-context-trigger').first).to_be_visible()
 
-def shot(page,name):
-    page.locator('.mm-density-toggle').scroll_into_view_if_needed();page.screenshot(path=OUT/f'{name}.png',animations='disabled')
+def shot(page,name,focus_grid=False):
+    toggle=page.locator('.mm-density-toggle');toggle.scroll_into_view_if_needed()
+    if focus_grid: toggle.evaluate("e=>window.scrollTo(0,Math.max(0,e.getBoundingClientRect().top+scrollY-90))")
+    page.screenshot(path=OUT/f'{name}.png',animations='disabled')
 try:
     ready()
     with sync_playwright() as pw:
@@ -51,9 +53,11 @@ try:
                     prefix=f'{locale}-{theme}-{width}';columns={}
                     try:
                         load(page,HOME);expect(page.locator('html')).to_have_attribute('data-theme',theme)
-                        before=grid_state(page,'comfortable',width);page.locator('.mm-density-toggle').click();after=grid_state(page,'compact',width);assert after>before;columns['collection']=[before,after];shot(page,prefix+'-collection-compact')
-                        load(page,'/movie/discover');after=grid_state(page,'compact',width);shot(page,prefix+'-discover-compact');page.locator('.mm-density-toggle').click();before=grid_state(page,'comfortable',width);assert after>before;columns['discover']=[before,after];shot(page,prefix+'-discover-comfortable');page.locator('.mm-density-toggle').click();grid_state(page,'compact',width)
-                        load(page,'/movie/watchlist/list-1');after=grid_state(page,'compact',width);shot(page,prefix+'-watchlist-compact');page.locator('.mm-density-toggle').click();before=grid_state(page,'comfortable',width);assert after>before;columns['watchlist']=[before,after];page.locator('.mm-density-toggle').click()
+                        before=grid_state(page,'comfortable',width);page.locator('.mm-density-toggle').click();after=grid_state(page,'compact',width);assert after>before;columns['collection']=[before,after];shot(page,prefix+'-collection-compact',True)
+                        load(page,'/movie/discover');after=grid_state(page,'compact',width);shot(page,prefix+'-discover-compact');shot(page,prefix+'-discover-grid',True);page.locator('.mm-density-toggle').click();before=grid_state(page,'comfortable',width);assert after>before;columns['discover']=[before,after];shot(page,prefix+'-discover-comfortable');page.locator('.mm-density-toggle').click();grid_state(page,'compact',width)
+                        load(page,'/movie/watchlist/list-1');after=grid_state(page,'compact',width);
+                        if width<=700: assert page.locator('#watchlist-search').bounding_box()['width']>=width-90
+                        shot(page,prefix+'-watchlist-compact');page.locator('.mm-density-toggle').click();before=grid_state(page,'comfortable',width);assert after>before;columns['watchlist']=[before,after];page.locator('.mm-density-toggle').click()
                         page.locator('.mm-reorder-entry').click();expect(page.locator('.mm-density-toggle')).to_have_count(0);expect(page.locator('.mm-reorder-grid')).not_to_have_class(__import__('re').compile('mm-compact'));expect(page.locator('.mm-reorder-grid')).to_be_visible()
                         library=json.loads((ROOT/'i18n'/'locales'/locale/'library.json').read_text());page.get_by_role('button',name=library['cancel'],exact=True).click();grid_state(page,'compact',width);page.reload(wait_until='domcontentloaded');expect(page.locator('.mm-density-toggle')).to_have_attribute('aria-pressed','true');grid_state(page,'compact',width)
                         load(page,'/home');after=grid_state(page,'compact',width);page.locator('.mm-density-toggle').click();before=grid_state(page,'comfortable',width);assert after>before;columns['legacy-home']=[before,after];page.locator('.mm-density-toggle').click();grid_state(page,'compact',width)
