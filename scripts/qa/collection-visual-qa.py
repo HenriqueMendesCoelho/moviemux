@@ -647,7 +647,7 @@ try:
                                 roster = page.locator(".mm-member-roster")
                                 expect(roster).to_be_visible()
                                 roster.locator("button[aria-expanded]").click()
-                                expect(roster.get_by_text("Marina",exact=True)).to_be_visible()
+                                expect(roster.get_by_role("heading",name="Marina",exact=True)).to_be_visible()
                                 roster.locator(".mm-roster-members li button").click()
                                 group = roster.locator(".mm-roster-permission-group").filter(has_text=("Revelação de notas" if locale == "pt-BR" else "Reveal ratings"))
                                 expect(group.locator("input")).to_have_count(2)
