@@ -147,7 +147,7 @@
   "intersectionFailed": "Could not verify the selection. Refresh and review again.",
   "intersectionRefresh": "Refresh and review again",
   "intersectionEmpty": "No films in common.",
-  "intersectionSelected": "{count} selected (maximum 100)",
+  "intersectionSelected": "{count} selected (maximum 100) | {count} selected (maximum 100)",
   "intersectionSelectVisible": "Select loaded films (up to 100)",
   "intersectionClear": "Clear selection",
   "intersectionMoreMovies": "Load more matches",
