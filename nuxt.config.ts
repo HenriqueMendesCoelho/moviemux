@@ -101,6 +101,7 @@ export default defineNuxtConfig({
       tvEnabled: false,
       rankingTmdbPickerEnabled: false,
       rankingRatingCopyEnabled: false,
+      recommendationRealtimeEnabled: false,
       legacyFilmHandoffEnabled: false,
       tmdbImageBase: process.env.TMDB_IMAGE_BASE || 'https://image.tmdb.org/t/p',
     },

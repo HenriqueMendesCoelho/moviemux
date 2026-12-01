@@ -10,10 +10,15 @@ const kit = vi.hoisted(() => ({
   unreadCount: vi.fn(),
   getWatchlists: vi.fn(),
   addMovie: vi.fn(),
-  user: { user: { id: 'viewer', generation: 'one', isLoged: true } },
+  user: { user: { id: 'viewer', generation: 'one', isLoged: true }, csrfToken: 'csrf-one' },
+  realtime: vi.fn(),
+  realtimeEnabled: false,
   watchlists: [] as unknown[],
 }));
 vi.mock('~/modules/recommendations/service', () => ({ RecommendationService: kit }));
+vi.mock('~/modules/recommendations/realtime', () => ({
+  createRecommendationRealtime: kit.realtime,
+}));
 vi.mock('~/core/stores/UserStore', () => ({ useUserStore: () => reactive(kit.user) }));
 vi.mock('~/modules/movie-watchlist/stores/MovieWatchlistStore', () => ({
   useMovieWatchlistStore: () => reactive(kit),
@@ -64,6 +69,14 @@ beforeEach(() => {
   user.user.id = 'viewer';
   user.user.generation = 'one';
   user.user.isLoged = true;
+  user.csrfToken = 'csrf-one';
+  kit.realtimeEnabled = false;
+  vi.stubGlobal('useRuntimeConfig', () => ({
+    public: {
+      tmdbImageBase: 'https://images.test/t/p',
+      recommendationRealtimeEnabled: kit.realtimeEnabled,
+    },
+  }));
   kit.watchlists = [
     { id: 'own-list', name: 'Minha lista', user: { id: 'viewer' }, movies_wishlists: [] },
     { id: 'other-list', name: 'Lista alheia', user: { id: 'other' }, movies_wishlists: [] },
@@ -223,6 +236,7 @@ describe('session-scoped unread provider', () => {
     const wrapper = mountProvider();
     await flushPromises();
     expect(wrapper.get('#unread-count').text()).toBe('1');
+    expect(kit.realtime).not.toHaveBeenCalled();
     kit.unreadCount.mockResolvedValue(5);
     window.dispatchEvent(new Event('focus'));
     await flushPromises();
@@ -253,6 +267,91 @@ describe('session-scoped unread provider', () => {
     complete(99);
     await flushPromises();
     expect(wrapper.get('#unread-count').text()).toBe('2');
+    wrapper.unmount();
+  });
+});
+
+describe('opt-in recommendation realtime REST reconciliation', () => {
+  it('cleans up old generation immediately and does not reuse its CSRF or callback', async () => {
+    kit.realtimeEnabled = true;
+    const stopOne = vi.fn();
+    const stopTwo = vi.fn();
+    kit.realtime.mockReturnValueOnce({ stop: stopOne }).mockReturnValueOnce({ stop: stopTwo });
+    let state!: ReturnType<typeof useRecommendationUnread>;
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          provideRecommendationUnread();
+          const Child = defineComponent({
+            setup() {
+              state = useRecommendationUnread();
+              return () => h('span', String(state.count.value));
+            },
+          });
+          return () => h(Child);
+        },
+      }),
+    );
+    await flushPromises();
+    expect(kit.realtime).toHaveBeenCalledExactlyOnceWith('csrf-one', expect.any(Function));
+    const oldHint = kit.realtime.mock.calls[0]![1] as () => Promise<void>;
+    await oldHint();
+    expect(state.revision.value).toBe(1);
+    const user = reactive(kit.user);
+    user.user.generation = 'two';
+    user.csrfToken = 'csrf-two';
+    expect(stopOne).toHaveBeenCalledOnce();
+    await flushPromises();
+    expect(kit.realtime).toHaveBeenCalledTimes(2);
+    expect(kit.realtime).toHaveBeenLastCalledWith('csrf-two', expect.any(Function));
+    await oldHint();
+    expect(state.revision.value).toBe(1);
+    const newHint = kit.realtime.mock.calls[1]![1] as () => Promise<void>;
+    await newHint();
+    expect(state.revision.value).toBe(2);
+    user.user.isLoged = false;
+    expect(stopTwo).toHaveBeenCalledOnce();
+    await newHint();
+    expect(state.revision.value).toBe(2);
+    wrapper.unmount();
+  });
+
+  it('refetches the inbox from REST and defers invalidation while an unsent reply is open', async () => {
+    kit.realtimeEnabled = true;
+    kit.realtime.mockReturnValue({ stop: vi.fn() });
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          provideRecommendationUnread();
+          return () => h(Inbox);
+        },
+      }),
+    );
+    await flushPromises();
+    expect(kit.list).toHaveBeenCalledOnce();
+    const hint = kit.realtime.mock.calls[0]![1] as () => Promise<void>;
+    kit.list.mockResolvedValue({
+      items: [row(undefined, { title: 'New REST snapshot' })],
+      next_cursor: null,
+    });
+    await hint();
+    await flushPromises();
+    expect(kit.list).toHaveBeenCalledTimes(2);
+    expect(wrapper.text()).toContain('New REST snapshot');
+    await wrapper.get('.mm-recommendation-reply-button').trigger('click');
+    await wrapper.get('textarea').setValue('Draft');
+    kit.list.mockResolvedValue({
+      items: [row(undefined, { title: 'Later REST snapshot' })],
+      next_cursor: null,
+    });
+    await hint();
+    await flushPromises();
+    expect(kit.list).toHaveBeenCalledTimes(2);
+    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('Draft');
+    await wrapper.get('.mm-recommendation-reply button[type=button]').trigger('click');
+    await flushPromises();
+    expect(kit.list).toHaveBeenCalledTimes(3);
+    expect(wrapper.text()).toContain('Later REST snapshot');
     wrapper.unmount();
   });
 });

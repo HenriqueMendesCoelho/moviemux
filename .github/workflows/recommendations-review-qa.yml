@@ -5,12 +5,13 @@ on:
       - feat/private-recommendations
       - feat/collapsed-achievements
       - feat/review-tv-availability
+      - feat/review-recommendation-realtime
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
-    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability'
+    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -52,7 +53,7 @@ jobs:
           retention-days: 7
   browser:
     needs: verify
-    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability'
+    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -73,6 +74,7 @@ jobs:
           - realtime
           - pwa
           - recommendations
+          - recommendation-realtime
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -123,6 +125,7 @@ jobs:
             realtime) python scripts/qa/realtime-visual-qa.py ;;
             pwa) python scripts/qa/pwa-native-browser-qa.py ;;
             recommendations) python scripts/qa/recommendation-visual-qa.py ;;
+            recommendation-realtime) python scripts/qa/recommendation-realtime-qa.py ;;
             *) exit 1 ;;
           esac
       - name: Upload exact-candidate browser evidence

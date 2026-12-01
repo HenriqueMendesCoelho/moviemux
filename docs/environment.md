@@ -93,3 +93,5 @@ recomendação de série. Recomendações históricas permanecem visíveis somen
 com leitura e resposta sujeita à autorização do backend. Filmes continuam disponíveis.
 Não ative em produção até validar os endpoints de catálogo TV, temporadas e episódios no KIT,
 as versões compatíveis e ambas as flags em ambiente isolado. Não há sondagem automática.
+
+A atualização instantânea das recomendações é opt-in: mantenha `NUXT_PUBLIC_RECOMMENDATION_REALTIME_ENABLED=false` até confirmar o serviço Socket.IO compatível e o produtor backend. Com a flag desligada, REST, atualização manual, foco e polling mantêm a entrega e leitura de mensagens. Nenhum conteúdo de recomendação passa pelo socket.

@@ -29,6 +29,7 @@ const items = ref<RecommendationItem[]>([]);
 const cursor = ref<string | null>(null);
 const loading = ref(false);
 const loaded = ref(false);
+const realtimePending = ref(false);
 const loadError = ref(false);
 const busy = ref('');
 const feedback = ref<{ id: string; key: string } | null>(null);
@@ -58,6 +59,7 @@ function reset() {
   epoch++;
   listEpoch++;
   watchlistEpoch++;
+  realtimePending.value = false;
   direction.value = props.requestedDirection;
   items.value = [];
   cursor.value = null;
@@ -95,6 +97,7 @@ async function load(more = false, quiet = false) {
   // the notification count but does not discard the older cards or move focus.
   if (quiet && (expandedHistory || replyFor.value || detailsOpen.value || watchlistOpen.value))
     return;
+  realtimePending.value = false;
   const started = epoch;
   const key = session.value;
   const request = ++listEpoch;
@@ -130,6 +133,7 @@ async function load(more = false, quiet = false) {
 function switchDirection(tab: RecommendationDirection, updateRoute = true) {
   if (direction.value === tab || busy.value) return;
   listEpoch++;
+  realtimePending.value = false;
   direction.value = tab;
   if (updateRoute) emit('directionChange', tab);
   loading.value = false;
@@ -149,6 +153,30 @@ watch(
   () => props.requestedDirection,
   (tab) => switchDirection(tab, false),
 );
+
+function drainRealtime() {
+  if (
+    !realtimePending.value ||
+    !active ||
+    !session.value ||
+    document.visibilityState === 'hidden' ||
+    loading.value ||
+    busy.value ||
+    expandedHistory ||
+    replyFor.value ||
+    detailsOpen.value ||
+    watchlistOpen.value
+  )
+    return;
+  void load(false, true);
+}
+
+watch(unread.revision, () => {
+  if (!active || !session.value || document.visibilityState === 'hidden') return;
+  realtimePending.value = true;
+  drainRealtime();
+});
+watch([loading, busy, replyFor, detailsOpen, watchlistOpen], drainRealtime);
 
 function refreshVisible() {
   if (document.visibilityState !== 'hidden') void load(false, true);

@@ -12,6 +12,11 @@ import {
   collectionRealtimeAck,
   collectionRealtimeEmpty,
 } from '../../core/collection-realtime-contract';
+import {
+  recommendationRealtimeAck,
+  recommendationRealtimeEmpty,
+  recommendationRealtimeEnabled,
+} from '../../core/recommendation-realtime-contract';
 
 // Narrow adapter boundary for Engine.IO's protected transport registry.
 // Needed to bind polling/upgrade SIDs to the cookie that created the transport.
@@ -21,7 +26,7 @@ class SessionEngine extends Engine {
   }
 }
 
-const namespaces = ['/movie/all', '/movie/note', '/collections'] as const;
+const namespaces = ['/movie/all', '/movie/note', '/collections', '/recommendations'] as const;
 const movieEvents = [
   'update-movie',
   'create-note',
@@ -52,6 +57,9 @@ type Bridge = {
   collection?: string;
   collectionReady: boolean;
   collectionAttempt: number;
+  recommendationSubscribed: boolean;
+  recommendationReady: boolean;
+  recommendationAttempt: number;
   ready: boolean;
   closed: boolean;
   dispose: (endSession?: boolean) => void;
@@ -133,6 +141,41 @@ export default defineNitroPlugin((nitroApp) => {
       return false;
     }
   }
+  function clearRecommendation(bridge: Bridge, notify = true) {
+    bridge.recommendationAttempt++;
+    bridge.recommendationSubscribed = false;
+    bridge.recommendationReady = false;
+    if (notify && bridge.upstream.connected && active(bridge))
+      bridge.upstream.emit('recommendations:unsubscribe', {});
+  }
+
+  async function subscribeRecommendation(bridge: Bridge): Promise<boolean> {
+    bridge.recommendationReady = false;
+    bridge.recommendationSubscribed = true;
+    const attempt = ++bridge.recommendationAttempt;
+    const current = () =>
+      active(bridge) && bridge.recommendationSubscribed && bridge.recommendationAttempt === attempt;
+    if (!bridge.upstream.connected || !active(bridge)) {
+      if (current()) clearRecommendation(bridge);
+      return false;
+    }
+    try {
+      const ack: unknown = await bridge.upstream
+        .timeout(5_000)
+        .emitWithAck('recommendations:subscribe', {});
+      if (!current() || !bridge.upstream.connected) return false;
+      if (!recommendationRealtimeAck(ack)) {
+        clearRecommendation(bridge);
+        return false;
+      }
+      bridge.recommendationReady = true;
+      return true;
+    } catch {
+      if (current()) clearRecommendation(bridge);
+      return false;
+    }
+  }
+
   for (const name of namespaces) {
     const namespace = io.of(name);
     namespace.use(async (downstream, next) => {
@@ -144,6 +187,13 @@ export default defineNitroPlugin((nitroApp) => {
         assertSessionCsrf(session.csrfToken, downstream.handshake.auth.csrf);
       } catch {
         next(connectionError('SESSION_REQUIRED'));
+        return;
+      }
+      if (
+        name === '/recommendations' &&
+        !recommendationRealtimeEnabled(useRuntimeConfig().public.recommendationRealtimeEnabled)
+      ) {
+        next(connectionError('REALTIME_UNAVAILABLE'));
         return;
       }
       let endpoint: URL;
@@ -172,11 +222,15 @@ export default defineNitroPlugin((nitroApp) => {
         ready: false,
         collectionReady: false,
         collectionAttempt: 0,
+        recommendationSubscribed: false,
+        recommendationReady: false,
+        recommendationAttempt: 0,
         closed: false,
         dispose(endSession = false) {
           if (bridge.closed) return;
           bridge.closed = true;
           clearCollection(bridge, false);
+          clearRecommendation(bridge, false);
           clearTimeout(expiryTimer);
           clearTimeout(handshakeTimer);
           bridges.delete(bridge);
@@ -224,6 +278,11 @@ export default defineNitroPlugin((nitroApp) => {
               if (active(bridge) && upstream.connected)
                 downstream.emit('bridge:upstream', { connected: ok && bridge.collectionReady });
             });
+          } else if (name === '/recommendations' && bridge.recommendationSubscribed) {
+            void subscribeRecommendation(bridge).then((ok) => {
+              if (active(bridge) && upstream.connected)
+                downstream.emit('bridge:upstream', { connected: ok && bridge.recommendationReady });
+            });
           } else {
             downstream.emit('bridge:upstream', { connected: true });
             if (name === '/movie/all') downstream.emit('update', { event: 'update' });
@@ -234,6 +293,10 @@ export default defineNitroPlugin((nitroApp) => {
         if (name === '/collections') {
           bridge.collectionAttempt++;
           bridge.collectionReady = false;
+        }
+        if (name === '/recommendations') {
+          bridge.recommendationAttempt++;
+          bridge.recommendationReady = false;
         }
         if (bridge.ready && active(bridge))
           downstream.emit('bridge:upstream', { connected: false });
@@ -251,7 +314,9 @@ export default defineNitroPlugin((nitroApp) => {
         ? ['update']
         : name === '/collections'
           ? ['collection:invalidate']
-          : movieEvents) {
+          : name === '/recommendations'
+            ? ['recommendations:invalidate']
+            : movieEvents) {
         upstream.on(event, (payload: unknown) => {
           if (!active(bridge)) {
             bridge.dispose(true);
@@ -262,6 +327,11 @@ export default defineNitroPlugin((nitroApp) => {
             const target = collectionRealtimeScope(payload);
             if (target && bridge.collectionReady && target === bridge.collection)
               downstream.emit('collection:invalidate', { collection_id: target });
+            return;
+          }
+          if (name === '/recommendations') {
+            if (bridge.recommendationReady && recommendationRealtimeEmpty(payload))
+              downstream.emit('recommendations:invalidate', {});
             return;
           }
           if (name === '/movie/note') {
@@ -310,6 +380,23 @@ export default defineNitroPlugin((nitroApp) => {
         downstream.on('collection:unsubscribe', (value: unknown, ack?: unknown) => {
           clearCollection(bridge);
           if (typeof ack === 'function') ack({ ok: collectionRealtimeEmpty(value) });
+        });
+      }
+      if (name === '/recommendations') {
+        downstream.on('recommendations:subscribe', (value: unknown, ack?: unknown) => {
+          const reply = (ok: boolean) => {
+            if (typeof ack === 'function') ack({ ok });
+          };
+          if (!recommendationRealtimeEmpty(value)) {
+            clearRecommendation(bridge);
+            reply(false);
+            return;
+          }
+          void subscribeRecommendation(bridge).then(reply);
+        });
+        downstream.on('recommendations:unsubscribe', (value: unknown, ack?: unknown) => {
+          clearRecommendation(bridge);
+          if (typeof ack === 'function') ack({ ok: recommendationRealtimeEmpty(value) });
         });
       }
       if (name === '/movie/note') {

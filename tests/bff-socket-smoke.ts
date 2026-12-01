@@ -123,7 +123,7 @@ const upstream = new Server(socketHttp, { path: '/ws' });
 const upstreamPort = await listen(socketHttp);
 const seenTokens: string[] = [];
 let forbiddenRelays = 0;
-for (const namespace of ['/movie/all', '/movie/note', '/collections']) {
+for (const namespace of ['/movie/all', '/movie/note', '/collections', '/recommendations']) {
   const channel = upstream.of(namespace);
   channel.use((socket, next) => {
     const token = socket.handshake.auth.token as string;
@@ -163,6 +163,33 @@ for (const namespace of ['/movie/all', '/movie/note', '/collections']) {
         },
       );
     }
+    if (namespace === '/recommendations') {
+      const accountRoom = tokens.get(socket.handshake.auth.token as string)?.name;
+      socket.on(
+        'recommendations:subscribe',
+        (value: unknown, ack: (result: { ok: boolean }) => void) => {
+          if (
+            !accountRoom ||
+            !value ||
+            typeof value !== 'object' ||
+            Array.isArray(value) ||
+            Object.keys(value).length !== 0
+          ) {
+            ack({ ok: false });
+            return;
+          }
+          void socket.join(accountRoom);
+          ack({ ok: true });
+        },
+      );
+      socket.on(
+        'recommendations:unsubscribe',
+        (_value: unknown, ack?: (result: { ok: boolean }) => void) => {
+          if (accountRoom) void socket.leave(accountRoom);
+          ack?.({ ok: true });
+        },
+      );
+    }
     socket.on('join-room', ({ room }: { room: string }) => {
       void socket.join(room);
     });
@@ -176,7 +203,7 @@ for (const namespace of ['/movie/all', '/movie/note', '/collections']) {
 }
 const port = await unusedPort();
 const base = `http://127.0.0.1:${port}`;
-function startServer() {
+function startServer(recommendationRealtime = true) {
   const child = spawn(process.execPath, [output], {
     cwd: root,
     env: {
@@ -188,6 +215,7 @@ function startServer() {
       NUXT_APP_SECRET: fixtureSecret,
       NUXT_API_UPSTREAM: `http://127.0.0.1:${apiPort}/api`,
       NUXT_SOCKET_UPSTREAM: `http://127.0.0.1:${upstreamPort}`,
+      NUXT_PUBLIC_RECOMMENDATION_REALTIME_ENABLED: String(recommendationRealtime),
       NUXT_TRUSTED_ORIGINS: base,
       NUXT_SESSION_COOKIE_SECURE: 'false',
     },
@@ -411,10 +439,59 @@ try {
   checks.push(
     'Collection reconnect reauthorizes current scope before resuming identifier invalidations',
   );
+  const ra = await connected(client(a, '/recommendations'));
+  const rb = await connected(client(b, '/recommendations'));
+  assert.deepEqual(await ra.timeout(3000).emitWithAck('recommendations:subscribe', {}), {
+    ok: true,
+  });
+  assert.deepEqual(await rb.timeout(3000).emitWithAck('recommendations:subscribe', {}), {
+    ok: true,
+  });
+  const recommendationNamespace = upstream.of('/recommendations');
+  let otherRecommendationHints = 0;
+  rb.on('recommendations:invalidate', () => otherRecommendationHints++);
+  const ownHint = event(ra, 'recommendations:invalidate');
+  recommendationNamespace.to('a@fixture.test').emit('recommendations:invalidate', {});
+  assert.deepEqual(await ownHint, {});
+  await pause(100);
+  assert.equal(otherRecommendationHints, 0);
+  checks.push(
+    'Recommendations deliver only empty own-account invalidation after exact acknowledgement',
+  );
+
+  assert.deepEqual(await ra.timeout(3000).emitWithAck('recommendations:unsubscribe', {}), {
+    ok: true,
+  });
+  let unsubscribedHints = 0;
+  const onUnsubscribedHint = () => unsubscribedHints++;
+  ra.on('recommendations:invalidate', onUnsubscribedHint);
+  recommendationNamespace.to('a@fixture.test').emit('recommendations:invalidate', {});
+  await pause(100);
+  assert.equal(unsubscribedHints, 0);
+  ra.off('recommendations:invalidate', onUnsubscribedHint);
+  assert.deepEqual(await ra.timeout(3000).emitWithAck('recommendations:subscribe', {}), {
+    ok: true,
+  });
+  const recommendationUpstreamA = [...recommendationNamespace.sockets.values()].find(
+    (socket) => tokens.get(socket.handshake.auth.token as string)?.name === 'a@fixture.test',
+  );
+  assert.ok(recommendationUpstreamA);
+  const recommendationLost = event<{ connected: boolean }>(ra, 'bridge:upstream');
+  recommendationUpstreamA.conn.close();
+  assert.equal((await recommendationLost).connected, false);
+  assert.equal((await event<{ connected: boolean }>(ra, 'bridge:upstream', 10000)).connected, true);
+  const recommendationRestored = event(ra, 'recommendations:invalidate');
+  recommendationNamespace.to('a@fixture.test').emit('recommendations:invalidate', {});
+  assert.deepEqual(await recommendationRestored, {});
+  checks.push(
+    'Recommendations unsubscribe and reconnect restore only current acknowledged account',
+  );
+
   const ended = [
     event(sa, 'bridge:session-ended'),
     event(polling, 'bridge:session-ended'),
     event(ca, 'bridge:session-ended'),
+    event(ra, 'bridge:session-ended'),
   ];
   const logout = await fetch(`${base}/api/logout`, {
     method: 'POST',
@@ -428,6 +505,8 @@ try {
   assert.equal(sb.connected, true);
   assert.equal(ca.connected, false);
   assert.equal(cb.connected, true);
+  assert.equal(ra.connected, false);
+  assert.equal(rb.connected, true);
   checks.push('Logout closes all matching namespaces, preserving another session');
   const replay = client(a),
     rejected = event(replay, 'connect_error');
@@ -492,6 +571,30 @@ try {
   assert.equal(await loggedOut, 'io server disconnect');
   assert.equal(restarting.active, false, 'Logout must not automatically reconnect');
   checks.push('Logout still permanently disconnects automatic-reconnect clients after restart');
+  await stopServer();
+  server = startServer(false);
+  let disabledReady = false;
+  for (let attempt = 0; attempt < 50; attempt++) {
+    try {
+      const response = await fetch(base, { signal: AbortSignal.timeout(500) });
+      if (response.status < 500) {
+        disabledReady = true;
+        break;
+      }
+    } catch {
+      /* bounded startup polling */
+    }
+    await pause(200);
+  }
+  assert.ok(disabledReady, 'Opt-out BFF becomes ready');
+  const disabledSession = await login('disabled@fixture.test');
+  const disabled = client(disabledSession, '/recommendations');
+  const disabledError = event<{ data?: { code?: string } }>(disabled, 'connect_error');
+  disabled.connect();
+  assert.equal((await disabledError).data?.code, 'REALTIME_UNAVAILABLE');
+  assert.equal(disabled.connected, false);
+  disabled.disconnect();
+  checks.push('Recommendation realtime opt-out disables the BFF namespace itself');
   console.log(
     `PASS: ${checks.length} production BFF socket/security checks; synthetic local upstreams only.`,
   );
