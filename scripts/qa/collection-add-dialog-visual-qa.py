@@ -119,7 +119,7 @@ try:
                         stage='uncertain attach warns and never retries automatically'
                         open_header(page);search(page,'QA Uncertain Film');button=dialog(page).locator('.mm-catalog-results button');expect(button).to_be_enabled();button.click()
                         expect(dialog(page).get_by_text(catalog['uncertain'],exact=True)).to_be_visible();page.keyboard.press('Escape');expect(confirm(page)).to_contain_text(tmdb['uncertainLeaveTitle'])
-                        confirm(page).get_by_role('button',name=tmdb['stay']).click();opened(page);expect(dialog(page).get_by_role('button',name=catalog['check'])).to_be_visible()
+                        confirm(page).get_by_role('button',name=tmdb['stay']).click();expect(dialog(page)).to_be_visible();expect(page).to_have_url(ORIGIN+HOME+'?add=1');expect(form(page)).to_have_count(0);expect(dialog(page).get_by_role('button',name=catalog['check'])).to_be_visible();expect(dialog(page).get_by_text(catalog['uncertain'],exact=True)).to_be_visible()
                         x(page);expect(confirm(page)).to_be_visible();confirm(page).get_by_role('button',name=tmdb['leaveAnyway']).click();closed(page)
                         assert len(writes)==4,writes
                         stage='floating popup scroll preservation'
