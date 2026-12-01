@@ -135,6 +135,7 @@ def assert_gallery_closed(page):
     expect(toggle).to_be_visible()
     expect(toggle).to_have_attribute("aria-expanded","false")
     expect(toggle).to_have_attribute("aria-controls","xp-gallery-content")
+    expect(page.locator("#xp-gallery-content")).to_be_hidden()
     expect(page.locator(".xp-gallery-content, .xp-badge, .xp-legacy")).to_have_count(0)
     if LEVEL >= 10:
         expect(page.locator(".xp-status-box .xp-real-art")).to_have_count(1,timeout=12000)
@@ -154,7 +155,8 @@ def set_gallery(page,width,opened):
         expect(toggle).to_be_focused()
     expect(toggle).to_have_attribute("aria-expanded","true" if opened else "false")
     if opened:
-        expect(page.locator("#xp-gallery-content.xp-gallery-content")).to_be_visible()
+        expect(page.locator("#xp-gallery-content")).to_be_visible()
+        expect(page.locator("#xp-gallery-content > .xp-gallery-content")).to_be_visible()
         expect(page.locator(".xp-badge")).to_have_count(19)
     else:
         assert_gallery_closed(page)

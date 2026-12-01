@@ -67,6 +67,7 @@ def assert_closed(page):
     expect(toggle).to_have_attribute("aria-controls","xp-gallery-content")
     assert toggle.evaluate("el => el.tagName === 'BUTTON'"), "Disclosure must be a native button"
     assert toggle.inner_text().strip() or toggle.get_attribute("aria-label"), "Disclosure needs an accessible name"
+    expect(page.locator("#xp-gallery-content")).to_be_hidden()
     expect(page.locator(".xp-gallery-content, .xp-badge, .xp-legacy")).to_have_count(0)
     if CURRENT:
         expect(page.locator(".xp-status-box .xp-real-art")).to_have_count(1,timeout=12000)
@@ -87,7 +88,8 @@ def activate(page,toggle,width,opening):
         expect(toggle).to_be_focused()
     expect(toggle).to_have_attribute("aria-expanded","true" if opening else "false")
     if opening:
-        expect(page.locator("#xp-gallery-content.xp-gallery-content")).to_be_visible()
+        expect(page.locator("#xp-gallery-content")).to_be_visible()
+        expect(page.locator("#xp-gallery-content > .xp-gallery-content")).to_be_visible()
     else:
         assert_closed(page)
 
