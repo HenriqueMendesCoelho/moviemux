@@ -79,7 +79,12 @@ try:
                     page.on('request',observe)
                     try:
                         go(page,HOME);grid=page.locator('.mm-poster-grid');recent=page.locator('.mm-recent-strip');expect(grid).to_be_visible();expect(recent).to_be_visible()
-                        search_field=page.locator('#collection-search');search_field.fill('Sol');search_field.press('Enter');expect(page.locator('.mm-filter-chips')).to_be_visible()
+                        expect(grid).to_have_attribute('aria-busy','false')
+                        submit=page.locator('.mm-browse-toolbar-home .mm-search-submit');expect(submit).to_be_enabled()
+                        search_field=page.locator('#collection-search');search_field.fill('Sol')
+                        expect(page.locator('.mm-browse-toolbar-home .mm-search-clear')).to_be_visible()
+                        search_field.press('Enter');expect(page.locator('.mm-filter-chips')).to_contain_text('Sol')
+                        expect(grid).to_have_attribute('aria-busy','false')
                         sorting=page.locator('.mm-browse-toolbar-home .mm-select-trigger');sorting.click();page.locator('.mm-select-option').nth(1).click()
                         genre=page.locator('.mm-browse-toolbar-home .mm-multiselect-trigger');genre.click();page.locator('.mm-multiselect-option').first.click();genre.click()
                         expected_sort=sorting.inner_text();expected_genre=genre.inner_text()
