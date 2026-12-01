@@ -34,6 +34,7 @@
     <div v-if="tab === 'progression'" ref="panel" tabindex="-1"><ProfileProgression /></div>
     <section v-else ref="panel" tabindex="-1" class="mm-card mm-profile-panel mm-glass-panel">
       <template v-if="tab === 'myData'">
+        <ProfileAvatarPanel v-if="avatarEnabled" />
         <PanelProfile />
         <OwnFriendshipUsername class="mm-profile-username" />
         <RankingInvitationAddress class="mm-profile-invitation-address" />
@@ -52,6 +53,9 @@ import OwnFriendshipUsername from '~/modules/friendships/components/OwnFriendshi
 import ProfileProgression from '~/modules/progression/components/ProfileProgression.vue';
 import SelfIdentityBadges from '~/modules/progression/components/SelfIdentityBadges.vue';
 import PanelProfile from '../components/PanelProfile.vue';
+import ProfileAvatarPanel from '../avatar/ProfileAvatarPanel.vue';
+import { avatarFeatureEnabled } from '../avatar/contract';
+const avatarEnabled = avatarFeatureEnabled(useRuntimeConfig().public.profileAvatarEnabled);
 import PanelSecurityProfile from '../components/PanelSecurityProfile.vue';
 const tab = ref('progression');
 const panel = ref<HTMLElement>();
