@@ -60,7 +60,7 @@
       <form
         v-if="!allowDrag"
         class="mm-filter-bar mm-browse-toolbar mm-browse-toolbar-watchlist"
-        @submit.prevent="applySearch"
+        @submit.prevent="submitSearch"
       >
         <BaseToolbarSearch
           id="watchlist-search"
@@ -76,17 +76,51 @@
             v-model="searchText"
             class="mm-search-input mm-toolbar-search-input"
             :disabled="loading || saving"
-            list="watchlist-titles"
             :placeholder="t('library.searchList')"
-            @input="applySearch"
+            autocomplete="off"
+            role="combobox"
+            aria-autocomplete="list"
+            :aria-expanded="showSuggestions"
+            :aria-controls="showSuggestions ? 'watchlist-suggestions' : undefined"
+            :aria-activedescendant="
+              showSuggestions && selectedSuggestion >= 0
+                ? 'watchlist-option-' + selectedSuggestion
+                : undefined
+            "
+            @focus="suggestionsFocused = true"
+            @blur="closeSuggestions"
+            @input="onSearchInput"
+            @keydown.down.prevent="moveSuggestion(1)"
+            @keydown.up.prevent="moveSuggestion(-1)"
+            @keydown.esc.stop="closeSuggestions"
           />
-          <datalist id="watchlist-titles">
-            <option
-              v-for="movie in watchlist?.movies_wishlists"
-              :key="movie.tmdb_id"
-              :value="movie.title || movie.title_english"
-            />
-          </datalist>
+          <template #suggestions>
+            <div
+              v-if="showSuggestions"
+              class="mm-search-suggestions-glass mm-watchlist-suggestions"
+              :style="suggestionPosition"
+            >
+              <ul
+                id="watchlist-suggestions"
+                ref="suggestionList"
+                role="listbox"
+                :aria-label="t('library.searchList')"
+              >
+                <li
+                  v-for="(suggestion, index) in suggestions"
+                  :id="'watchlist-option-' + index"
+                  :key="suggestion"
+                  role="option"
+                  :aria-selected="index === selectedSuggestion"
+                  :class="{ 'mm-selected': index === selectedSuggestion }"
+                  @pointerdown.prevent
+                  @click="chooseSuggestion(suggestion)"
+                >
+                  {{ suggestion }}
+                </li>
+              </ul>
+            </div>
+          </template>
         </BaseToolbarSearch>
         <span class="mm-result-count">{{ t('library.movieCount', filteredMovies.length) }}</span>
       </form> </template
@@ -214,6 +248,10 @@ const store = useMovieWatchlistStore();
 const watchlist = ref<WatchlistType>();
 const searchText = ref('');
 const searchInput = ref<HTMLInputElement>();
+const suggestionsFocused = ref(false);
+const selectedSuggestion = ref(-1);
+const suggestionList = ref<HTMLElement>();
+const suggestionPosition = ref<Record<string, string>>({});
 const loading = ref(true);
 const saving = ref(false);
 const error = ref('');
@@ -329,12 +367,122 @@ const filteredMovies = computed(() => {
       (movie.title_english || '').toLocaleLowerCase().includes(query),
   );
 });
+// Suggestions are a bounded view of the very same local bilingual filter.
+const suggestions = computed(() => {
+  if (!searchText.value.trim()) return [];
+  const labels = new Set<string>();
+  for (const movie of filteredMovies.value) {
+    const label = movie.title || movie.title_english;
+    if (label) labels.add(label);
+    if (labels.size === 8) break;
+  }
+  return [...labels];
+});
+const showSuggestions = computed(
+  () =>
+    suggestionsFocused.value &&
+    !loading.value &&
+    !saving.value &&
+    !allowDrag.value &&
+    suggestions.value.length > 0,
+);
+function closeSuggestions() {
+  suggestionsFocused.value = false;
+  selectedSuggestion.value = -1;
+}
+function onSearchInput() {
+  selectedSuggestion.value = -1;
+  suggestionsFocused.value = true;
+}
+function chooseSuggestion(title: string) {
+  searchText.value = title;
+  closeSuggestions();
+}
+function submitSearch() {
+  const selected = suggestions.value[selectedSuggestion.value];
+  if (showSuggestions.value && selected !== undefined) chooseSuggestion(selected);
+  else closeSuggestions();
+}
+function moveSuggestion(offset: number) {
+  suggestionsFocused.value = true;
+  if (!suggestions.value.length) return;
+  const count = suggestions.value.length;
+  selectedSuggestion.value =
+    selectedSuggestion.value < 0
+      ? offset > 0
+        ? 0
+        : count - 1
+      : (selectedSuggestion.value + offset + count) % count;
+  void nextTick(() => {
+    const list = suggestionList.value;
+    const option = list?.children[selectedSuggestion.value] as HTMLElement | undefined;
+    if (!list || !option) return;
+    const lr = list.getBoundingClientRect(),
+      or = option.getBoundingClientRect();
+    if (or.bottom > lr.bottom) list.scrollTop += or.bottom - lr.bottom;
+    else if (or.top < lr.top) list.scrollTop -= lr.top - or.top;
+  });
+}
+function placeSuggestions() {
+  const field = searchInput.value?.closest('.mm-toolbar-search');
+  const control = searchInput.value?.closest('.mm-toolbar-search-control');
+  if (!showSuggestions.value || !field || !control) return;
+  const box = field.getBoundingClientRect();
+  const input = control.getBoundingClientRect();
+  const viewport = window.visualViewport;
+  const x = viewport?.offsetLeft ?? 0;
+  const y = viewport?.offsetTop ?? 0;
+  const right = x + (viewport?.width ?? window.innerWidth);
+  const bottom = y + (viewport?.height ?? window.innerHeight);
+  if (input.bottom < y || input.top > bottom) {
+    closeSuggestions();
+    return;
+  }
+  const above = input.top - y - 12;
+  const below = bottom - input.bottom - 12;
+  const opensAbove = below < Math.min(280, above);
+  const width = Math.min(input.width, right - x - 16);
+  const left = Math.max(x + 8, Math.min(input.left, right - width - 8));
+  suggestionPosition.value = {
+    top: opensAbove ? 'auto' : `${input.bottom - box.top + 4}px`,
+    bottom: opensAbove ? `${box.bottom - input.top + 4}px` : 'auto',
+    left: `${left - box.left}px`,
+    right: 'auto',
+    width: `${Math.max(0, width)}px`,
+    '--mm-suggestion-height': `${Math.max(0, Math.min(280, opensAbove ? above : below))}px`,
+  };
+}
+function stopSuggestionPositioning() {
+  if (!import.meta.client) return;
+  window.removeEventListener('scroll', placeSuggestions, true);
+  window.removeEventListener('resize', placeSuggestions);
+  window.visualViewport?.removeEventListener('resize', placeSuggestions);
+  window.visualViewport?.removeEventListener('scroll', placeSuggestions);
+}
+watch(showSuggestions, async (visible) => {
+  stopSuggestionPositioning();
+  if (!visible || !import.meta.client) return;
+  await nextTick();
+  if (!showSuggestions.value) return;
+  placeSuggestions();
+  window.addEventListener('scroll', placeSuggestions, true);
+  window.addEventListener('resize', placeSuggestions);
+  window.visualViewport?.addEventListener('resize', placeSuggestions);
+  window.visualViewport?.addEventListener('scroll', placeSuggestions);
+});
+watch(suggestions, () => {
+  selectedSuggestion.value = -1;
+});
+watch([loading, saving, allowDrag], () => {
+  if (loading.value || saving.value || allowDrag.value) closeSuggestions();
+});
 let loadVersion = 0;
 let disposed = false;
 onMounted(loadWatchlist);
 watch(viewKey, loadWatchlist);
 onBeforeUnmount(() => {
   disposed = true;
+  stopSuggestionPositioning();
   loadVersion++;
   destroySwapy();
   mediaQuery?.removeEventListener('change', onMotionPreferenceChange);
@@ -352,6 +500,7 @@ async function loadWatchlist() {
   removeTarget.value = undefined;
   showSummary.value = false;
   searchText.value = '';
+  closeSuggestions();
   const current = () =>
     !disposed &&
     version === loadVersion &&
@@ -378,11 +527,9 @@ function setWatchlist(value: WatchlistType) {
   const index = store.watchlists.findIndex((list) => list.id === value.id);
   if (index !== -1) store.watchlists[index] = value;
 }
-function applySearch() {
-  /* Filtering is derived from the current query. */
-}
 async function clearSearch() {
   searchText.value = '';
+  closeSuggestions();
   await nextTick();
   searchInput.value?.focus();
 }
@@ -501,6 +648,7 @@ async function copyMovieUrl(id: number) {
 function startReorder() {
   if (mutationBlocked.value || !watchlist.value) return;
   searchText.value = '';
+  closeSuggestions();
   reorderDraft.value = copyWatchlistMovies(watchlist.value.movies_wishlists);
   allowDrag.value = true;
 }
@@ -593,6 +741,28 @@ function cancelReorder() {
   display: inline-flex;
   gap: 8px;
   align-items: center;
+}
+.mm-watchlist-suggestions {
+  color: var(--mm-text);
+}
+.mm-watchlist-suggestions ul {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  max-height: var(--mm-suggestion-height, 280px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.mm-watchlist-suggestions li {
+  min-height: 44px;
+  padding: 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.mm-watchlist-suggestions li:hover,
+.mm-watchlist-suggestions .mm-selected {
+  background: var(--grey-mid);
 }
 .mm-poster-grid {
   display: grid;

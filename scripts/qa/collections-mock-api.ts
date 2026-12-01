@@ -239,13 +239,21 @@ const lists = [
     id: 'list-1',
     name: 'Para o próximo fim de semana',
     shareable: true,
-    movies_wishlists: movies.slice(0, 4).map((m) => ({
-      tmdb_id: m.tmdb_id,
-      title: m.portuguese_title,
-      title_english: m.english_title,
-      url_image: m.url_image,
-      release_date: m.release_date,
-    })),
+    movies_wishlists: movies
+      .slice(0, process.env.QA_WATCHLIST_SUGGESTIONS === 'true' ? 100 : 4)
+      .map((m, i) => ({
+        tmdb_id: m.tmdb_id,
+        title:
+          process.env.QA_WATCHLIST_SUGGESTIONS === 'true'
+            ? `Cinema de demonstração ${String(i + 1).padStart(3, '0')}${i === 0 ? ' Uma viagem extraordinariamente longa através das estrelas e das memórias que nunca esquecemos' : ''}`
+            : m.portuguese_title,
+        title_english:
+          process.env.QA_WATCHLIST_SUGGESTIONS === 'true'
+            ? `Fixture cinema ${String(i + 1).padStart(3, '0')}`
+            : m.english_title,
+        url_image: m.url_image,
+        release_date: m.release_date,
+      })),
     created_at: now,
     updated_at: now,
     user: { id: user.id, name: user.name },

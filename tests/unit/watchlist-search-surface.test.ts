@@ -79,16 +79,17 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-test('keeps label, native suggestions, case-insensitive local filtering and the result count', async () => {
+test('keeps label, scoped bounded suggestions, case-insensitive local filtering and the result count', async () => {
   const wrapper = await setup();
   const input = wrapper.get('input.mm-search-input');
   expect(wrapper.get('.mm-search-field').text()).toContain('Buscar nesta lista');
-  expect(input.attributes('list')).toBe('watchlist-titles');
-  expect(wrapper.findAll('datalist option').map((option) => option.attributes('value'))).toEqual([
-    'A Chegada',
-    'Interestelar',
-  ]);
+  expect(input.attributes('list')).toBeUndefined();
+  expect(wrapper.find('datalist').exists()).toBe(false);
+  expect(input.attributes('role')).toBe('combobox');
+  await input.trigger('focus');
+  expect(wrapper.find('[role=listbox]').exists()).toBe(false);
   await input.setValue('  ARRIVAL ');
+  expect(wrapper.findAll('[role=option]').map((option) => option.text())).toEqual(['A Chegada']);
   await wrapper.get('form.mm-filter-bar').trigger('submit');
   expect(wrapper.get('.mm-result-count').text()).toBe('1 filme');
   expect(wrapper.findAllComponents({ name: 'MovieWatchlistImageCard' })).toHaveLength(1);
@@ -100,6 +101,41 @@ test('keeps label, native suggestions, case-insensitive local filtering and the 
   expect(mocks.searchWatchlistById).toHaveBeenCalledTimes(1);
 });
 
+test('100 titles stay locally filtered, suggestions cap at eight and keyboard selection closes', async () => {
+  const fixture = list();
+  fixture.movies_wishlists = Array.from({ length: 100 }, (_, i) => ({
+    ...fixture.movies_wishlists[0]!,
+    tmdb_id: i + 1,
+    title: `Cinema ${i + 1}`,
+    title_english: `Film ${i + 1}`,
+  }));
+  mocks.searchWatchlistById.mockResolvedValue(fixture);
+  const w = await setup();
+  const input = w.get<HTMLInputElement>('input.mm-search-input');
+  await input.setValue('film');
+  expect(w.findAll('[role=option]')).toHaveLength(8);
+  expect(w.findAllComponents({ name: 'MovieWatchlistImageCard' })).toHaveLength(100);
+  await input.trigger('keydown', { key: 'ArrowDown' });
+  expect(input.attributes('aria-activedescendant')).toBe('watchlist-option-0');
+  await input.trigger('keydown', { key: 'ArrowUp' });
+  expect(input.attributes('aria-activedescendant')).toBe('watchlist-option-7');
+  expect(w.get('#watchlist-option-7').attributes('aria-selected')).toBe('true');
+  await w.get('form.mm-filter-bar').trigger('submit');
+  expect(input.element.value).toBe('Cinema 8');
+  expect(w.find('[role=listbox]').exists()).toBe(false);
+  await input.setValue('film');
+  await input.trigger('keydown', { key: 'Escape' });
+  expect(w.find('[role=listbox]').exists()).toBe(false);
+  expect(input.element.value).toBe('film');
+  await input.trigger('focus');
+  await w.get('#watchlist-option-1').trigger('click');
+  expect(input.element.value).toBe('Cinema 2');
+  expect(w.find('[role=listbox]').exists()).toBe(false);
+  await input.setValue('film');
+  await input.trigger('blur');
+  expect(w.find('[role=listbox]').exists()).toBe(false);
+  expect(mocks.updateWatchlist).not.toHaveBeenCalled();
+});
 test('clearing restores every movie and puts keyboard focus back in the same search field', async () => {
   const wrapper = await setup();
   const input = wrapper.get<HTMLInputElement>('input.mm-search-input');
