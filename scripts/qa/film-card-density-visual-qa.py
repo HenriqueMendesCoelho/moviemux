@@ -56,7 +56,11 @@ try:
                         before=grid_state(page,'comfortable',width);page.locator('.mm-density-toggle').click();after=grid_state(page,'compact',width);assert after>before;columns['collection']=[before,after];shot(page,prefix+'-collection-compact',True)
                         load(page,'/movie/discover');after=grid_state(page,'compact',width);shot(page,prefix+'-discover-compact');shot(page,prefix+'-discover-grid',True);page.locator('.mm-density-toggle').click();before=grid_state(page,'comfortable',width);assert after>before;columns['discover']=[before,after];shot(page,prefix+'-discover-comfortable');page.locator('.mm-density-toggle').click();grid_state(page,'compact',width)
                         load(page,'/movie/watchlist/list-1');after=grid_state(page,'compact',width);
-                        if width<=700: assert page.locator('#watchlist-search').bounding_box()['width']>=width-90
+                        if width<=700:
+                            control_width=page.locator('.mm-toolbar-search-control').bounding_box()['width']
+                            input_width=page.locator('#watchlist-search').bounding_box()['width']
+                            assert control_width>=width-90 and input_width>=control_width*.7,(width,control_width,input_width)
+                            columns['watchlist-search-width']=[control_width,input_width]
                         shot(page,prefix+'-watchlist-compact');page.locator('.mm-density-toggle').click();before=grid_state(page,'comfortable',width);assert after>before;columns['watchlist']=[before,after];page.locator('.mm-density-toggle').click()
                         page.locator('.mm-reorder-entry').click();expect(page.locator('.mm-density-toggle')).to_have_count(0);expect(page.locator('.mm-reorder-grid')).not_to_have_class(__import__('re').compile('mm-compact'));expect(page.locator('.mm-reorder-grid')).to_be_visible()
                         library=json.loads((ROOT/'i18n'/'locales'/locale/'library.json').read_text());page.get_by_role('button',name=library['cancel'],exact=True).click();grid_state(page,'compact',width);page.reload(wait_until='domcontentloaded');expect(page.locator('.mm-density-toggle')).to_have_attribute('aria-pressed','true');grid_state(page,'compact',width)
