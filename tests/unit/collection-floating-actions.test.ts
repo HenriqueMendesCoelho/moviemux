@@ -37,7 +37,7 @@ test.each([
   expect(trigger.attributes('aria-expanded')).toBe('false');
   await trigger.trigger('click');
   expect(trigger.attributes('aria-expanded')).toBe('true');
-  expect(w.find('a[href="' + href + '/add"]').exists()).toBe(canAdd);
+  expect(w.find('button.mm-fab-add').exists()).toBe(canAdd);
   expect(w.find('a[href="' + href + '/settings"]').exists()).toBe(canManage);
   expect(w.get('.mm-fab-panel button').text()).toContain('Back to top');
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -96,5 +96,17 @@ test('native blocking dialog and mobile drawer hide quick actions and reset open
   expect(w.find('.mm-fab-trigger').exists()).toBe(false);
   dialog.remove();
   drawer.remove();
+  w.unmount();
+});
+
+test('floating add opens contextual dialog without a navigation link', async () => {
+  scroll(900);
+  const w = mountFab(true, false);
+  await flushPromises();
+  await w.get('.mm-fab-trigger').trigger('click');
+  await w.get('button.mm-fab-add').trigger('click');
+  expect(w.emitted('add')).toHaveLength(1);
+  expect(w.get('.mm-fab-trigger').attributes('aria-expanded')).toBe('false');
+  expect(w.find('a[href="' + href + '/add"]').exists()).toBe(false);
   w.unmount();
 });

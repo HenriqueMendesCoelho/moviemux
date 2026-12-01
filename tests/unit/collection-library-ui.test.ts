@@ -8,6 +8,15 @@ import Card from '../../src/modules/ranking/components/CollectionPosterCard.vue'
 import Fab from '../../src/modules/ranking/components/CollectionFloatingActions.vue';
 import type { LibraryCard } from '../../src/modules/ranking/utils/collectionLibraryContract';
 const mocks = vi.hoisted(() => ({ browse: vi.fn(), summary: vi.fn(), user: null as any }));
+vi.mock('vue-router', async (original) => ({
+  ...(await original<object>()),
+  useRoute: () => ({
+    name: 'ranking-detail',
+    params: { rankingId: '11111111-1111-4111-8111-111111111111' },
+    query: {},
+  }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+}));
 vi.mock('~/core/stores/UserStore', () => ({ useUserStore: () => mocks.user }));
 vi.mock('../../src/modules/ranking/services/CollectionLibraryService', () => ({
   default: { browse: mocks.browse },
@@ -51,7 +60,10 @@ test('original-style collection home has recent, filters, exact detail route, an
     props: { rankingId: id },
     global: {
       plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })],
-      stubs: { NuxtLink: { props: ['to'], template: '<a :href="to"><slot/></a>' } },
+      stubs: {
+        CollectionAddDialog: true,
+        NuxtLink: { props: ['to'], template: '<a :href="to"><slot/></a>' },
+      },
     },
   });
   await flushPromises();
@@ -129,7 +141,10 @@ test('confirmed add invalidates in-flight recent and refreshes authoritative act
     props: { rankingId: id },
     global: {
       plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })],
-      stubs: { NuxtLink: { props: ['to'], template: '<a :href="to"><slot/></a>' } },
+      stubs: {
+        CollectionAddDialog: true,
+        NuxtLink: { props: ['to'], template: '<a :href="to"><slot/></a>' },
+      },
     },
   });
   await flushPromises();
@@ -180,7 +195,10 @@ test('scoped add refresh retains applied title, sort and loaded pages without fa
     props: { rankingId: id },
     global: {
       plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })],
-      stubs: { NuxtLink: { props: ['to'], template: '<a :href="to"><slot/></a>' } },
+      stubs: {
+        CollectionAddDialog: true,
+        NuxtLink: { props: ['to'], template: '<a :href="to"><slot/></a>' },
+      },
     },
   });
   await flushPromises();

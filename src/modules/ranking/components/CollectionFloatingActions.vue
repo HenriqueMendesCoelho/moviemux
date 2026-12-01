@@ -14,6 +14,7 @@ import { useI18n } from 'vue-i18n';
 import BaseIcon from '~/core/components/BaseIcon.vue';
 
 const props = defineProps<{ href: string; canAdd: boolean; canManage: boolean }>();
+const emit = defineEmits<{ add: [] }>();
 const { t } = useI18n();
 const panelId = useId();
 const root = ref<HTMLElement>();
@@ -135,13 +136,17 @@ onBeforeUnmount(stop);
         <button type="button" class="mm-fab-action" @click="toTop">
           <BaseIcon name="chevron-up" /><span>{{ t('components.backTop') }}</span>
         </button>
-        <NuxtLink
+        <button
           v-if="canAdd"
           class="mm-fab-action mm-fab-add"
-          :to="href + '/add'"
-          @click="close()"
-          ><BaseIcon name="plus" /><span>{{ t('catalog.addMovie') }}</span></NuxtLink
+          type="button"
+          @click="
+            close(true);
+            emit('add');
+          "
         >
+          <BaseIcon name="plus" /><span>{{ t('catalog.addMovie') }}</span>
+        </button>
         <NuxtLink v-if="canManage" class="mm-fab-action" :to="href + '/settings'" @click="close()"
           ><BaseIcon name="settings" /><span>{{
             t('components.collectionSettings')

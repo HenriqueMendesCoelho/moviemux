@@ -37,6 +37,7 @@ const props = withDefaults(
     wide?: boolean;
     glass?: boolean;
     strong?: boolean;
+    requestClose?: () => void;
   }>(),
   { persistent: false, glass: true, strong: false },
 );
@@ -54,6 +55,10 @@ async function sync() {
   } else if (!props.modelValue && dialog.value?.open) dialog.value.close();
 }
 function close() {
+  if (props.requestClose) {
+    props.requestClose();
+    return;
+  }
   emit('update:modelValue', false);
   dialog.value?.close();
 }

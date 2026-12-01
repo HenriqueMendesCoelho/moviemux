@@ -24,6 +24,7 @@ const props = defineProps<{
   canAdd: boolean;
   providerEnabled: boolean;
   autoOpen?: boolean;
+  dialogMode?: boolean;
 }>();
 const emit = defineEmits<{
   imported: [result: ImportReceipt & { rankingId: string }];
@@ -82,7 +83,8 @@ const interaction = computed(() =>
     ? 'pending'
     : unresolved.value || providerState.value === 'uncertain'
       ? 'uncertain'
-      : opened.value && (query.value || providerState.value === 'draft')
+      : opened.value &&
+          (query.value.trim() || description.value.trim() || providerState.value === 'draft')
         ? 'draft'
         : 'idle',
 );
@@ -337,14 +339,16 @@ async function reconcile() {
     :aria-labelledby="titleId"
     :aria-busy="searching || writing || checking"
   >
-    <h2 :id="titleId">{{ t('rankingCatalogPicker.title') }}</h2>
+    <h2 :id="titleId" :class="{ 'tw:sr-only': dialogMode }">
+      {{ t('rankingCatalogPicker.title') }}
+    </h2>
     <button v-if="!opened" ref="opener" type="button" class="mm-button" @click="open">
       {{ t('rankingCatalogPicker.open') }}
     </button>
     <template v-else>
       <p>{{ t('rankingCatalogPicker.intro') }}</p>
       <button
-        v-if="!unresolved"
+        v-if="!unresolved && !dialogMode"
         type="button"
         class="mm-button"
         :disabled="writing || checking || providerBusy"
@@ -360,6 +364,7 @@ async function reconcile() {
           v-model="query"
           type="search"
           autocomplete="off"
+          :autofocus="dialogMode"
           :disabled="writing || providerBusy"
           :aria-invalid="issue === 'invalid'"
           :aria-describedby="issue ? errorId : undefined"

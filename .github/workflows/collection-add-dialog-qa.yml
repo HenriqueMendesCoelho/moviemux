@@ -1,0 +1,39 @@
+name: MovieMux contextual collection add (isolated)
+on:
+  push:
+    branches: [feat/collection-add-dialog]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/feat/collection-add-dialog'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test && pnpm lint && pnpm typecheck && pnpm build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - run: python scripts/qa/collection-add-dialog-visual-qa.py
+      - run: python scripts/qa/collection-add-refresh-visual-qa.py
+      - name: Record immutable evidence
+        if: always()
+        run: mkdir -p qa-artifacts/collection-add-dialog && git rev-parse HEAD > qa-artifacts/collection-add-dialog/source.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collection-add-dialog-evidence
+          path: |
+            qa-artifacts/collection-add-dialog/
+            qa-artifacts/collection-add-refresh/
+          retention-days: 7

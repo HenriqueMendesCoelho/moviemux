@@ -10,7 +10,7 @@ import {
   watch,
 } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { onBeforeRouteLeave } from 'vue-router';
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router';
 import { useUserStore } from '~/core/stores/UserStore';
 import {
   useCollectionEntryChanges,
@@ -26,6 +26,7 @@ import '~/core/ui/filter-toolbar.css';
 import CollectionPosterCard from '../components/CollectionPosterCard.vue';
 import CollectionSwitcher from '../components/CollectionSwitcher.vue';
 import CollectionFloatingActions from '../components/CollectionFloatingActions.vue';
+import CollectionAddDialog from '../components/CollectionAddDialog.vue';
 import library from '../services/CollectionLibraryService';
 import catalog, { entryTitle } from '../services/RankingCatalogService';
 import type {
@@ -43,6 +44,83 @@ const name = ref<string | null>(null),
   canCopyRatings = ref(false),
   canManage = ref(false),
   quickActionsReady = ref(false);
+const route = useRoute();
+const router = useRouter();
+const addDialog = ref<InstanceType<typeof CollectionAddDialog>>();
+const addRequested = computed(
+  () =>
+    route.name === 'ranking-detail' &&
+    route.params.rankingId === props.rankingId &&
+    route.query.add === '1',
+);
+const addOpen = computed(() => addRequested.value && canAdd.value && authorized.value);
+let addHistory = false;
+let addOrigin: 'header' | 'floating' | null = null;
+let addScroll: number | undefined;
+let openingAdd = false;
+async function openAddDialog(origin: 'header' | 'floating') {
+  if (!canAdd.value || !authorized.value || addRequested.value || openingAdd) return;
+  openingAdd = true;
+  addOrigin = origin;
+  addScroll = window.scrollY;
+  addHistory = true;
+  try {
+    const failure = await router.push({ query: { ...route.query, add: '1' }, hash: route.hash });
+    if (failure || !addRequested.value) {
+      addHistory = false;
+      addOrigin = null;
+      addScroll = undefined;
+      return;
+    }
+    await nextTick();
+    if (addScroll !== undefined && window.scrollY !== addScroll) window.scrollTo(0, addScroll);
+  } finally {
+    openingAdd = false;
+  }
+}
+function closeAddDialog() {
+  if (!addRequested.value) return;
+  if (addHistory) router.back();
+  else {
+    const query = { ...route.query };
+    delete query.add;
+    void router.replace({ query, hash: route.hash });
+  }
+}
+function guardAddDialog() {
+  return addDialog.value?.allowDismiss() ?? true;
+}
+onBeforeRouteUpdate((to, from) =>
+  from.query.add === '1' && (to.query.add !== '1' || to.params.rankingId !== from.params.rankingId)
+    ? guardAddDialog()
+    : true,
+);
+onBeforeRouteLeave(guardAddDialog);
+watch(addRequested, (requested) => {
+  if (!requested) addHistory = false;
+});
+watch(canAdd, (value, previous) => {
+  if (previous && !value && addRequested.value) closeAddDialog();
+});
+function addDialogHidden() {
+  const origin = addOrigin;
+  const scroll = addScroll;
+  addOrigin = null;
+  addScroll = undefined;
+  if (route.name !== 'ranking-detail' || route.params.rankingId !== props.rankingId) return;
+  requestAnimationFrame(() => {
+    if (scroll !== undefined && window.scrollY !== scroll) window.scrollTo(0, scroll);
+    if (origin === 'floating')
+      document.querySelector<HTMLElement>('.mm-fab-trigger')?.focus({ preventScroll: true });
+  });
+}
+function addScopeLost(status: number) {
+  canAdd.value = false;
+  if (status === 401) {
+    clear();
+    error.value = true;
+  } else void init();
+}
 const cards = ref<LibraryCard[]>([]),
   recent = ref<LibraryCard[]>([]),
   genreOptions = ref<LibraryGenre[]>([]);
@@ -611,16 +689,17 @@ watch(locale, () => {
           <span class="mm-action-full">{{ t('rankingDetail.settings') }}</span>
           <span class="mm-action-short">{{ t('catalog.settingsShort') }}</span>
         </NuxtLink>
-        <NuxtLink
+        <button
           v-if="canAdd"
+          type="button"
           class="mm-button mm-button-primary mm-home-add"
-          :to="href + '/add'"
           :aria-label="t('catalog.addMovie')"
+          @click="openAddDialog('header')"
         >
           <BaseIcon name="plus" />
           <span class="mm-action-full">{{ t('catalog.addMovie') }}</span>
           <span class="mm-action-short">{{ t('catalog.addMovieShort') }}</span>
-        </NuxtLink>
+        </button>
       </div>
     </header>
     <div v-if="!authorized && error" role="alert" class="mm-empty">
@@ -853,6 +932,17 @@ watch(locale, () => {
       :href="href"
       :can-add="canAdd"
       :can-manage="canManage"
+      @add="openAddDialog('floating')"
+    />
+    <CollectionAddDialog
+      v-if="canAdd || addRequested"
+      ref="addDialog"
+      :open="addOpen"
+      :ranking-id="rankingId"
+      :can-add="canAdd"
+      @request-close="closeAddDialog"
+      @hide="addDialogHidden"
+      @scope-lost="addScopeLost"
     />
   </BaseContainerMain>
 </template>

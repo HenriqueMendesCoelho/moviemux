@@ -372,7 +372,9 @@ const qaCards = movies.map((m, i) => ({
 }));
 let qaPreferred: string | null = QA_COLLECTION;
 const scores = new Map<string, number>();
-const collectionAddFixture = process.env.QA_COLLECTION_ADD_REFRESH === 'true';
+const collectionDialogFixture = process.env.QA_COLLECTION_ADD_DIALOG === 'true';
+const collectionAddFixture =
+  process.env.QA_COLLECTION_ADD_REFRESH === 'true' || collectionDialogFixture;
 const collectionAddCard = {
   ...qaCards[0]!,
   movie_id: qaId(99002),
@@ -383,6 +385,16 @@ const collectionAddCard = {
   original_title: 'QA Reconciled Film',
   created_at: '2026-12-01T22:00:00Z',
 };
+const collectionDialogProviderCard = {
+  ...collectionAddCard,
+  movie_id: qaId(99006),
+  entry_id: qaId(99005),
+  tmdb_id: 99001,
+  portuguese_title: 'Sol — uma nova aventura',
+  english_title: 'Sol — uma nova aventura',
+  original_title: 'Sol — uma nova aventura',
+};
+let collectionDialogProviderConfirmed = false;
 let collectionAddConfirmed = false;
 let collectionAddWrites = 0;
 let collectionAddStaleReads = 0;
@@ -423,6 +435,7 @@ const server = createServer(async (req, res) => {
   const path = url.pathname;
   if (collectionAddFixture && path === '/qa/collection-add/reset' && req.method === 'POST') {
     collectionAddConfirmed = false;
+    collectionDialogProviderConfirmed = false;
     collectionAddWrites = collectionAddStaleReads = 0;
     res.writeHead(204);
     res.end();
@@ -1055,9 +1068,17 @@ const server = createServer(async (req, res) => {
       req.method === 'POST'
     ) {
       collectionAddWrites++;
-      if (body.movie_id === collectionAddCard.movie_id) {
+      if (collectionDialogFixture) await new Promise((resolve) => setTimeout(resolve, 650));
+      if (collectionDialogFixture && body.movie_id === qaId(99004)) {
+        res.statusCode = 502;
+        data = { code: 'ranking.catalog_unavailable' };
+      } else if (body.movie_id === collectionAddCard.movie_id) {
         res.statusCode = collectionAddConfirmed ? 200 : 201;
         collectionAddConfirmed = true;
+        entryDescriptions.set(
+          rank.ranking_id + ':' + collectionAddCard.entry_id,
+          typeof body.entry_description === 'string' ? body.entry_description : null,
+        );
         data = { entry_id: collectionAddCard.entry_id };
       } else {
         res.statusCode = 400;
@@ -1076,20 +1097,27 @@ const server = createServer(async (req, res) => {
                 {
                   movie_id: String(body.query).includes('Rejected')
                     ? qaId(99003)
-                    : collectionAddCard.movie_id,
+                    : String(body.query).includes('Uncertain')
+                      ? qaId(99004)
+                      : collectionAddCard.movie_id,
                   title: String(body.query).includes('Rejected')
                     ? 'QA Rejected Film'
-                    : collectionAddCard.portuguese_title,
+                    : String(body.query).includes('Uncertain')
+                      ? 'QA Uncertain Film'
+                      : collectionAddCard.portuguese_title,
                   release_date: collectionAddCard.release_date,
                   poster_path: collectionAddCard.url_image,
-                  already_added: !String(body.query).includes('Rejected') && collectionAddConfirmed,
+                  already_added:
+                    !/Rejected|Uncertain/.test(String(body.query)) && collectionAddConfirmed,
                   entry_id:
-                    !String(body.query).includes('Rejected') && collectionAddConfirmed
+                    !/Rejected|Uncertain/.test(String(body.query)) && collectionAddConfirmed
                       ? collectionAddCard.entry_id
                       : null,
                   tmdb_id: String(body.query).includes('Rejected')
                     ? 99003
-                    : collectionAddCard.tmdb_id,
+                    : String(body.query).includes('Uncertain')
+                      ? 99004
+                      : collectionAddCard.tmdb_id,
                 },
               ]
             : results.map((f) => ({
@@ -1126,12 +1154,16 @@ const server = createServer(async (req, res) => {
         has_more: false,
       };
     } else if (parts[2] === 'entries' && parts[3] === 'tmdb' && req.method === 'POST') {
-      res.statusCode = 201;
+      const providerEntry = collectionDialogFixture
+        ? collectionDialogProviderCard.entry_id
+        : qaId(99001);
+      res.statusCode = collectionDialogFixture && collectionDialogProviderConfirmed ? 200 : 201;
+      if (collectionDialogFixture) collectionDialogProviderConfirmed = true;
       entryDescriptions.set(
-        rank.ranking_id + ':' + qaId(99001),
+        rank.ranking_id + ':' + providerEntry,
         typeof body.entry_description === 'string' ? body.entry_description : null,
       );
-      data = { entry_id: qaId(99001) };
+      data = { entry_id: providerEntry };
     } else if (parts[2] === 'members')
       data = {
         items: revealFixtures
@@ -1158,6 +1190,12 @@ const server = createServer(async (req, res) => {
           collectionAddStaleReads++;
         else source = [collectionAddCard, ...qaCards];
       }
+      if (
+        collectionDialogFixture &&
+        collectionDialogProviderConfirmed &&
+        rank.ranking_id === QA_COLLECTION
+      )
+        source = [collectionDialogProviderCard, ...source];
       let items = source.filter((x) =>
         x.portuguese_title.toLowerCase().includes(title.toLowerCase()),
       );

@@ -413,7 +413,7 @@ def exercise_fab(page, locale, theme, width):
     panel = page.locator(".mm-fab-panel")
     expect(panel).to_be_visible()
     expect(panel.get_by_role("button", name=components["backTop"])).to_be_visible()
-    expect(panel.get_by_role("link", name=catalog["addMovie"])).to_have_attribute("href", HOME + "/add")
+    expect(panel.get_by_role("button", name=catalog["addMovie"])).to_be_visible()
     expect(panel.get_by_role("link", name=components["collectionSettings"])).to_have_attribute("href", HOME + "/settings")
     assert_glass(panel, 0.68, 0.85)
     assert_compact_keyboard_focus(trigger)
@@ -469,17 +469,22 @@ def exercise_fab_permissions(page, locale):
         expect(panel).to_be_visible()
         assert_glass(panel, 0.68, 0.85)
         assert_pointer_focus(trigger)
-        for suffix, allowed in (("/add", add), ("/settings", settings)):
-            target = panel.locator(f'a[href="{path + suffix}"]')
+        for target, allowed in ((panel.locator("button.mm-fab-add"), add), (panel.locator(f'a[href="{path}/settings"]'), settings)):
             if allowed:
                 expect(target).to_be_visible()
             else:
                 expect(target).to_have_count(0)
-        expect(panel.get_by_role("button")).to_have_count(1)
-        if add or settings:
-            suffix = "/add" if add else "/settings"
-            panel.locator(f'a[href="{path + suffix}"]').click()
-            expect(page).to_have_url(ORIGIN + path + suffix)
+        expect(panel.get_by_role("button")).to_have_count(1 + int(add))
+        if add:
+            panel.locator("button.mm-fab-add").click()
+            expect(page.locator(".mm-collection-add-dialog")).to_be_visible()
+            expect(page).to_have_url(ORIGIN + path + "?add=1")
+            page.keyboard.press("Escape")
+            expect(page.locator(".mm-collection-add-dialog")).not_to_be_visible()
+            expect(page).to_have_url(ORIGIN + path)
+        elif settings:
+            panel.locator(f'a[href="{path}/settings"]').click()
+            expect(page).to_have_url(ORIGIN + path + "/settings")
             expect(page.locator(".mm-fab-trigger")).not_to_be_visible()
     results.append({"locale": locale, "flow": "collection-fab-permission-variants", "passed": True})
 
@@ -768,7 +773,7 @@ try:
                                     recent = page.locator(".mm-recent-strip")
                                     expect(recent.locator(".mm-poster-card").first).to_be_visible()
                                     if width <= 600:
-                                        sizes = actions.evaluate("""el => Array.from(el.querySelectorAll('a')).map(a => ({ y:a.getBoundingClientRect().y, height:a.getBoundingClientRect().height, width:a.getBoundingClientRect().width, whiteSpace:getComputedStyle(a).whiteSpace, scroll:a.scrollWidth, client:a.clientWidth }))""")
+                                        sizes = actions.evaluate("""el => Array.from(el.querySelectorAll('a,button')).map(a => ({ y:a.getBoundingClientRect().y, height:a.getBoundingClientRect().height, width:a.getBoundingClientRect().width, whiteSpace:getComputedStyle(a).whiteSpace, scroll:a.scrollWidth, client:a.clientWidth }))""")
                                         assert len(sizes) == 3 and max(x["y"] for x in sizes)-min(x["y"] for x in sizes) < 2, sizes
                                         assert all(x["height"] >= 44 and x["width"] >= 44 and x["whiteSpace"] == "nowrap" and x["scroll"] <= x["client"]+1 for x in sizes), sizes
                                         density = page.locator(".mm-density-toggle")

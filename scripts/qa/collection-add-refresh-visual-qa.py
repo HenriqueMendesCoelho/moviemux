@@ -24,13 +24,19 @@ def picker(page,title):
     result=page.locator('.mm-catalog-results').filter(has_text=title)
     expect(result).to_be_visible()
     return result
-def leave_picker(page):
+def leave_picker(page, dirty=False):
     if urlparse(page.url).path.endswith('/add'):
         page.go_back(wait_until='domcontentloaded')
     else:
         dialog=page.locator('dialog[open]').filter(has=page.locator('.mm-catalog-picker'))
         expect(dialog).to_be_visible()
-        dialog.locator('.mm-modal-header > button').last.click()
+        dialog.locator(':scope > .mm-modal-content > .mm-modal-header > button').click()
+        # Dirty rejected search in the contextual dialog requires explicit discard.
+        if dirty:
+            confirmation=page.locator('dialog[open].mm-modal-strong')
+            expect(confirmation).to_be_visible()
+            confirmation.locator('.mm-button-primary').click()
+        expect(dialog).not_to_be_visible()
     expect(page.locator('.mm-recent-strip')).to_be_visible()
 def metrics(context):
     return context.request.get(API+'/qa/collection-add/metrics').json()
@@ -74,7 +80,7 @@ try:
                         result=picker(page,'QA Rejected Film')
                         result.get_by_role('button',name=labels['addNamed'].replace('{title}','QA Rejected Film')).click()
                         expect(page.get_by_text(labels['attachError'],exact=True).first).to_be_visible()
-                        leave_picker(page)
+                        leave_picker(page, dirty=True)
                         expect(recent).not_to_contain_text('QA Rejected Film');expect(grid).not_to_contain_text('QA Rejected Film')
                         assert metrics(context)=={'writes':2,'staleReads':1,'confirmed':True}
                         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+2')
