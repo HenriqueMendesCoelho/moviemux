@@ -5,7 +5,7 @@ import { AvatarService } from './service';
 import { avatarFeatureEnabled, type AvatarMime, type AvatarState } from './contract';
 
 type MutationResult =
-  'confirmed' | 'reconciled' | 'uncertain' | 'invalid' | 'size' | 'blocked' | 'stale';
+  'confirmed' | 'reconciled' | 'uncertain' | 'invalid' | 'size' | 'rate' | 'blocked' | 'stale';
 export const useOwnAvatarStore = defineStore('own-profile-avatar', () => {
   const user = useUserStore();
   const enabled = avatarFeatureEnabled(useRuntimeConfig().public.profileAvatarEnabled);
@@ -83,9 +83,13 @@ export const useOwnAvatarStore = defineStore('own-profile-avatar', () => {
       return 'confirmed';
     } catch (e) {
       if (!current(generation, account, epoch)) return 'stale';
-      const status = (e as { response?: { status?: number } })?.response?.status;
+      const response = (
+        e as { response?: { status?: number; data?: { data?: { code?: unknown } } } }
+      )?.response;
+      const status = response?.status;
       if (status === 413) return 'size';
       if (status === 400) return 'invalid';
+      if (status === 429 && response?.data?.data?.code === 'avatar.rate_limit') return 'rate';
       // An unknown write outcome never retries or erases the prior confirmed
       // image. Authoritative reread is required before another explicit write.
       try {

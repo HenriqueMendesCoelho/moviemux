@@ -75,12 +75,10 @@ function reply(value: unknown, status = 200) {
 }
 beforeEach(() => {
   kit.flag = true;
-  kit.session
-    .mockReset()
-    .mockResolvedValue({
-      user: { generation: 'g', expiresAt: 1000 },
-      secure: { accessToken: 'fixture-token' },
-    });
+  kit.session.mockReset().mockResolvedValue({
+    user: { generation: 'g', expiresAt: 1000 },
+    secure: { accessToken: 'fixture-token' },
+  });
   kit.active.mockReturnValue(true);
   kit.revoke.mockReset();
   fetcher.mockReset();
@@ -261,12 +259,17 @@ describe('private avatar transport', () => {
       [400, 'avatar.invalid_image'],
       [413, 'avatar.too_large'],
       [503, 'avatar.unavailable'],
+      [429, 'avatar.rate_limit'],
     ]) {
       reply({ code }, status as number);
       await expect(
         request('/user/avatar', 'PUT', jpeg, { 'content-type': 'image/jpeg' }).promise,
       ).rejects.toMatchObject({ status, data: { code } });
     }
+    reply({ code: 'avatar.rate_limit', secret: 'private' }, 429);
+    await expect(
+      request('/user/avatar', 'PUT', jpeg, { 'content-type': 'image/jpeg' }).promise,
+    ).rejects.toMatchObject({ status: 502 });
     reply({ code: 'avatar.unavailable', secret: 'private' }, 503);
     await expect(
       request('/user/avatar', 'PUT', jpeg, { 'content-type': 'image/jpeg' }).promise,

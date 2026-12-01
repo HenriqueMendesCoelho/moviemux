@@ -24,5 +24,8 @@
   "saving": "Salvando…",
   "cancel": "Cancelar",
   "remove": "Remover foto",
-  "removeConfirm": "Remover sua foto de perfil? Suas iniciais voltarão a aparecer."
+  "removeConfirm": "Remover sua foto de perfil? Suas iniciais voltarão a aparecer.",
+  "chooseFile": "Selecionar arquivo",
+  "noFile": "Nenhum arquivo selecionado",
+  "rateLimit": "Você atingiu o limite de 10 tentativas por dia (UTC). Sua foto atual foi mantida."
 }

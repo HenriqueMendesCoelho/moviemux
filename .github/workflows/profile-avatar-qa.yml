@@ -19,13 +19,29 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test && pnpm lint && pnpm typecheck && pnpm build
+      - name: Record exact integrated build
+        run: |
+          git rev-parse HEAD > review-source.txt
+          tar -czf review-build.tgz .output
+          sha256sum review-build.tgz > review-build.tgz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exact-avatar-build
+          path: |
+            review-source.txt
+            review-build.tgz
+            review-build.tgz.sha256
+          retention-days: 7
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: |
           python -m pip install playwright==1.62.0 pillow==11.3.0
           python -m playwright install --with-deps chromium
-      - run: python scripts/qa/profile-avatar-visual-qa.py
+      - run: |
+          python scripts/qa/profile-avatar-visual-qa.py
+          python scripts/qa/scoped-avatar-visual-qa.py
+          python scripts/qa/tv-visual-qa.py
       - name: Record immutable candidate
         if: always()
         run: mkdir -p qa-artifacts/profile-avatar && git rev-parse HEAD > qa-artifacts/profile-avatar/source.txt
@@ -33,6 +49,6 @@ jobs:
         if: always()
         with:
           name: profile-avatar-qa-evidence
-          path: qa-artifacts/profile-avatar/
+          path: qa-artifacts/
           if-no-files-found: warn
           retention-days: 7

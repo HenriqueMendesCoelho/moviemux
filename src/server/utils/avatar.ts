@@ -134,7 +134,7 @@ export async function avatarUpstream(
   if (!response.ok) {
     const status = response.status;
     let code: string | undefined;
-    if ([400, 413, 503].includes(status)) {
+    if ([400, 413, 429, 503].includes(status)) {
       try {
         const raw = new TextDecoder('utf-8', { fatal: true }).decode(
           await readAvatarBytes(response.body, 1024),
@@ -150,6 +150,7 @@ export async function avatarUpstream(
           if (
             (status === 400 && v === 'avatar.invalid_image') ||
             (status === 413 && v === 'avatar.too_large') ||
+            (status === 429 && op === 'upload' && v === 'avatar.rate_limit') ||
             (status === 503 && (v === 'avatar.disabled' || v === 'avatar.unavailable'))
           )
             code = v;
@@ -158,7 +159,13 @@ export async function avatarUpstream(
         /* keep generic */
       }
     } else await response.body?.cancel().catch(() => {});
-    return avatarError([400, 401, 403, 404, 413, 503].includes(status) ? status : 502, code);
+    return avatarError(
+      [400, 401, 403, 404, 413, 503].includes(status) ||
+        (status === 429 && code === 'avatar.rate_limit')
+        ? status
+        : 502,
+      code,
+    );
   }
   if (response.status !== 200) return invalidResponse();
   try {

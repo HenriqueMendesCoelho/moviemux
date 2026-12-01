@@ -89,7 +89,12 @@ function outcome(result: Awaited<ReturnType<typeof avatar.upload>>, reason: 'sav
   } else if (result === 'uncertain') failure.value = 'profileAvatar.uncertain';
   else {
     clearSelection();
-    failure.value = result === 'size' ? 'profileAvatar.invalidSize' : 'profileAvatar.invalidImage';
+    failure.value =
+      result === 'size'
+        ? 'profileAvatar.invalidSize'
+        : result === 'rate'
+          ? 'profileAvatar.rateLimit'
+          : 'profileAvatar.invalidImage';
   }
 }
 async function save() {
@@ -154,15 +159,24 @@ async function refresh() {
         <label class="mm-avatar-field">
           <strong>{{ t('profileAvatar.choose') }}</strong>
           <small class="mm-muted" id="avatar-file-help">{{ t('profileAvatar.fileHelp') }}</small>
-          <input
-            ref="input"
-            class="mm-input mm-avatar-file"
-            type="file"
-            :accept="AVATAR_ACCEPT"
-            aria-describedby="avatar-file-help"
-            :disabled="avatar.writing || avatar.uncertain"
-            @change="choose"
-          />
+          <span class="mm-input mm-avatar-file">
+            <input
+              ref="input"
+              class="mm-avatar-file-input"
+              type="file"
+              :accept="AVATAR_ACCEPT"
+              :aria-label="t('profileAvatar.choose')"
+              aria-describedby="avatar-file-help"
+              :disabled="avatar.writing || avatar.uncertain"
+              @change="choose"
+            />
+            <span class="mm-button mm-button-ghost mm-avatar-file-label" aria-hidden="true">{{
+              t('profileAvatar.chooseFile')
+            }}</span>
+            <span class="mm-avatar-file-name mm-muted" aria-hidden="true">{{
+              selected?.name || t('profileAvatar.noFile')
+            }}</span>
+          </span>
         </label>
         <div v-if="selected" class="mm-avatar-preview-row">
           <div v-if="previewUrl" class="mm-avatar-preview">
@@ -262,7 +276,39 @@ async function refresh() {
   width: 100%;
   max-width: 520px;
   overflow: hidden;
-  padding: 0.65rem;
+  padding: 0.5rem;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+}
+.mm-avatar-file:focus-within {
+  outline: 2px solid var(--mm-link);
+  outline-offset: 2px;
+}
+.mm-avatar-file-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.mm-avatar-file-input:disabled {
+  cursor: not-allowed;
+}
+.mm-avatar-file-label {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0.4rem 0.65rem;
+}
+.mm-avatar-file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
 }
 .mm-avatar-preview-row {
   display: flex;

@@ -24,5 +24,8 @@
   "saving": "Saving…",
   "cancel": "Cancel",
   "remove": "Remove photo",
-  "removeConfirm": "Remove your profile photo? Your initials will appear again."
+  "removeConfirm": "Remove your profile photo? Your initials will appear again.",
+  "chooseFile": "Select file",
+  "noFile": "No file selected",
+  "rateLimit": "You reached the limit of 10 attempts per UTC day. Your current photo was kept."
 }

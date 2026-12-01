@@ -133,3 +133,16 @@ test('profile panel visibly bounds original size/type, allows valid unsupported 
   expect(wrapper.get('.mm-profile-avatar-current img').attributes('src')).toBe('/api' + path);
   wrapper.unmount();
 });
+
+test('confirmed daily quota keeps current photo and does not reread or retry', async () => {
+  const store = useOwnAvatarStore();
+  mock.get.mockResolvedValueOnce({ enabled: true, avatar_url: path });
+  await store.ensure();
+  mock.upload.mockRejectedValueOnce({
+    response: { status: 429, data: { data: { code: 'avatar.rate_limit' } } },
+  });
+  expect(await store.upload(file, 'image/png')).toBe('rate');
+  expect(store.avatarUrl).toBe(path);
+  expect(mock.get).toHaveBeenCalledOnce();
+  expect(mock.upload).toHaveBeenCalledOnce();
+});
