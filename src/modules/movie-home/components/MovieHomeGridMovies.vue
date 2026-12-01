@@ -7,6 +7,7 @@
           {{ t('catalog.allMovies') }} <small>{{ n(totalNumberOfMovies) }}</small>
         </h2>
       </div>
+      <FilmCardDensityToggle v-model="density" />
     </header>
     <form
       class="mm-filter-bar mm-browse-toolbar mm-browse-toolbar-home"
@@ -98,7 +99,11 @@
     <p v-if="error" role="alert" class="mm-error">
       {{ t(error) }} <button class="mm-button" @click="search">{{ t('catalog.retry') }}</button>
     </p>
-    <div class="mm-poster-grid" :aria-busy="loading">
+    <div
+      class="mm-poster-grid mm-film-grid"
+      :class="{ 'mm-compact': density === 'compact' }"
+      :aria-busy="loading"
+    >
       <template v-if="loading && !movies.length"
         ><div
           v-for="index in 8"
@@ -138,10 +143,14 @@ import BaseSelect from 'src/core/components/BaseSelect.vue';
 import BaseMultiSelect from 'src/core/components/BaseMultiSelect.vue';
 import { stateSocketAllMovies } from 'src/boot/socket';
 import BaseIcon from 'src/core/components/BaseIcon.vue';
+import FilmCardDensityToggle from '~/core/components/FilmCardDensityToggle.vue';
+import { useFilmCardDensity } from '~/core/composables/useFilmCardDensity';
+import '~/core/ui/film-card-density.css';
 import MovieHomeCardImageGrid from './MovieHomeCardImageGrid.vue';
 import { useUserStore } from 'src/core/stores/UserStore';
 import { showError } from 'src/core/utils/NotificationUtils';
 const userStore = useUserStore();
+const density = useFilmCardDensity();
 const movies = ref<Movie[]>([]);
 const moviesWhenTyping = ref<Movie[]>([]);
 const totalNumberOfMovies = ref(0);
@@ -428,11 +437,6 @@ async function searchFromIndexMenu() {
   border-radius: 14px;
   background: var(--mm-raised);
 }
-.mm-poster-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 28px 20px;
-}
 .mm-search-field {
   position: relative;
   min-width: 0;
@@ -466,12 +470,6 @@ async function searchFromIndexMenu() {
 .mm-section-header small {
   font-size: 0.55em;
   opacity: 0.6;
-}
-@media (max-width: 600px) {
-  .mm-poster-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px 12px;
-  }
 }
 .mm-search-field input {
   width: 100%;

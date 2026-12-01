@@ -10,12 +10,13 @@ on:
       - feat/review-series-ratings
       - feat/review-friendship-handles
       - fix/post-release-ui-regressions
+      - feat/consistent-film-card-density
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
-    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles' || github.ref == 'refs/heads/fix/post-release-ui-regressions'
+    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles' || github.ref == 'refs/heads/fix/post-release-ui-regressions' || github.ref == 'refs/heads/feat/consistent-film-card-density'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -57,7 +58,7 @@ jobs:
           retention-days: 7
   browser:
     needs: verify
-    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles' || github.ref == 'refs/heads/fix/post-release-ui-regressions'
+    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles' || github.ref == 'refs/heads/fix/post-release-ui-regressions' || github.ref == 'refs/heads/feat/consistent-film-card-density'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -83,6 +84,7 @@ jobs:
           - friendship-username
           - initial-review-recovery
           - watchlist-suggestions
+          - film-card-density
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -138,6 +140,7 @@ jobs:
             friendship-username) python scripts/qa/friendship-username-visual-qa.py ;;
             initial-review-recovery) python scripts/qa/initial-review-recovery-qa.py ;;
             watchlist-suggestions) python scripts/qa/watchlist-suggestions-visual-qa.py ;;
+            film-card-density) python scripts/qa/film-card-density-visual-qa.py ;;
             *) exit 1 ;;
           esac
       - name: Upload exact-candidate browser evidence

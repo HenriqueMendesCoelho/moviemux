@@ -1,0 +1,92 @@
+/* One sizing contract for film poster browse grids; carousel and reorder layout are separate. */
+.mm-film-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--mm-film-card-min, 160px), 1fr));
+  gap: var(--mm-film-card-gap, 28px 20px);
+}
+.mm-film-grid.mm-compact {
+  grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
+  gap: 20px 14px;
+}
+.mm-density-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.mm-density-heading > :first-child {
+  min-width: 0;
+}
+.mm-film-grid.mm-compact .mm-card-footer h3,
+.mm-film-grid.mm-compact .mm-discover-caption h3,
+.mm-film-grid.mm-compact .mm-film-caption h3 {
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .mm-film-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 12px;
+  }
+  .mm-film-grid.mm-compact {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 8px;
+  }
+  .mm-film-grid.mm-compact .mm-card-footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .mm-film-grid.mm-compact .mm-card-footer .mm-context-menu {
+    justify-self: end;
+  }
+  .mm-film-grid.mm-compact .mm-discover-caption > a,
+  .mm-film-grid.mm-compact .mm-film-caption .mm-film-title {
+    grid-column: 1/-1;
+    grid-row: 1;
+  }
+  .mm-film-grid.mm-compact .mm-discover-caption > .mm-card-menu,
+  .mm-film-grid.mm-compact .mm-film-caption .mm-film-menu {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .mm-film-grid.mm-compact .mm-discover-caption > span,
+  .mm-film-grid.mm-compact .mm-film-caption .mm-film-date {
+    grid-column: 1;
+    grid-row: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .mm-film-grid.mm-compact .mm-saved-badge,
+  .mm-film-grid.mm-compact .mm-poster-card > .mm-badge {
+    max-width: calc(100% - 8px);
+    left: 4px;
+    padding: 4px;
+    overflow-wrap: anywhere;
+  }
+  .mm-film-grid.mm-compact .mm-no-poster {
+    padding: 4px;
+    overflow-wrap: anywhere;
+    font-size: 0.75rem;
+  }
+  .mm-film-grid.mm-compact .mm-rating-info {
+    left: 1px;
+    padding: 3px;
+    max-width: calc(100% - 2px);
+  }
+  .mm-film-grid.mm-compact .mm-rating-info .mm-badge {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 4px 5px;
+  }
+  .mm-film-grid.mm-compact .mm-round-count {
+    right: 3px;
+    bottom: 3px;
+    padding: 3px 5px;
+  }
+  .mm-film-grid.mm-compact > :nth-child(3n) .mm-rating-tooltip {
+    left: auto;
+    right: 0;
+  }
+}

@@ -101,16 +101,21 @@
         {{ t('catalog.clearFilters') }}
       </button>
     </form>
-    <h2 class="mm-results-title">
-      {{ error ? t('catalog.catalogFailed') : collectionTitle }}
-    </h2>
+    <div class="mm-density-heading mm-discover-results-heading">
+      <h2 class="mm-results-title">{{ error ? t('catalog.catalogFailed') : collectionTitle }}</h2>
+      <FilmCardDensityToggle v-model="density" />
+    </div>
     <p v-if="error" role="alert" class="mm-error">
       {{ t(error) }}
       <button type="button" class="mm-button" @click="loadMovies(false)">
         {{ t('catalog.retry') }}
       </button>
     </p>
-    <div class="mm-discover-grid" :aria-busy="loading">
+    <div
+      class="mm-discover-grid mm-film-grid"
+      :class="{ 'mm-compact': density === 'compact' }"
+      :aria-busy="loading"
+    >
       <template v-if="loading && !movies.length">
         <div
           v-for="index in 8"
@@ -179,6 +184,9 @@ import type { WatchlistType } from 'src/core/types/movie-watchlist/WatchlistType
 import 'src/core/ui/filter-toolbar.css';
 import BaseSelect from 'src/core/components/BaseSelect.vue';
 import BaseToolbarSearch from '~/core/components/BaseToolbarSearch.vue';
+import FilmCardDensityToggle from '~/core/components/FilmCardDensityToggle.vue';
+import { useFilmCardDensity } from '~/core/composables/useFilmCardDensity';
+import '~/core/ui/film-card-density.css';
 import BaseMultiSelect from 'src/core/components/BaseMultiSelect.vue';
 import BaseContainerMain from 'src/core/components/BaseContainerMain.vue';
 import BasePopupDisclosure from '~/core/components/BasePopupDisclosure.vue';
@@ -199,6 +207,7 @@ const route = useRoute(),
   requests = useMovieRequests(),
   style = useStyleStore(),
   user = useUserStore();
+const density = useFilmCardDensity();
 const searchText = ref(''),
   activeSearch = ref(''),
   sort = ref('popular'),
@@ -585,9 +594,13 @@ async function addMovieToWatchlist(id: string, movieId: number) {
   margin: 0 0 1rem;
 }
 .mm-discover-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 1.5rem 1.2rem;
+  --mm-film-card-gap: 1.5rem 1.2rem;
+}
+.mm-discover-results-heading {
+  margin-bottom: 1rem;
+}
+.mm-discover-results-heading .mm-results-title {
+  margin: 0;
 }
 .mm-status,
 .mm-load-more {
@@ -633,10 +646,6 @@ async function addMovieToWatchlist(id: string, movieId: number) {
 @media (max-width: 700px) {
   .mm-discover-header {
     padding-bottom: 1rem;
-  }
-  .mm-discover-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.25rem 0.9rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

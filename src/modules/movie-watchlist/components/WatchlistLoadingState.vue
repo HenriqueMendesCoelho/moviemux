@@ -7,7 +7,7 @@
           height="44px"
         />
       </div>
-      <div class="mm-poster-grid">
+      <div class="mm-poster-grid mm-film-grid" :class="{ 'mm-compact': density === 'compact' }">
         <div v-for="n in 6" :key="n" class="mm-list-loading-poster">
           <BaseSkeleton shape="block" /><BaseSkeleton width="80%" />
         </div>
@@ -36,9 +36,18 @@ import { useI18n } from 'vue-i18n';
 const { t } = useI18n();
 import BaseLoadingState from 'src/core/components/BaseLoadingState.vue';
 import BaseSkeleton from 'src/core/components/BaseSkeleton.vue';
-withDefaults(defineProps<{ detail?: boolean }>(), { detail: false });
+import type { FilmCardDensity } from '~/core/composables/useFilmCardDensity';
+import '~/core/ui/film-card-density.css';
+withDefaults(defineProps<{ detail?: boolean; density?: FilmCardDensity }>(), {
+  detail: false,
+  density: 'comfortable',
+});
 </script>
 <style scoped>
+.mm-poster-grid {
+  --mm-film-card-min: 150px;
+  --mm-film-card-gap: 24px 18px;
+}
 .mm-list-loading-heading {
   display: grid;
   gap: 1rem;
@@ -84,7 +93,7 @@ withDefaults(defineProps<{ detail?: boolean }>(), { detail: false });
   min-height: 45px;
 }
 @media (max-width: 600px) {
-  .mm-list-loading-poster:nth-child(n + 5) {
+  .mm-film-grid:not(.mm-compact) .mm-list-loading-poster:nth-child(n + 5) {
     display: none;
   }
 }

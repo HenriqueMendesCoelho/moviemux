@@ -122,9 +122,12 @@
             </div>
           </template>
         </BaseToolbarSearch>
-        <span class="mm-result-count">{{ t('library.movieCount', filteredMovies.length) }}</span>
+        <div class="mm-density-heading mm-watchlist-density-heading">
+          <span class="mm-result-count">{{ t('library.movieCount', filteredMovies.length) }}</span
+          ><FilmCardDensityToggle v-model="density" />
+        </div>
       </form> </template
-    ><WatchlistLoadingState v-if="loading && !watchlist" detail />
+    ><WatchlistLoadingState v-if="loading && !watchlist" detail :density="density" />
     <p v-if="error" class="mm-error" role="alert">
       {{ t(error) }}
       <button class="mm-button" @click="loadWatchlist">{{ t('library.retry') }}</button>
@@ -139,8 +142,8 @@
     <div
       ref="posterGrid"
       v-show="!!watchlist"
-      class="mm-poster-grid"
-      :class="{ 'mm-reorder-grid': allowDrag }"
+      class="mm-poster-grid mm-film-grid"
+      :class="{ 'mm-reorder-grid': allowDrag, 'mm-compact': !allowDrag && density === 'compact' }"
       :aria-describedby="allowDrag ? 'reorder-help' : undefined"
     >
       <div
@@ -222,6 +225,9 @@ import { computed, onMounted, onBeforeUnmount, ref, watch, nextTick } from 'vue'
 import type { Swapy } from 'swapy';
 import BaseIcon from 'src/core/components/BaseIcon.vue';
 import BaseToolbarSearch from '~/core/components/BaseToolbarSearch.vue';
+import FilmCardDensityToggle from '~/core/components/FilmCardDensityToggle.vue';
+import { useFilmCardDensity } from '~/core/composables/useFilmCardDensity';
+import '~/core/ui/film-card-density.css';
 import { useRoute } from 'vue-router';
 import {
   copyWatchlistMovies,
@@ -244,6 +250,7 @@ import type { WatchlistType } from 'src/core/types/movie-watchlist/WatchlistType
 import { showError, showSuccess } from 'src/core/utils/NotificationUtils';
 const route = useRoute();
 const userStore = useUserStore();
+const density = useFilmCardDensity();
 const store = useMovieWatchlistStore();
 const watchlist = ref<WatchlistType>();
 const searchText = ref('');
@@ -765,9 +772,11 @@ function cancelReorder() {
   background: var(--grey-mid);
 }
 .mm-poster-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 24px 18px;
+  --mm-film-card-min: 150px;
+  --mm-film-card-gap: 24px 18px;
+}
+.mm-watchlist-density-heading {
+  justify-content: flex-end;
 }
 .mm-poster-slot {
   min-width: 0;
@@ -897,6 +906,12 @@ function cancelReorder() {
   border-color: var(--primary) !important;
   cursor: grabbing;
 }
+@media (min-width: 601px) and (max-width: 700px) {
+  .mm-film-grid.mm-reorder-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 24px 18px;
+  }
+}
 @media (max-width: 600px) {
   .mm-back-link {
     margin-bottom: 8px;
@@ -909,10 +924,6 @@ function cancelReorder() {
     width: 100%;
     justify-content: space-between;
     gap: 8px;
-  }
-  .mm-poster-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px 12px;
   }
   .mm-reorder-toolbar {
     padding: 8px;
