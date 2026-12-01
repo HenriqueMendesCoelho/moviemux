@@ -336,6 +336,7 @@ async function reconcile() {
   <section
     v-if="allowed"
     class="mm-catalog-picker"
+    :class="{ 'mm-catalog-picker-dialog': dialogMode }"
     :aria-labelledby="titleId"
     :aria-busy="searching || writing || checking"
   >
@@ -523,6 +524,12 @@ async function reconcile() {
   background: var(--mm-surface);
   border: 1px solid var(--mm-border);
   border-radius: 16px;
+}
+.mm-catalog-picker-dialog {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 .mm-catalog-picker h2 {
   margin-top: 0;

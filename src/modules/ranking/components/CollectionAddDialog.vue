@@ -134,6 +134,43 @@ defineExpose({ allowDismiss });
 </template>
 
 <style scoped>
+.mm-collection-add-dialog :deep(> .mm-modal-content) {
+  padding: clamp(16px, 3vw, 24px);
+}
+.mm-collection-add-dialog :deep(> .mm-modal-content > .mm-modal-header) {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin: -4px 0 12px;
+  padding-block: 4px;
+  background: var(--mm-overlay-bg);
+  border-radius: var(--mm-control-radius);
+}
+.mm-collection-add-dialog :deep(> .mm-modal-content > .mm-modal-header h2) {
+  flex: 1 1 0;
+  font-size: clamp(1.2rem, 5vw, 1.65rem);
+}
+@supports (backdrop-filter: blur(12px)) {
+  .mm-collection-add-dialog :deep(> .mm-modal-content > .mm-modal-header) {
+    background: var(--mm-popup-strong-glass);
+    backdrop-filter: blur(12px);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .mm-collection-add-dialog :deep(> .mm-modal-content > .mm-modal-header) {
+    background: var(--mm-overlay-bg);
+    backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  .mm-collection-add-dialog :deep(> .mm-modal-content > .mm-modal-header) {
+    background: Canvas;
+    color: CanvasText;
+    backdrop-filter: none;
+  }
+}
 .mm-collection-add-success {
   margin: 0 0 12px;
   padding: 10px 12px;
@@ -144,5 +181,7 @@ defineExpose({ allowDismiss });
 }
 .mm-collection-add-manual {
   margin-top: 12px;
+  min-height: 44px;
+  padding-inline: 12px;
 }
 </style>

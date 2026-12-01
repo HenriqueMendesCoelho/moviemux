@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright, expect
 ROOT=Path(__file__).resolve().parents[2];OUT=ROOT/'qa-artifacts'/'collection-add-dialog';OUT.mkdir(parents=True,exist_ok=True)
 ORIGIN='http://127.0.0.1:3300';API='http://127.0.0.1:3301'
 HOME='/movies/collections/11111111-1111-4111-8111-111111111111'
-env={**os.environ,'HOST':'127.0.0.1','PORT':'3300','QA_API_PORT':'3301','QA_MOVIE_COUNT':'35','QA_COLLECTION_ADD_DIALOG':'true','QA_COLLECTION_ADD_REFRESH':'true','NUXT_API_UPSTREAM':API,'NUXT_SOCKET_UPSTREAM':'','NUXT_TRUSTED_ORIGINS':ORIGIN,'NUXT_PUBLIC_TURNSTILE_ENABLED':'false','NUXT_PUBLIC_TMDB_IMAGE_BASE':API+'/t/p','NUXT_PUBLIC_RANKING_TMDB_PICKER_ENABLED':'true','NUXT_APP_SECRET':secrets.token_urlsafe(48),'NUXT_SESSION_COOKIE_SECURE':'false','NODE_ENV':'production'}
+env={**os.environ,'HOST':'127.0.0.1','PORT':'3300','QA_API_PORT':'3301','QA_MOVIE_COUNT':'35','QA_LONG_TITLES':'true','QA_COLLECTION_ADD_DIALOG':'true','QA_COLLECTION_ADD_REFRESH':'true','NUXT_API_UPSTREAM':API,'NUXT_SOCKET_UPSTREAM':'','NUXT_TRUSTED_ORIGINS':ORIGIN,'NUXT_PUBLIC_TURNSTILE_ENABLED':'false','NUXT_PUBLIC_TMDB_IMAGE_BASE':API+'/t/p','NUXT_PUBLIC_RANKING_TMDB_PICKER_ENABLED':'true','NUXT_APP_SECRET':secrets.token_urlsafe(48),'NUXT_SESSION_COOKIE_SECURE':'false','NODE_ENV':'production'}
 logs=[open(OUT/f'{name}.log','w') for name in ('api','app')]
 processes=[subprocess.Popen(['node',file],cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT) for file,log in zip(('scripts/qa/collections-mock-api.ts','.output/server/index.mjs'),logs)]
 results=[]
@@ -37,6 +37,13 @@ def shot(page,prefix,phase):
     rect=dialog(page).evaluate('e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,view:innerWidth,height:innerHeight,bg:s.backgroundColor,blur:s.backdropFilter}}')
     assert rect['left']>=0 and rect['right']<=rect['view'] and rect['top']>=0 and rect['bottom']<=rect['height']+1 and 'blur(' in rect['blur'],rect
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+    header=dialog(page).evaluate(r"""e=>{const h=e.querySelector(':scope > .mm-modal-content > .mm-modal-header'),a=h.querySelector('h2').getBoundingClientRect(),b=h.querySelector('button').getBoundingClientRect();return {title:a.top+a.height/2,close:b.top+b.height/2,w:b.width,h:b.height,sticky:getComputedStyle(h).position,scrollable:e.scrollHeight>e.clientHeight}}""")
+    assert header['w']>=43.5 and header['h']>=43.5 and abs(header['title']-header['close'])<=2 and header['sticky']=='sticky',header
+    if header['scrollable']:
+        dialog(page).evaluate('e=>e.scrollTop=e.scrollHeight')
+        close=dialog(page).locator(':scope > .mm-modal-content > .mm-modal-header > button').bounding_box()
+        assert close and close['y']>=rect['top']-1 and close['y']+close['height']<=rect['bottom']+1,close
+        dialog(page).evaluate('e=>e.scrollTop=0')
     page.screenshot(path=OUT/f'{prefix}-{phase}.png',animations='disabled')
 def clean_picker(page):
     expect(form(page).locator('input')).to_have_value('')
@@ -97,7 +104,9 @@ try:
                         assert urlparse(page.url).path==HOME and page.evaluate('window.__collectionProbe===document.querySelector(".mm-poster-grid")')
                         shot(page,pre,'confirmed-ready-next')
                         stage='confirmed unified provider import repeat'
-                        search(page,'Sol');provider=dialog(page).locator('.mm-tmdb-results button');expect(provider).to_have_count(1);expect(provider).to_be_enabled()
+                        search(page,'Sol');expect(dialog(page).locator('.mm-catalog-results').get_by_text('Sol',exact=True)).to_be_visible()
+                        expect(dialog(page).locator('.mm-tmdb-results button')).to_have_count(1)
+                        provider=dialog(page).locator('.mm-tmdb-results').get_by_role('button',name=tmdb['addNamed'].replace('{title}','Sol — uma nova aventura'));expect(provider).to_be_enabled()
                         dialog(page).locator('.mm-entry-note-draft textarea').fill('Note synthetic provider');provider.click()
                         expect(dialog(page).get_by_text(catalog['added'],exact=True)).to_be_visible();clean_picker(page)
                         expect(recent).to_contain_text('Sol — uma nova aventura');assert writes[-1]['body']['entry_description']=='Note synthetic provider'
