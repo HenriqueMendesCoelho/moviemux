@@ -1,0 +1,40 @@
+name: MovieMux mobile audit (baseline only)
+on:
+  push:
+    branches: [qa/mobile-ux-audit]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    if: github.ref == 'refs/heads/qa/mobile-ux-audit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@v4
+        with:
+          name: exact-integrated-build
+          run-id: 46567833552
+          github-token: ${{ github.token }}
+      - name: Verify exact deployed baseline build
+        run: |
+          test "$(cat review-source.txt)" = 17cedc84c62c38e7981dbd46dff68a28f38cbda8
+          sha256sum -c review-build.tgz.sha256
+          tar -xzf review-build.tgz
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - run: python scripts/qa/mobile-ux-audit.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-ux-audit-baseline
+          path: qa-artifacts/mobile-ux/
+          retention-days: 7
