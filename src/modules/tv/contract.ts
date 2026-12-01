@@ -63,12 +63,24 @@ export interface Episode {
   revealed: boolean;
   own_score: number | null;
 }
-export interface EpisodeDetail extends Episode {
+export interface RatingSummary {
+  own_score: number | null;
+  revealed: boolean;
   can_reveal: boolean;
   review_count: number | null;
   total_score: number | null;
   average_rating: number | null;
 }
+export interface EpisodeDetail extends Episode, RatingSummary {}
+export interface SeriesRating extends RatingSummary {
+  entry_id: string;
+}
+export interface SeasonRating extends RatingSummary {
+  season_id: string;
+  season_number: number;
+}
+export type ScopedRating = SeriesRating | SeasonRating;
+export type RatingScope = { kind: 'series' } | { kind: 'season'; seasonId: string };
 export interface Review {
   display_name: string;
   progression_badge?: BadgeProjection;

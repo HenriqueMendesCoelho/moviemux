@@ -30,7 +30,7 @@
   "owner": "Owner",
   "grants": {
     "READ": "Read collection",
-    "RATE_OWN": "Rate episodes",
+    "RATE_OWN": "Rate series, seasons and episodes",
     "ADD_ENTRY": "Add series",
     "INVITE_MEMBER": "Invite members",
     "REVEAL_OWN_ENTRY": "Reveal own entries",
@@ -49,5 +49,12 @@
   "average": "Average",
   "hidden": "Other members’ ratings are hidden.",
   "reveal": "Reveal ratings",
-  "confirmReveal": "Reveal this episode’s ratings to collection members?"
+  "confirmReveal": "Reveal this episode’s ratings to collection members?",
+  "seriesRating": "Whole-series rating",
+  "rateSeries": "Rate whole series",
+  "seasonRating": "Rating · {season}",
+  "rateSeason": "Rate season",
+  "independentScore": "This rating is independent of the other TV ratings.",
+  "confirmSeriesReveal": "Reveal the whole-series ratings to collection members?",
+  "confirmSeasonReveal": "Reveal this season’s ratings to collection members?"
 }

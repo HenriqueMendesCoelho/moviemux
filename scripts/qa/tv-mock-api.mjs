@@ -8,7 +8,8 @@ const C = '11111111-1111-4111-8111-111111111111',
 const base = '/tv/collections',
   scoped = base + '/' + C,
   entry = scoped + '/entries/' + E,
-  episode = entry + '/episodes/' + P;
+  episode = entry + '/episodes/' + P,
+  season = entry + '/seasons/' + S;
 const grants = [
   'READ',
   'RATE_OWN',
@@ -22,6 +23,10 @@ const peerBadge = { highest_level_badge: 20, legacy_badge: false };
 let mode = 'INVITATION',
   score = null,
   revealed = false;
+const independent = {
+  series: { score: null, revealed: false, peerScore: 6 },
+  season: { score: null, revealed: false, peerScore: 4 },
+};
 const summary = () => ({
   collection_id: C,
   name: 'Séries da madrugada',
@@ -79,6 +84,10 @@ createServer(async (req, res) => {
     mode = 'INVITATION';
     score = null;
     revealed = false;
+    for (const state of Object.values(independent)) {
+      state.score = null;
+      state.revealed = false;
+    }
     return json({ access_token: token });
   }
   if (!req.headers.authorization?.startsWith('Bearer ')) return json({}, 401);
@@ -161,6 +170,55 @@ createServer(async (req, res) => {
   if (path === entry + '/seasons/' + S + '/sync' && method === 'POST') return empty(204);
   if (path === entry + '/seasons/' + S + '/episodes' && method === 'GET')
     return json([episodeItem()]);
+  for (const [kind, scopePath, detailPath, identity] of [
+    ['series', entry, entry + '/rating', { entry_id: E }],
+    ['season', season, season, { season_id: S }],
+  ]) {
+    const state = independent[kind];
+    if (path === detailPath && method === 'GET')
+      return json({
+        ...identity,
+        ...(kind === 'season' ? { season_number: 1 } : {}),
+        own_score: state.score,
+        revealed: state.revealed,
+        can_reveal: !state.revealed,
+        review_count: state.revealed ? (state.score === null ? 1 : 2) : null,
+        total_score: state.revealed ? (state.score ?? 0) + state.peerScore : null,
+        average_rating: state.revealed
+          ? ((state.score ?? 0) + state.peerScore) / (state.score === null ? 1 : 2)
+          : null,
+      });
+    if (path === scopePath + '/reviews' && method === 'GET') {
+      // Fail the fixture if the browser asks for peer rows in a hidden scope.
+      if (!state.revealed) return json({}, 409);
+      return json({
+        revealed: true,
+        reviews: [
+          ...(state.score === null
+            ? []
+            : [{ display_name: 'QA TV', score: state.score, progression_badge: identityBadge }]),
+          { display_name: 'Colega de QA', score: state.peerScore, progression_badge: peerBadge },
+        ],
+      });
+    }
+    if (path === scopePath + '/rating/me' && method === 'PUT') {
+      const rating = JSON.parse(raw);
+      if (
+        Object.keys(rating).length !== 1 ||
+        !Number.isInteger(rating.score) ||
+        rating.score < 0 ||
+        rating.score > 10
+      )
+        return json({}, 400);
+      state.score = rating.score;
+      return json({ ...identity, score: state.score });
+    }
+    if (path === scopePath + '/reveal' && method === 'POST') {
+      if (raw) return json({}, 400);
+      state.revealed = true;
+      return json({ ...identity, revealed: true });
+    }
+  }
   if (path === episode && method === 'GET')
     return json({
       ...episodeItem(),

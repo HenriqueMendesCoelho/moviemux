@@ -10,6 +10,8 @@ import type {
   Member,
   Page,
   Reviews,
+  RatingScope,
+  ScopedRating,
   Season,
   Series,
 } from './contract';
@@ -18,6 +20,8 @@ const path = (collection: string) => base + '/' + collection;
 const entry = (collection: string, id: string) => path(collection) + '/entries/' + id;
 const episode = (collection: string, e: string, id: string) =>
   entry(collection, e) + '/episodes/' + id;
+const scopedRating = (collection: string, id: string, scope: RatingScope) =>
+  entry(collection, id) + (scope.kind === 'season' ? '/seasons/' + scope.seasonId : '');
 export const tvApi = {
   list: async (after?: string) =>
     (await api.get<Page<Collection>>(base, { params: { limit: 50, after } })).data,
@@ -55,6 +59,18 @@ export const tvApi = {
     api.post(entry(id, e) + '/seasons/' + s + '/sync'),
   episodes: async (id: string, e: string, s: string) =>
     (await api.get<Episode[]>(entry(id, e) + '/seasons/' + s + '/episodes')).data,
+  scopeRating: async (id: string, e: string, scope: RatingScope) =>
+    (
+      await api.get<ScopedRating>(
+        scopedRating(id, e, scope) + (scope.kind === 'series' ? '/rating' : ''),
+      )
+    ).data,
+  scopeReviews: async (id: string, e: string, scope: RatingScope) =>
+    (await api.get<Reviews>(scopedRating(id, e, scope) + '/reviews')).data,
+  scopeRate: async (id: string, e: string, scope: RatingScope, score: number) =>
+    api.put(scopedRating(id, e, scope) + '/rating/me', { score }),
+  scopeReveal: async (id: string, e: string, scope: RatingScope) =>
+    api.post(scopedRating(id, e, scope) + '/reveal'),
   episode: async (id: string, e: string, p: string) =>
     (await api.get<EpisodeDetail>(episode(id, e, p))).data,
   reviews: async (id: string, e: string, p: string) =>

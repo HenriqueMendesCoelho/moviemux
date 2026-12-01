@@ -30,7 +30,7 @@
   "owner": "Dono",
   "grants": {
     "READ": "Ver coleção",
-    "RATE_OWN": "Dar notas",
+    "RATE_OWN": "Dar notas a séries, temporadas e episódios",
     "ADD_ENTRY": "Adicionar série",
     "INVITE_MEMBER": "Convidar",
     "REVEAL_OWN_ENTRY": "Revelar próprias séries",
@@ -49,5 +49,12 @@
   "average": "Média",
   "hidden": "As notas dos outros membros estão ocultas.",
   "reveal": "Revelar notas",
-  "confirmReveal": "Revelar as notas deste episódio para os membros da coleção?"
+  "confirmReveal": "Revelar as notas deste episódio para os membros da coleção?",
+  "seriesRating": "Nota da série completa",
+  "rateSeries": "Avaliar série completa",
+  "seasonRating": "Nota · {season}",
+  "rateSeason": "Avaliar temporada",
+  "independentScore": "Esta nota é independente das outras avaliações de séries.",
+  "confirmSeriesReveal": "Revelar as notas da série completa para os membros da coleção?",
+  "confirmSeasonReveal": "Revelar as notas desta temporada para os membros da coleção?"
 }

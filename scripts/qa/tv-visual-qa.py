@@ -10,6 +10,8 @@ ORIGIN='http://127.0.0.1:3140'
 API='http://127.0.0.1:3141'
 C='11111111-1111-4111-8111-111111111111'
 E='22222222-2222-4222-8222-222222222222'
+S='33333333-3333-4333-8333-333333333333'
+ENTRY=f'/api/tv/collections/{C}/entries/{E}'
 env={**os.environ,'HOST':'127.0.0.1','PORT':'3140','QA_API_PORT':'3141','NUXT_API_UPSTREAM':API,'NUXT_SOCKET_UPSTREAM':'','NUXT_TRUSTED_ORIGINS':ORIGIN,'NUXT_PUBLIC_TURNSTILE_ENABLED':'false','NUXT_PUBLIC_TV_ENABLED':'true','NUXT_APP_SECRET':secrets.token_urlsafe(48),'NUXT_SESSION_COOKIE_SECURE':'false','NODE_ENV':'production'}
 logs=[open(OUT/'fixture.log','w'),open(OUT/'app.log','w')]
 processes=[subprocess.Popen(['node','scripts/qa/tv-mock-api.mjs'],cwd=ROOT,env=env,stdout=logs[0],stderr=subprocess.STDOUT),subprocess.Popen(['node','.output/server/index.mjs'],cwd=ROOT,env=env,stdout=logs[1],stderr=subprocess.STDOUT)]
@@ -26,6 +28,32 @@ def shot(page,locale,theme,width,name):
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'overflow {locale} {theme} {width} {name}'
     page.screenshot(path=OUT/f'{locale}-{theme}-{width}-{name}.png',full_page=True,animations='disabled')
     results.append({'locale':locale,'theme':theme,'width':width,'page':name,'passed':True})
+def rate_scope(page,locale,theme,width,labels,kind,route,score,peer_score):
+    panel=page.locator(f'.mm-tv-scope-rating[data-tv-rating-kind="{kind}"]')
+    expect(panel.get_by_text(labels['hidden'],exact=True)).to_be_visible()
+    expect(panel.locator('.mm-tv-review-identity')).to_have_count(0)
+    expect(panel.get_by_text('Colega de QA',exact=True)).to_have_count(0)
+    expect(panel.get_by_text(labels['average'],exact=False)).to_have_count(0)
+    expect(panel.locator('.mm-self-identity-name').filter(has_text='QA TV')).to_be_visible()
+    shot(page,locale,theme,width,f'hidden-{kind}')
+    panel.get_by_role('button',name=str(score),exact=True).click()
+    with page.expect_response(lambda r:r.url.endswith(route+'/rating/me') and r.request.method=='PUT') as saved:
+        panel.get_by_role('button',name=labels['save'],exact=True).click()
+    assert saved.value.status==200, saved.value.status
+    expect(panel.get_by_role('button',name=str(score),exact=True)).to_have_attribute('aria-pressed','true')
+    expect(panel.get_by_text(labels['hidden'],exact=True)).to_be_visible()
+    expect(panel.locator('.mm-tv-review-identity')).to_have_count(0)
+    panel.get_by_role('button',name=labels['reveal'],exact=True).click()
+    confirm=json.loads((ROOT/'i18n'/'locales'/locale/'components.json').read_text())['confirm']
+    with page.expect_response(lambda r:r.url.endswith(route+'/reveal') and r.request.method=='POST') as disclosed:
+        page.get_by_role('button',name=confirm,exact=True).click()
+    assert disclosed.value.status==200, disclosed.value.status
+    peer=panel.locator('.mm-tv-review-identity').filter(has_text='Colega de QA')
+    expect(peer).to_be_visible()
+    expect(peer.locator('.mm-identity-badge-art')).to_have_count(1)
+    expect(peer.locator('..').locator('strong')).to_have_text(str(peer_score))
+    expect(panel.get_by_text(labels['average']+': '+str((score+peer_score)//2),exact=True)).to_be_visible()
+    shot(page,locale,theme,width,f'revealed-{kind}')
 try:
     for _ in range(150):
         try:
@@ -70,8 +98,13 @@ try:
                     page.get_by_role('button',name=l['settings'],exact=True).click()
                     page.get_by_role('link',name='Entre constelações').click()
                     expect(page.get_by_role('button',name=l['season']+' 1')).to_be_visible()
+                    page.get_by_role('button',name=l['rateSeries'],exact=True).click()
+                    rate_scope(page,locale,theme,width,l,'series',ENTRY,0,6)
                     page.get_by_role('button',name=l['season']+' 1').click()
+                    page.get_by_role('button',name=l['rateSeason'],exact=True).click()
+                    rate_scope(page,locale,theme,width,l,'season',ENTRY+'/seasons/'+S,10,4)
                     page.get_by_role('button',name=l['episode']+' 1',exact=False).click()
+                    expect(page.locator('.mm-tv-scope-rating')).to_have_count(0)
                     expect(page.get_by_text(l['hidden'],exact=True)).to_be_visible()
                     expect(page.get_by_text('Colega de QA',exact=True)).to_have_count(0)
                     expect(page.locator('.mm-self-identity-name').filter(has_text='QA TV')).to_be_visible()
@@ -88,6 +121,16 @@ try:
                     expect(peer_row).to_be_visible()
                     expect(peer_row.locator('.mm-identity-badge-art')).to_have_count(1)
                     shot(page,locale,theme,width,'revealed-episode')
+                    # Re-open each panel to prove that neither episode nor other scope writes altered it.
+                    page.get_by_role('button',name=l['rateSeries'],exact=True).click()
+                    panel=page.locator('.mm-tv-scope-rating[data-tv-rating-kind="series"]')
+                    expect(panel.get_by_role('button',name='0',exact=True)).to_have_attribute('aria-pressed','true')
+                    expect(panel.get_by_text(l['average']+': 3',exact=True)).to_be_visible()
+                    page.get_by_role('button',name=l['rateSeason'],exact=True).click()
+                    panel=page.locator('.mm-tv-scope-rating[data-tv-rating-kind="season"]')
+                    expect(panel.get_by_role('button',name='10',exact=True)).to_have_attribute('aria-pressed','true')
+                    expect(panel.get_by_text(l['average']+': 7',exact=True)).to_be_visible()
+                    shot(page,locale,theme,width,'independent-scope-persistence')
                     ctx.close()
         browser.close()
 finally:

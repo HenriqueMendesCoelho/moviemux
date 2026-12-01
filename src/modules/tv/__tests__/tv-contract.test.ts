@@ -84,3 +84,116 @@ describe('private TV transport', () => {
     ).toEqual({ episode_id: p, revealed: true });
   });
 });
+
+describe('independent series and season rating scopes', () => {
+  const entry = '/tv/collections/' + c + '/entries/' + e;
+  const season = entry + '/seasons/' + p;
+  const hidden = {
+    own_score: 0,
+    revealed: false,
+    can_reveal: true,
+    review_count: 999,
+    total_score: 9,
+    average_rating: 9,
+    reviews: [{ display_name: 'Hidden viewer', score: 9 }],
+  };
+  it('allows only typed scope routes and strict method/body pairs', () => {
+    expect(tvOperation(entry + '/rating', 'GET')?.op).toBe('seriesRating');
+    expect(tvOperation(entry + '/reviews', 'GET')?.op).toBe('reviews');
+    expect(tvOperation(entry + '/rating/me', 'PUT')?.op).toBe('seriesRate');
+    expect(tvOperation(entry + '/reveal', 'POST')?.op).toBe('seriesReveal');
+    expect(tvOperation(season, 'GET')?.op).toBe('seasonRating');
+    expect(tvOperation(season + '/reviews', 'GET')?.op).toBe('reviews');
+    expect(tvOperation(season + '/rating/me', 'PUT')?.op).toBe('seasonRate');
+    expect(tvOperation(season + '/reveal', 'POST')?.op).toBe('seasonReveal');
+    for (const path of [entry + '/rating/me', season + '/rating/me', season + '/reveal'])
+      expect(tvOperation(path, 'GET')).toBeNull();
+    expect(tvOperation(entry + '/rating', 'PUT')).toBeNull();
+    expect(tvOperation(season + '/rating', 'GET')).toBeNull();
+    for (const op of ['seriesRate', 'seasonRate'] as const) {
+      expect(tvBody(op, '{"score":0}')).toBe('{"score":0}');
+      expect(() => tvBody(op, '{"score":11}')).toThrow();
+      expect(() => tvBody(op, '{"score":2.5}')).toThrow();
+      expect(() => tvBody(op, '{"score":0,"actor":"other"}')).toThrow();
+      expect(() => tvQuery(op, new URLSearchParams('scope=other'))).toThrow();
+    }
+    for (const op of ['seriesReveal', 'seasonReveal'] as const) {
+      expect(tvBody(op, '')).toBeUndefined();
+      expect(() => tvBody(op, '{}')).toThrow();
+    }
+  });
+  it('keeps hidden aggregates, identities and foreign scope data out of the projection', () => {
+    const summary = {
+      own_score: 0,
+      revealed: false,
+      can_reveal: true,
+      review_count: null,
+      total_score: null,
+      average_rating: null,
+    };
+    expect(
+      tvResponse(tvOperation(entry + '/rating', 'GET')!, 200, { ...hidden, entry_id: e }),
+    ).toEqual({ entry_id: e, ...summary });
+    expect(
+      tvResponse(tvOperation(season, 'GET')!, 200, { ...hidden, season_id: p, season_number: 0 }),
+    ).toEqual({ season_id: p, season_number: 0, ...summary });
+    for (const path of [entry, season]) {
+      expect(
+        tvResponse(tvOperation(path + '/reviews', 'GET')!, 200, {
+          revealed: false,
+          reviews: hidden.reviews,
+        }),
+      ).toEqual({ revealed: false, reviews: [] });
+    }
+    expect(() =>
+      tvResponse(tvOperation(entry + '/rating', 'GET')!, 200, { ...hidden, entry_id: p }),
+    ).toThrow();
+    expect(() =>
+      tvResponse(tvOperation(season, 'GET')!, 200, { ...hidden, season_id: e, season_number: 0 }),
+    ).toThrow();
+  });
+  it('validates revealed data, separate writes and exact response identities', () => {
+    const revealed = {
+      own_score: null,
+      revealed: true,
+      can_reveal: false,
+      review_count: 0,
+      total_score: 0,
+      average_rating: null,
+    };
+    expect(
+      tvResponse(tvOperation(entry + '/rating', 'GET')!, 200, { entry_id: e, ...revealed }),
+    ).toEqual({ entry_id: e, ...revealed });
+    expect(
+      tvResponse(tvOperation(season, 'GET')!, 200, { season_id: p, season_number: 0, ...revealed }),
+    ).toEqual({ season_id: p, season_number: 0, ...revealed });
+    const review = {
+      display_name: 'Viewer',
+      score: 0,
+      progression_badge: { highest_level_badge: 10, legacy_badge: false },
+    };
+    for (const [path, isoKey, expected] of [
+      [entry, 'entry_id', e],
+      [season, 'season_id', p],
+    ] as const) {
+      const rate = tvOperation(path + '/rating/me', 'PUT')!,
+        reveal = tvOperation(path + '/reveal', 'POST')!;
+      expect(tvResponse(rate, 200, { [isoKey]: expected, score: 0 })).toEqual({
+        [isoKey]: expected,
+        score: 0,
+      });
+      expect(() => tvResponse(rate, 200, { [isoKey]: c, score: 0 })).toThrow();
+      expect(tvResponse(reveal, 200, { [isoKey]: expected, revealed: true })).toEqual({
+        [isoKey]: expected,
+        revealed: true,
+      });
+      expect(() => tvResponse(reveal, 200, { [isoKey]: c, revealed: true })).toThrow();
+      expect(
+        tvResponse(tvOperation(path + '/reviews', 'GET')!, 200, {
+          revealed: true,
+          reviews: [review],
+        }),
+      ).toEqual({ revealed: true, reviews: [review] });
+    }
+  });
+});

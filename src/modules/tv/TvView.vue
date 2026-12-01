@@ -12,6 +12,7 @@ import RecommendMediaButton from '~/modules/recommendations/components/Recommend
 import { tmdbImageUrl } from '~/modules/movie/utils/MovieStateUtils';
 import { useUserStore } from '~/core/stores/UserStore';
 import { tvApi } from './api';
+import TvScopeRating from './TvScopeRating.vue';
 import { tvUuid, tvCapabilities, isScore } from './contract';
 import type {
   Admission,
@@ -22,6 +23,7 @@ import type {
   Entry,
   Invite,
   Member,
+  RatingScope,
   Review,
   Season,
   Series,
@@ -49,6 +51,13 @@ const seasons = ref<Season[]>([]),
   selectedSeason = ref(''),
   selectedEpisode = ref<EpisodeDetail>(),
   reviews = ref<Review[]>([]);
+const ratingScope = ref<RatingScope>();
+const seasonLabel = (s: Season) =>
+  s.season_number === 0 ? t('tv.specials') : t('tv.season') + ' ' + s.season_number;
+const selectedSeasonLabel = computed(() => {
+  const selected = seasons.value.find((s) => s.season_id === selectedSeason.value);
+  return selected ? seasonLabel(selected) : t('tv.season');
+});
 const members = ref<Member[]>([]),
   searchResults = ref<Series[]>([]);
 const cursor = ref<string | null>(null),
@@ -91,6 +100,7 @@ function reset() {
   episodes.value = [];
   selectedSeason.value = '';
   selectedEpisode.value = undefined;
+  ratingScope.value = undefined;
   reviews.value = [];
   members.value = [];
   searchResults.value = [];
@@ -301,10 +311,18 @@ function add(s: Series) {
     if (epoch === current) await router.push(base + '/' + c + '/' + v.entry_id);
   });
 }
+function openRatingScope(scope: RatingScope) {
+  episodeRequest++;
+  selectedEpisode.value = undefined;
+  reviews.value = [];
+  ownScore.value = null;
+  ratingScope.value = scope;
+}
 async function chooseSeason(s: Season) {
   const req = ++seasonRequest;
   episodeRequest++;
   selectedSeason.value = s.season_id;
+  ratingScope.value = undefined;
   episodes.value = [];
   selectedEpisode.value = undefined;
   reviews.value = [];
@@ -336,6 +354,7 @@ async function chooseEpisode(id: string) {
     epoch = current,
     c = collectionId.value,
     e = entryId.value;
+  ratingScope.value = undefined;
   selectedEpisode.value = undefined;
   reviews.value = [];
   ownScore.value = null;
@@ -681,6 +700,18 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
       </template>
       <template v-if="collection && !loading && !error && entryId">
         <section class="mm-panel mm-glass-panel tw:grid tw:gap-3 tw:p-4">
+          <h2>{{ t('tv.seriesRating') }}</h2>
+          <button
+            type="button"
+            class="mm-button tw:justify-self-start"
+            :aria-pressed="ratingScope?.kind === 'series'"
+            :class="{ 'mm-button-primary': ratingScope?.kind === 'series' }"
+            @click="openRatingScope({ kind: 'series' })"
+          >
+            {{ t('tv.rateSeries') }}
+          </button>
+        </section>
+        <section class="mm-panel mm-glass-panel tw:grid tw:gap-3 tw:p-4">
           <h2>{{ t('tv.seasons') }}</h2>
           <div
             v-for="s in seasons"
@@ -693,9 +724,7 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
               :aria-pressed="selectedSeason === s.season_id"
               @click="chooseSeason(s)"
             >
-              {{
-                s.season_number === 0 ? t('tv.specials') : t('tv.season') + ' ' + s.season_number
-              }}
+              {{ seasonLabel(s) }}
             </button>
             <button v-if="has('ADD_ENTRY')" class="mm-button" :disabled="busy" @click="sync(s)">
               {{ t('tv.sync') }}
@@ -703,7 +732,23 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
           </div>
         </section>
         <section v-if="selectedSeason" class="mm-panel mm-glass-panel tw:grid tw:gap-3 tw:p-4">
-          <h2>{{ t('tv.episodes') }}</h2>
+          <div class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
+            <h2>{{ t('tv.episodes') }} · {{ selectedSeasonLabel }}</h2>
+            <button
+              type="button"
+              class="mm-button"
+              :aria-pressed="
+                ratingScope?.kind === 'season' && ratingScope.seasonId === selectedSeason
+              "
+              :class="{
+                'mm-button-primary':
+                  ratingScope?.kind === 'season' && ratingScope.seasonId === selectedSeason,
+              }"
+              @click="openRatingScope({ kind: 'season', seasonId: selectedSeason })"
+            >
+              {{ t('tv.rateSeason') }}
+            </button>
+          </div>
           <p v-if="!episodes.length" class="mm-muted">{{ t('tv.noEpisodes') }}</p>
           <button
             v-for="e in episodes"
@@ -716,6 +761,19 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
             ><span v-if="e.own_score !== null">{{ t('tv.ownScore') }}: {{ e.own_score }}</span>
           </button>
         </section>
+        <TvScopeRating
+          v-if="ratingScope"
+          :key="ratingScope.kind === 'series' ? 'series' : ratingScope.seasonId"
+          :collection-id="collectionId"
+          :entry-id="entryId"
+          :scope="ratingScope"
+          :title="
+            ratingScope.kind === 'series'
+              ? t('tv.seriesRating')
+              : t('tv.seasonRating', { season: selectedSeasonLabel })
+          "
+          :can-rate="has('RATE_OWN')"
+        />
         <section v-if="selectedEpisode" class="mm-panel mm-glass-panel tw:grid tw:gap-4 tw:p-5">
           <h2>{{ t('tv.episode') }} {{ selectedEpisode.episode_number }}</h2>
           <div v-if="has('RATE_OWN')" class="tw:grid tw:gap-2">

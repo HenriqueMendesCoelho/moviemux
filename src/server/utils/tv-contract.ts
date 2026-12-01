@@ -8,6 +8,7 @@ const U = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})';
 const C = '/tv/collections';
 const E = C + '/' + U + '/entries/' + U;
 const P = E + '/episodes/' + U;
+const S = E + '/seasons/' + U;
 const T = '/tv/catalog';
 type Op =
   | 'search'
@@ -30,6 +31,12 @@ type Op =
   | 'sync'
   | 'episodes'
   | 'episode'
+  | 'seriesRating'
+  | 'seasonRating'
+  | 'seriesRate'
+  | 'seasonRate'
+  | 'seriesReveal'
+  | 'seasonReveal'
   | 'reviews'
   | 'rate'
   | 'reveal';
@@ -53,6 +60,14 @@ const routes: Array<[string, string, Op, number]> = [
   ['GET', E + '/seasons', 'seasons', 200],
   ['POST', E + '/seasons/' + U + '/sync', 'sync', 204],
   ['GET', E + '/seasons/' + U + '/episodes', 'episodes', 200],
+  ['GET', E + '/rating', 'seriesRating', 200],
+  ['GET', E + '/reviews', 'reviews', 200],
+  ['PUT', E + '/rating/me', 'seriesRate', 200],
+  ['POST', E + '/reveal', 'seriesReveal', 200],
+  ['GET', S, 'seasonRating', 200],
+  ['GET', S + '/reviews', 'reviews', 200],
+  ['PUT', S + '/rating/me', 'seasonRate', 200],
+  ['POST', S + '/reveal', 'seasonReveal', 200],
   ['GET', P, 'episode', 200],
   ['GET', P + '/reviews', 'reviews', 200],
   ['PUT', P + '/rating/me', 'rate', 200],
@@ -153,11 +168,22 @@ const score = (v: unknown) => {
   return v;
 };
 export function tvBody(op: Op, raw: string): string | undefined {
-  if (['sync', 'join', 'accept', 'reveal'].includes(op)) {
+  if (['sync', 'join', 'accept', 'reveal', 'seriesReveal', 'seasonReveal'].includes(op)) {
     if (raw) throw new Error('Unexpected body');
     return undefined;
   }
-  if (!['create', 'setAdmission', 'invite', 'grants', 'add', 'rate'].includes(op)) {
+  if (
+    ![
+      'create',
+      'setAdmission',
+      'invite',
+      'grants',
+      'add',
+      'rate',
+      'seriesRate',
+      'seasonRate',
+    ].includes(op)
+  ) {
     if (raw) throw new Error('Unexpected body');
     return undefined;
   }
@@ -187,6 +213,8 @@ export function tvBody(op: Op, raw: string): string | undefined {
       providerId(v.tmdb_id);
       break;
     case 'rate':
+    case 'seriesRate':
+    case 'seasonRate':
       exact(v, ['score']);
       score(v.score);
       break;
@@ -227,6 +255,22 @@ function episode(input: unknown) {
     runtime: nullable(v.runtime, num),
     revealed: flag(v.revealed),
     own_score: nullable(v.own_score, score),
+  };
+}
+function ratingSummary(v: Record<string, unknown>) {
+  const revealed = flag(v.revealed);
+  const avg = (x: unknown) => {
+    if (typeof x !== 'number' || !Number.isFinite(x) || x < 0 || x > 10)
+      throw new Error('Invalid average');
+    return x;
+  };
+  return {
+    own_score: nullable(v.own_score, score),
+    revealed,
+    can_reveal: flag(v.can_reveal),
+    review_count: revealed ? num(v.review_count) : null,
+    total_score: revealed ? num(v.total_score) : null,
+    average_rating: revealed ? nullable(v.average_rating, avg) : null,
   };
 }
 function member(input: unknown) {
@@ -355,17 +399,18 @@ export function tvResponse(
       const v = record(input),
         e = episode(v);
       checkedId(e.episode_id, ids[2]);
-      const avg = (x: unknown) => {
-        if (typeof x !== 'number' || !Number.isFinite(x) || x < 0 || x > 10)
-          throw new Error('Invalid average');
-        return x;
-      };
+      return { ...e, ...ratingSummary(v) };
+    }
+    case 'seriesRating': {
+      const v = record(input);
+      return { entry_id: checkedId(v.entry_id, ids[1]), ...ratingSummary(v) };
+    }
+    case 'seasonRating': {
+      const v = record(input);
       return {
-        ...e,
-        can_reveal: flag(v.can_reveal),
-        review_count: e.revealed ? num(v.review_count) : null,
-        total_score: e.revealed ? num(v.total_score) : null,
-        average_rating: e.revealed ? nullable(v.average_rating, avg) : null,
+        season_id: checkedId(v.season_id, ids[2]),
+        season_number: num(v.season_number),
+        ...ratingSummary(v),
       };
     }
     case 'reviews': {
@@ -386,14 +431,22 @@ export function tvResponse(
           : [],
       };
     }
-    case 'rate': {
+    case 'rate':
+    case 'seriesRate':
+    case 'seasonRate': {
       const v = record(input);
-      return { episode_id: checkedId(v.episode_id, ids[2]), score: score(v.score) };
+      const key =
+        op === 'seriesRate' ? 'entry_id' : op === 'seasonRate' ? 'season_id' : 'episode_id';
+      return { [key]: checkedId(v[key], ids[op === 'seriesRate' ? 1 : 2]), score: score(v.score) };
     }
-    case 'reveal': {
+    case 'reveal':
+    case 'seriesReveal':
+    case 'seasonReveal': {
       const v = record(input);
       if (v.revealed !== true) throw new Error('Invalid reveal');
-      return { episode_id: checkedId(v.episode_id, ids[2]), revealed: true };
+      const key =
+        op === 'seriesReveal' ? 'entry_id' : op === 'seasonReveal' ? 'season_id' : 'episode_id';
+      return { [key]: checkedId(v[key], ids[op === 'seriesReveal' ? 1 : 2]), revealed: true };
     }
   }
 }
