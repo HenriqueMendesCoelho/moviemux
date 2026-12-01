@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AccountAvatar from '~/core/components/AccountAvatar.vue';
 import AccountIdentityBadges from '~/modules/progression/components/AccountIdentityBadges.vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -201,9 +202,11 @@ onBeforeUnmount(clear);
           >
             <td>
               <div class="mm-review-person">
-                <span class="mm-review-avatar" aria-hidden="true">{{
-                  label(rating).slice(0, 2).toUpperCase()
-                }}</span>
+                <AccountAvatar
+                  class="mm-review-avatar"
+                  :name="label(rating)"
+                  :avatar-url="rating.avatar_url"
+                />
                 <div class="mm-review-identity">
                   <div class="mm-review-name">
                     {{ label(rating) }}

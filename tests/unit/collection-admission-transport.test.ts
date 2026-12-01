@@ -393,3 +393,19 @@ test('queue carries only the named earned-badge projection, preserving duplicate
   );
   await expect(invoke(root + '/waitlist', 'GET').result).rejects.toMatchObject({ status: 502 });
 });
+
+test('queue accepts optional scoped avatar with badge, strips redacted or invalid path', async () => {
+  const row = { request_id: reqId, display_name: 'Ana', requested_at: '2026-11-29T15:00:00Z' };
+  const avatar = '/avatars/75000000-0000-4000-8000-000000000001';
+  const badge = { highest_level_badge: null, legacy_badge: true };
+  respond(200, JSON.stringify([{ ...row, progression_badge: badge, avatar_url: avatar }]));
+  await expect(invoke(root + '/waitlist', 'GET').result).resolves.toEqual([
+    { ...row, progression_badge: badge, avatar_url: avatar },
+  ]);
+  respond(200, JSON.stringify([{ ...row, avatar_url: 'https://external.example/image' }]));
+  await expect(invoke(root + '/waitlist', 'GET').result).resolves.toEqual([row]);
+  respond(200, JSON.stringify([{ ...row, display_name: null, avatar_url: avatar }]));
+  await expect(invoke(root + '/waitlist', 'GET').result).resolves.toEqual([
+    { ...row, display_name: null },
+  ]);
+});

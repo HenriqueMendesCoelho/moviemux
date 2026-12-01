@@ -95,3 +95,12 @@ Não ative em produção até validar os endpoints de catálogo TV, temporadas e
 as versões compatíveis e ambas as flags em ambiente isolado. Não há sondagem automática.
 
 A atualização instantânea das recomendações é opt-in: mantenha `NUXT_PUBLIC_RECOMMENDATION_REALTIME_ENABLED=false` até confirmar o serviço Socket.IO compatível e o produtor backend. Com a flag desligada, REST, atualização manual, foco e polling mantêm a entrega e leitura de mensagens. Nenhum conteúdo de recomendação passa pelo socket.
+
+## Fotos de perfil
+
+`NUXT_PUBLIC_PROFILE_AVATAR_ENABLED=false` é o padrão, independente da flag do backend
+`PROFILE_AVATAR_ENABLED=false`. Ative os dois lados somente depois de configurar e validar
+o armazenamento R2 privado no backend. Nenhuma chave, URL pública de bucket ou credencial
+é fornecida ao Nuxt ou ao navegador. O BFF usa exclusivamente a API autenticada, aplica
+limite de 1.000.000 bytes antes de encaminhar a imagem e entrega a versão JPEG privada
+via `/api/avatars/{versão-opaca}`, sem cache. O backend valida e normaliza a foto.

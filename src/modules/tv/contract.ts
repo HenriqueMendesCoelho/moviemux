@@ -33,6 +33,7 @@ export interface Member {
   membership_id: string;
   display_name: string;
   progression_badge?: BadgeProjection;
+  avatar_url?: string;
   owned: boolean;
   capabilities: Capability[];
 }
@@ -84,6 +85,7 @@ export type RatingScope = { kind: 'series' } | { kind: 'season'; seasonId: strin
 export interface Review {
   display_name: string;
   progression_badge?: BadgeProjection;
+  avatar_url?: string;
   score: number;
 }
 export interface Reviews {

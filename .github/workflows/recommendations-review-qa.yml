@@ -9,15 +9,19 @@ on:
       - feat/review-friendships
       - feat/review-series-ratings
       - feat/review-friendship-handles
+      - feat/profile-photo-integrated
       - fix/post-release-ui-regressions
+      - feat/review-watchlist-collection-intersection
+      - feat/review-avatar-watchlist
       - feat/consistent-film-card-density
       - feat/review-mobile-film-workflows
+      - feat/review-v39-mobile
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
-    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles' || github.ref == 'refs/heads/fix/post-release-ui-regressions' || github.ref == 'refs/heads/feat/consistent-film-card-density' || github.ref == 'refs/heads/feat/review-mobile-film-workflows'
+    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles' || github.ref == 'refs/heads/fix/post-release-ui-regressions' || github.ref == 'refs/heads/feat/profile-photo-integrated' || github.ref == 'refs/heads/feat/review-watchlist-collection-intersection' || github.ref == 'refs/heads/feat/review-avatar-watchlist' || github.ref == 'refs/heads/feat/consistent-film-card-density' || github.ref == 'refs/heads/feat/review-mobile-film-workflows' || github.ref == 'refs/heads/feat/review-v39-mobile'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -59,7 +63,7 @@ jobs:
           retention-days: 7
   browser:
     needs: verify
-    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles' || github.ref == 'refs/heads/fix/post-release-ui-regressions' || github.ref == 'refs/heads/feat/consistent-film-card-density' || github.ref == 'refs/heads/feat/review-mobile-film-workflows'
+    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles' || github.ref == 'refs/heads/fix/post-release-ui-regressions' || github.ref == 'refs/heads/feat/profile-photo-integrated' || github.ref == 'refs/heads/feat/review-watchlist-collection-intersection' || github.ref == 'refs/heads/feat/review-avatar-watchlist' || github.ref == 'refs/heads/feat/consistent-film-card-density' || github.ref == 'refs/heads/feat/review-mobile-film-workflows' || github.ref == 'refs/heads/feat/review-v39-mobile'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -85,6 +89,7 @@ jobs:
           - friendship-username
           - initial-review-recovery
           - watchlist-suggestions
+          - watchlist-intersection
           - film-card-density
     steps:
       - uses: actions/checkout@v4
@@ -107,7 +112,7 @@ jobs:
           python-version: '3.12'
       - name: Install pinned Chromium
         run: |
-          python -m pip install playwright==1.62.0
+          python -m pip install playwright==1.62.0 pillow==11.3.0
           python -m playwright install --with-deps chromium
       - name: Exercise independent synthetic browser suite
         env:
@@ -141,6 +146,7 @@ jobs:
             friendship-username) python scripts/qa/friendship-username-visual-qa.py ;;
             initial-review-recovery) python scripts/qa/initial-review-recovery-qa.py ;;
             watchlist-suggestions) python scripts/qa/watchlist-suggestions-visual-qa.py ;;
+            watchlist-intersection) python scripts/qa/watchlist-intersection-visual-qa.py ;;
             film-card-density) python scripts/qa/film-card-density-visual-qa.py ;;
             *) exit 1 ;;
           esac

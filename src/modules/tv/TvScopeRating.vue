@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import AccountAvatar from '~/core/components/AccountAvatar.vue';
 import AccountIdentityBadges from '~/modules/progression/components/AccountIdentityBadges.vue';
 import SelfIdentityBadges from '~/modules/progression/components/SelfIdentityBadges.vue';
 import BaseConfirmDialog from '~/core/components/BaseConfirmDialog.vue';
@@ -200,6 +201,11 @@ onBeforeUnmount(() => {
           <span
             class="mm-tv-review-identity tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-1"
           >
+            <AccountAvatar
+              class="mm-inline-avatar"
+              :name="r.display_name"
+              :avatar-url="r.avatar_url"
+            />
             <span class="tw:min-w-0 tw:break-words">{{ r.display_name }}</span>
             <AccountIdentityBadges :badge="r.progression_badge" />
           </span>
@@ -222,3 +228,13 @@ onBeforeUnmount(() => {
     <BaseConfirmDialog ref="confirm" @ok="reveal" @cancel="revealEpoch = undefined" />
   </section>
 </template>
+
+<style scoped>
+.mm-inline-avatar {
+  width: 28px;
+  height: 28px;
+  vertical-align: middle;
+  font-size: 0.7rem;
+  margin-inline-end: 4px;
+}
+</style>

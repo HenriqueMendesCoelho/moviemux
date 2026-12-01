@@ -1,12 +1,12 @@
 name: MovieMux mobile primary touch targets (isolated)
 on:
   push:
-    branches: [fix/mobile-primary-touch-targets, feat/review-mobile-film-workflows]
+    branches: [fix/mobile-primary-touch-targets, feat/review-mobile-film-workflows, feat/review-v39-mobile]
 permissions:
   contents: read
 jobs:
   verify:
-    if: github.ref == 'refs/heads/fix/mobile-primary-touch-targets' || github.ref == 'refs/heads/feat/review-mobile-film-workflows'
+    if: github.ref == 'refs/heads/fix/mobile-primary-touch-targets' || github.ref == 'refs/heads/feat/review-mobile-film-workflows' || github.ref == 'refs/heads/feat/review-v39-mobile'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:

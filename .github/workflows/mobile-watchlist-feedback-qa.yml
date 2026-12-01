@@ -1,12 +1,12 @@
 name: MovieMux watchlist feedback review (isolated)
 on:
   push:
-    branches: [fix/mobile-watchlist-add-feedback, feat/review-mobile-film-workflows]
+    branches: [fix/mobile-watchlist-add-feedback, feat/review-mobile-film-workflows, feat/review-v39-mobile]
 permissions:
   contents: read
 jobs:
   verify:
-    if: github.ref == 'refs/heads/fix/mobile-watchlist-add-feedback' || github.ref == 'refs/heads/feat/review-mobile-film-workflows'
+    if: github.ref == 'refs/heads/fix/mobile-watchlist-add-feedback' || github.ref == 'refs/heads/feat/review-mobile-film-workflows' || github.ref == 'refs/heads/feat/review-v39-mobile'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

@@ -98,6 +98,7 @@ export default defineNuxtConfig({
       turnstileEnabled: true,
       apiUrl: '/api',
       socketUrl: '',
+      profileAvatarEnabled: false,
       tvEnabled: false,
       rankingTmdbPickerEnabled: false,
       rankingRatingCopyEnabled: false,

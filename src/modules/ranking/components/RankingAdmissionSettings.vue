@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AccountAvatar from '~/core/components/AccountAvatar.vue';
 import AccountIdentityBadges from '~/modules/progression/components/AccountIdentityBadges.vue';
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -235,7 +236,12 @@ function date(value: string) {
           <li v-for="request in requests" :key="request.request_id">
             <div>
               <strong
-                >{{ request.display_name ?? t('rankingDetail.admissionAnonymous') }}
+                ><AccountAvatar
+                  v-if="request.display_name"
+                  class="mm-inline-avatar"
+                  :name="request.display_name"
+                  :avatar-url="request.avatar_url" />
+                {{ request.display_name ?? t('rankingDetail.admissionAnonymous') }}
                 <AccountIdentityBadges
                   v-if="request.display_name"
                   :badge="request.progression_badge" /></strong
@@ -342,5 +348,12 @@ function date(value: string) {
   .mm-admission-actions button {
     flex: 1;
   }
+}
+.mm-inline-avatar {
+  width: 28px;
+  height: 28px;
+  vertical-align: middle;
+  font-size: 0.7rem;
+  margin-inline-end: 4px;
 }
 </style>

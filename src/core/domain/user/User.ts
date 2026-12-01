@@ -1,5 +1,6 @@
 export default class User {
   progression_badge?: unknown;
+  avatar_url?: unknown;
   constructor(
     public id = '',
     public name = '',

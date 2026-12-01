@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AccountAvatar from '~/core/components/AccountAvatar.vue';
 import AccountIdentityBadges from '~/modules/progression/components/AccountIdentityBadges.vue';
 import SelfIdentityBadges from '~/modules/progression/components/SelfIdentityBadges.vue';
 import { useProgressionStore } from '~/modules/progression/utils/progressionStore';
@@ -584,7 +585,12 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
               class="tw:grid tw:gap-2 tw:rounded-xl tw:bg-sky-500/5 tw:p-3"
             >
               <strong
-                >{{ m.display_name }}
+                ><AccountAvatar
+                  class="mm-inline-avatar"
+                  :name="m.display_name"
+                  :avatar-url="m.avatar_url"
+                />
+                {{ m.display_name }}
                 <AccountIdentityBadges :badge="m.progression_badge" />
                 <span v-if="m.owned" class="mm-muted">· {{ t('tv.owner') }}</span></strong
               >
@@ -808,6 +814,11 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
               <span
                 class="mm-tv-review-identity tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-1"
               >
+                <AccountAvatar
+                  class="mm-inline-avatar"
+                  :name="r.display_name"
+                  :avatar-url="r.avatar_url"
+                />
                 <span class="tw:min-w-0 tw:break-words">{{ r.display_name }}</span>
                 <AccountIdentityBadges :badge="r.progression_badge" />
               </span>
@@ -831,3 +842,13 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
     </div>
   </BaseContainerMain>
 </template>
+
+<style scoped>
+.mm-inline-avatar {
+  width: 28px;
+  height: 28px;
+  vertical-align: middle;
+  font-size: 0.7rem;
+  margin-inline-end: 4px;
+}
+</style>

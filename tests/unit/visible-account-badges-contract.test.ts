@@ -133,3 +133,61 @@ describe('minimal visible identity achievements', () => {
     ).toEqual({ revealed: true, reviews: [{ display_name: 'Synthetic', score: 0 }] });
   });
 });
+
+describe('scoped account avatar photos', () => {
+  const avatar = '/avatars/75000000-0000-4000-8000-000000000001';
+  const invalid = 'https://external.example/photo.jpg';
+  it('retains only valid visible film review and creator media paths', () => {
+    const page = (item: unknown) =>
+      reviewPage({ round_id: round, revealed: true, items: [item], total: 1 }, round).items[0];
+    expect(page({ ...row, avatar_url: avatar })?.avatar_url).toBe(avatar);
+    for (const item of [
+      { ...row, avatar_url: null },
+      { ...row, avatar_url: invalid },
+      { ...row, avatar_url: avatar, deleted: true },
+      { ...row, avatar_url: avatar, display_name: null },
+    ])
+      expect(page(item)).not.toHaveProperty('avatar_url');
+    expect(
+      libraryDetail({ ...detail, added_by_avatar_url: avatar }, entry).added_by_avatar_url,
+    ).toBe(avatar);
+    expect(
+      libraryDetail({ ...detail, added_by_avatar_url: avatar, added_by_deleted: true }, entry),
+    ).not.toHaveProperty('added_by_avatar_url');
+    expect(libraryDetail({ ...detail, added_by_avatar_url: invalid }, entry)).not.toHaveProperty(
+      'added_by_avatar_url',
+    );
+  });
+  it('accepts an optional avatar in strict roster with or without badge, rejects unrelated fields', () => {
+    const member = { membership_id: id, display_name: 'Synthetic', capabilities: ['READ'] };
+    const page = (item: unknown) =>
+      memberRosterPage({ items: [item], next_cursor: null }, { limit: 20 });
+    expect(
+      page({ ...member, avatar_url: avatar, progression_badge: badge })?.items[0]?.avatar_url,
+    ).toBe(avatar);
+    expect(page({ ...member, avatar_url: avatar })?.items[0]?.avatar_url).toBe(avatar);
+    expect(
+      page({ ...member, avatar_url: avatar, display_name: null })?.items[0],
+    ).not.toHaveProperty('avatar_url');
+    expect(page({ ...member, avatar_url: invalid })?.items[0]).not.toHaveProperty('avatar_url');
+    expect(page({ ...member, avatar_url: avatar, account_id: id })).toBeUndefined();
+  });
+  it('never forwards hidden TV peer avatars; revealed rows keep safe paths only', () => {
+    const op = tvOperation(
+      `/tv/collections/${id}/entries/${entry}/episodes/${round}/reviews`,
+      'GET',
+    )!;
+    const data = { display_name: 'Synthetic', score: 0, avatar_url: avatar };
+    expect(tvResponse(op, 200, { revealed: false, reviews: [data] })).toEqual({
+      revealed: false,
+      reviews: [],
+    });
+    expect(tvResponse(op, 200, { revealed: true, reviews: [data] })).toEqual({
+      revealed: true,
+      reviews: [data],
+    });
+    expect(
+      tvResponse(op, 200, { revealed: true, reviews: [{ ...data, avatar_url: invalid }] }),
+    ).toEqual({ revealed: true, reviews: [{ display_name: 'Synthetic', score: 0 }] });
+  });
+});

@@ -1,3 +1,4 @@
+import { avatarForVisibleName } from '../../modules/profile/avatar/visibleProjection';
 import { badgeForVisibleName } from '../../modules/progression/utils/badgeProjection';
 import { tvCapabilities, tvUuid, isScore } from '../../modules/tv/contract';
 const hasControl = (value: string) =>
@@ -276,8 +277,10 @@ function ratingSummary(v: Record<string, unknown>) {
 function member(input: unknown) {
   const v = record(input);
   const badge = badgeForVisibleName(v.progression_badge, v.display_name);
+  const avatar = avatarForVisibleName(v.avatar_url, v.display_name);
   return {
     ...(badge ? { progression_badge: badge } : {}),
+    ...(avatar ? { avatar_url: avatar } : {}),
     membership_id: id(v.membership_id),
     display_name: str(v.display_name, 160),
     owned: flag(v.owned),
@@ -422,10 +425,12 @@ export function tvResponse(
           ? array(v.reviews, 5000, (x) => {
               const r = record(x);
               const badge = badgeForVisibleName(r.progression_badge, r.display_name);
+              const avatar = avatarForVisibleName(r.avatar_url, r.display_name);
               return {
                 display_name: str(r.display_name, 160),
                 score: score(r.score),
                 ...(badge ? { progression_badge: badge } : {}),
+                ...(avatar ? { avatar_url: avatar } : {}),
               };
             })
           : [],

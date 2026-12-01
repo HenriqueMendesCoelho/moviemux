@@ -4,6 +4,8 @@ const { t } = useI18n();
 import LanguageSelector from '~/core/i18n/LanguageSelector.vue';
 import BaseIcon from '~/core/components/BaseIcon.vue';
 import SelfIdentityBadges from '~/modules/progression/components/SelfIdentityBadges.vue';
+import SelfAvatar from '~/modules/profile/avatar/SelfAvatar.vue';
+import { avatarFeatureEnabled } from '~/modules/profile/avatar/contract';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useUserStore } from '~/core/stores/UserStore';
 import { useStyleStore } from '~/core/stores/StyleStore';
@@ -20,6 +22,7 @@ async function install() {
   if (pwa?.state.feedback) showError(pwa.state.feedback);
 }
 const user = useUserStore();
+const avatarEnabled = avatarFeatureEnabled(useRuntimeConfig().public.profileAvatarEnabled);
 const landing = signedInMovieLanding(useLegacyBoardAvailable());
 const style = useStyleStore();
 const mobileOpen = computed(() => props.mobile && style.layoutSettings.isSideBarExpanded);
@@ -151,8 +154,9 @@ async function logout() {
         <BaseIcon name="theme" />
         {{ style.layoutSettings.darkMode ? t('shell.lightMode') : t('shell.darkMode') }}</button
       ><NuxtLink to="/profile" class="mm-user"
-        ><span class="mm-avatar">{{ user.user.name?.slice(0, 1) || 'M' }}</span
-        ><span class="mm-user-details"
+        ><SelfAvatar v-if="avatarEnabled" />
+        <span v-else class="mm-avatar">{{ user.user.name?.slice(0, 1) || 'M' }}</span>
+        <span class="mm-user-details"
           ><span class="mm-user-name"
             ><span>{{ user.user.name || t('shell.profile') }}</span
             ><SelfIdentityBadges v-if="user.user.isLoged" /></span

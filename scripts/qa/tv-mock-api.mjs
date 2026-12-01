@@ -1,5 +1,6 @@
 // Synthetic loopback fixture only; no external I/O and no production credentials.
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 const C = '11111111-1111-4111-8111-111111111111',
   E = '22222222-2222-4222-8222-222222222222',
   S = '33333333-3333-4333-8333-333333333333',
@@ -20,6 +21,10 @@ const grants = [
 ];
 const identityBadge = { highest_level_badge: 50, legacy_badge: true };
 const peerBadge = { highest_level_badge: 20, legacy_badge: false };
+const qaAvatar = process.env.QA_TV_AVATAR_JPEG
+  ? '/avatars/75000000-0000-4000-8000-000000000001'
+  : null;
+const avatarProjection = qaAvatar ? { avatar_url: qaAvatar } : {};
 let mode = 'INVITATION',
   score = null,
   revealed = false;
@@ -131,6 +136,12 @@ createServer(async (req, res) => {
       201,
     );
   }
+  if (qaAvatar && path === qaAvatar && method === 'GET') {
+    if (!req.headers.authorization?.startsWith('Bearer ')) return json({}, 401);
+    res.setHeader('content-type', 'image/jpeg');
+    return res.end(readFileSync(process.env.QA_TV_AVATAR_JPEG));
+  }
+  if (path === '/user/avatar' && method === 'GET') return json({ enabled: true, avatar_url: null });
   if (path === '/user') return json({ id: 'qa-tv-user', name: 'QA TV', roles: ['USER'] });
   if (path === base && method === 'GET') return json({ items: [summary()], next_cursor: null });
   if (path === base && method === 'POST') return json(summary(), 201);
@@ -158,6 +169,7 @@ createServer(async (req, res) => {
         owned: true,
         capabilities: grants,
         progression_badge: identityBadge,
+        ...avatarProjection,
       },
     ]);
   if (path === scoped + '/entries' && method === 'GET')
@@ -197,7 +209,12 @@ createServer(async (req, res) => {
           ...(state.score === null
             ? []
             : [{ display_name: 'QA TV', score: state.score, progression_badge: identityBadge }]),
-          { display_name: 'Colega de QA', score: state.peerScore, progression_badge: peerBadge },
+          {
+            display_name: 'Colega de QA',
+            score: state.peerScore,
+            progression_badge: peerBadge,
+            ...avatarProjection,
+          },
         ],
       });
     }
@@ -233,7 +250,12 @@ createServer(async (req, res) => {
       reviews: revealed
         ? [
             { display_name: 'QA TV', score: score ?? 0, progression_badge: identityBadge },
-            { display_name: 'Colega de QA', score: 8, progression_badge: peerBadge },
+            {
+              display_name: 'Colega de QA',
+              score: 8,
+              progression_badge: peerBadge,
+              ...avatarProjection,
+            },
           ]
         : [],
     });

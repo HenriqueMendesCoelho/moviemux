@@ -37,7 +37,11 @@
           <tr v-for="user in pagedRows" :key="user.id">
             <td class="mm-user-identity">
               <strong
-                >{{ user.name }}
+                ><AccountAvatar
+                  class="mm-inline-avatar"
+                  :name="user.name"
+                  :avatar-url="avatarForVisibleName(user.avatar_url, user.name)" />
+                {{ user.name }}
                 <AccountIdentityBadges
                   :badge="badgeForVisibleName(user.progression_badge, user.name)" /></strong
               ><span>{{ user.email }}</span>
@@ -103,7 +107,9 @@
 import { useI18n } from 'vue-i18n';
 const { t, locale } = useI18n();
 import { computed, onMounted, ref, useId, watch } from 'vue';
+import AccountAvatar from '~/core/components/AccountAvatar.vue';
 import AccountIdentityBadges from '~/modules/progression/components/AccountIdentityBadges.vue';
+import { avatarForVisibleName } from '~/modules/profile/avatar/visibleProjection';
 import { badgeForVisibleName } from '~/modules/progression/utils/badgeProjection';
 import AdminLegacyControl from '~/modules/progression/components/AdminLegacyControl.vue';
 import BaseIcon from '~/core/components/BaseIcon.vue';
@@ -189,12 +195,12 @@ async function remove(user: User) {
 .mm-user-identity {
   min-width: 0;
 }
-.mm-user-identity strong,
-.mm-user-identity span {
+.mm-user-identity > strong,
+.mm-user-identity > span {
   display: block;
   overflow-wrap: anywhere;
 }
-.mm-user-identity span {
+.mm-user-identity > span {
   color: var(--mm-muted);
   margin-top: 5px;
 }
@@ -281,5 +287,12 @@ async function remove(user: User) {
   .mm-admin-search {
     grid-template-columns: minmax(0, 1fr) max-content;
   }
+}
+.mm-inline-avatar {
+  width: 28px;
+  height: 28px;
+  vertical-align: middle;
+  font-size: 0.7rem;
+  margin-inline-end: 4px;
 }
 </style>

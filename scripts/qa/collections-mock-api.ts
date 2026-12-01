@@ -1,5 +1,6 @@
 /** Local, deterministic QA fixtures only. Never deploy this server or use its tokens in production. */
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 const port = Number(process.env.QA_API_PORT || 3001);
 const origin = `http://127.0.0.1:${port}`;
 const now = new Date().toISOString();
@@ -15,10 +16,21 @@ const qaLegacy = new Map<string, boolean>([
 ]);
 let qaNavigationCount = 0;
 const qaRecommendations = process.env.QA_RECOMMENDATIONS === 'true';
+const qaAvatars = process.env.QA_PROFILE_AVATAR === 'true';
+const avatarId = (n: number) => '/avatars/75000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const peerAvatar = qaAvatars ? avatarId(1) : null;
+const scopedAvatar = process.env.QA_SCOPED_AVATARS === 'true' ? { avatar_url: peerAvatar } : {};
+let ownAvatar: string | null = null;
+let avatarVersion = 1;
+let avatarCalls = 0;
+let avatarWrites = 0;
+const avatarJpegOne = qaAvatars ? readFileSync(process.env.QA_AVATAR_JPEG_ONE!) : null;
+const avatarJpegTwo = qaAvatars ? readFileSync(process.env.QA_AVATAR_JPEG_TWO!) : null;
+
 const recId = (n: number) => '73000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const recPeer = {
   display_name: 'Marina QA',
-  avatar_url: null,
+  avatar_url: peerAvatar,
   progression_badge: { highest_level_badge: 10, legacy_badge: true },
 };
 type FixtureRecommendation = {
@@ -26,7 +38,7 @@ type FixtureRecommendation = {
   direction: 'INCOMING' | 'OUTGOING';
   counterpart: {
     display_name: string;
-    avatar_url: null;
+    avatar_url: string | null;
     progression_badge: { highest_level_badge: number | null; legacy_badge: boolean } | null;
   };
   media_type: 'MOVIE' | 'TV';
@@ -68,7 +80,7 @@ type FixtureFriend = {
   friendship_id: string;
   recipient_id: string;
   display_name: string;
-  avatar_url: null;
+  avatar_url: string | null;
   progression_badge: { highest_level_badge: number | null; legacy_badge: boolean } | null;
   created_at: string;
   view: 'FRIENDS' | 'INCOMING' | 'OUTGOING' | 'BLOCKED' | 'CANDIDATES' | 'HIDDEN';
@@ -86,7 +98,7 @@ function seedFriends(): FixtureFriend[] {
     friendship_id: friendId(index + 1),
     recipient_id: friendId(index + 101),
     display_name: display_name!,
-    avatar_url: null,
+    avatar_url: index === 0 || index === 5 ? peerAvatar : null,
     progression_badge:
       index === 1 || index === 6 ? { highest_level_badge: 10, legacy_badge: true } : null,
     created_at: now,
@@ -234,9 +246,10 @@ const user = {
     last_login_at: now,
   },
 };
+const intersectionFixture = process.env.QA_WATCHLIST_INTERSECTION === 'true';
 const lists = [
   {
-    id: 'list-1',
+    id: intersectionFixture ? 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' : 'list-1',
     name: 'Para o próximo fim de semana',
     shareable: true,
     movies_wishlists: movies
@@ -328,6 +341,7 @@ function resetMembershipFixture() {
     request_id: qaId(8100),
     display_name: 'Alex · demonstração',
     ...badgeFixture(90, true),
+    ...scopedAvatar,
     requested_at: now,
   });
 }
@@ -444,6 +458,14 @@ const server = createServer(async (req, res) => {
     res.end();
     return;
   }
+  if (qaAvatars && path === '/qa/avatar/reset' && req.method === 'POST') {
+    ownAvatar = null;
+    avatarVersion = 1;
+    avatarCalls = avatarWrites = 0;
+    res.writeHead(204);
+    res.end();
+    return;
+  }
   if (
     watchlistFeedbackFixture &&
     path === '/qa/watchlist-feedback/reset' &&
@@ -475,6 +497,54 @@ const server = createServer(async (req, res) => {
     res.end(JSON.stringify({ writes: watchlistFeedbackWrites }));
     return;
   }
+  if (qaAvatars && path === '/qa/avatar/metrics' && req.method === 'GET') {
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ calls: avatarCalls, writes: avatarWrites }));
+    return;
+  }
+  if (qaAvatars && (path === '/user/avatar' || path.startsWith('/avatars/'))) {
+    avatarCalls++;
+    const json = (status: number, value: unknown) => {
+      res.statusCode = status;
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Cache-Control', 'no-store, private');
+      res.end(JSON.stringify(value));
+    };
+    if (!req.headers.authorization?.startsWith('Bearer ')) return json(401, {});
+    if (path === '/user/avatar' && req.method === 'GET')
+      return json(200, { enabled: true, avatar_url: ownAvatar });
+    if (path === '/user/avatar' && req.method === 'PUT') {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req)
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      const original = Buffer.concat(chunks);
+      if (original.length > 1_000_000) return json(413, { code: 'avatar.too_large' });
+      if (
+        !original.length ||
+        !['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif', 'image/bmp'].includes(
+          String(req.headers['content-type']),
+        )
+      )
+        return json(400, { code: 'avatar.invalid_image' });
+      avatarWrites++;
+      ownAvatar = avatarId(++avatarVersion);
+      return json(200, { enabled: true, avatar_url: ownAvatar });
+    }
+    if (path === '/user/avatar' && req.method === 'DELETE') {
+      avatarWrites++;
+      ownAvatar = null;
+      return json(200, { enabled: true, avatar_url: null });
+    }
+    if (req.method === 'GET' && (path === ownAvatar || path === peerAvatar)) {
+      const bytes = path === peerAvatar || avatarVersion % 2 === 0 ? avatarJpegOne : avatarJpegTwo;
+      res.setHeader('Content-Type', 'image/jpeg');
+      res.setHeader('Cache-Control', 'no-store, private');
+      res.end(bytes);
+      return;
+    }
+    return json(404, {});
+  }
+
   if (qaRecommendations && (path === '/tv' || path.startsWith('/tv/'))) qaTvUpstreamRequests++;
   if (
     realtimeFixtures &&
@@ -1011,6 +1081,61 @@ const server = createServer(async (req, res) => {
       return;
     }
     data = { ranking_id: qaPreferred };
+  } else if (
+    intersectionFixture &&
+    /^\/movies\/collections\/[^/]+\/watchlists\/[^/]+\/intersection(?:\/remove)?$/.test(path)
+  ) {
+    const collection = path.split('/')[3];
+    const list = lists.find((item) => item.id === path.split('/')[5]);
+    if (!list || !qaCollections.some((item) => item.ranking_id === collection)) {
+      res.statusCode = 404;
+      data = { code: 'wishlist.not_found' };
+    } else {
+      const allowed = collection === QA_COLLECTION ? [100, 101] : [102];
+      const matches = list.movies_wishlists
+        .map((movie) => movie.tmdb_id)
+        .filter((id) => allowed.includes(id))
+        .sort((a, b) => a - b);
+      if (req.method === 'POST') {
+        const chosen = body.tmdb_ids as number[];
+        if (
+          !Array.isArray(chosen) ||
+          !chosen.length ||
+          chosen.some((id) => !matches.includes(id))
+        ) {
+          res.statusCode = 409;
+          data = { code: 'wishlist.intersection_stale' };
+        } else {
+          list.movies_wishlists = list.movies_wishlists.filter(
+            (movie) => !chosen.includes(movie.tmdb_id),
+          );
+          data = { removed_tmdb_ids: chosen, removed_count: chosen.length };
+        }
+      } else
+        data = {
+          items: matches
+            .filter((id) => id > Number(url.searchParams.get('after') || '0'))
+            .map((tmdb_id) => ({ tmdb_id })),
+          next_cursor: null,
+        };
+    }
+  } else if (
+    intersectionFixture &&
+    path === '/qa/watchlist-intersection/reset' &&
+    req.method === 'POST'
+  ) {
+    lists[0]!.movies_wishlists = movies
+      .slice(0, 4)
+      .map((m) => ({
+        tmdb_id: m.tmdb_id,
+        title: m.portuguese_title,
+        title_english: m.english_title,
+        url_image: m.url_image,
+        release_date: m.release_date,
+      }));
+    res.statusCode = 204;
+    res.end();
+    return;
   } else if (path === '/rankings' || path === '/movies/collections')
     data = {
       items: qaCollections.map((item, i) => ({
@@ -1195,6 +1320,7 @@ const server = createServer(async (req, res) => {
                 membership_id: qaId(980),
                 display_name: 'Marina',
                 ...badgeFixture(50, true),
+                ...scopedAvatar,
                 capabilities: ['READ', 'ADD_ENTRY', 'REVEAL_OWN_ENTRY'],
               },
             ]
@@ -1274,6 +1400,7 @@ const server = createServer(async (req, res) => {
           repeat_rounds_enabled: rank.ranking_id === QA_REPEAT,
           latest_round: qaRound(i, rank.ranking_id === QA_REPEAT ? 2 : 1),
           added_by_display_name: 'Alex',
+          ...(process.env.QA_SCOPED_AVATARS === 'true' ? { added_by_avatar_url: peerAvatar } : {}),
           ...(identityBadges
             ? { added_by_progression_badge: { highest_level_badge: 90, legacy_badge: true } }
             : {}),
@@ -1317,6 +1444,7 @@ const server = createServer(async (req, res) => {
               public_code: qaId(900),
               display_name: 'Marina',
               ...badgeFixture(50, true),
+              ...scopedAvatar,
               deleted: false,
               own: false,
               score: 10,
@@ -1530,6 +1658,7 @@ const server = createServer(async (req, res) => {
       {
         ...user,
         ...badgeFixture(20, qaLegacy.get(qaProgressOther) === true),
+        ...scopedAvatar,
         id: qaProgressOther,
         name: 'Outro cinéfilo',
         email: 'other@moviemux.test',
@@ -1540,6 +1669,7 @@ const server = createServer(async (req, res) => {
     data = {
       ...user,
       ...badgeFixture(90, true),
+      ...scopedAvatar,
       email: decodeURIComponent(path.split('/')[3] || user.email),
     };
   else if (path === '/user' || path.startsWith('/user/update')) {

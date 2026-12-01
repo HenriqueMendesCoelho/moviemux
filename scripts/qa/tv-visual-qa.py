@@ -3,16 +3,18 @@ import json, os, secrets, subprocess, time, urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
+from PIL import Image
 ROOT=Path(__file__).resolve().parents[2]
 OUT=ROOT/'qa-artifacts'/'tv'
 OUT.mkdir(parents=True,exist_ok=True)
+Image.new('RGB',(256,256),'#3a7d8c').save(OUT/'synthetic-peer.jpg',quality=85)
 ORIGIN='http://127.0.0.1:3140'
 API='http://127.0.0.1:3141'
 C='11111111-1111-4111-8111-111111111111'
 E='22222222-2222-4222-8222-222222222222'
 S='33333333-3333-4333-8333-333333333333'
 ENTRY=f'/api/tv/collections/{C}/entries/{E}'
-env={**os.environ,'HOST':'127.0.0.1','PORT':'3140','QA_API_PORT':'3141','NUXT_API_UPSTREAM':API,'NUXT_SOCKET_UPSTREAM':'','NUXT_TRUSTED_ORIGINS':ORIGIN,'NUXT_PUBLIC_TURNSTILE_ENABLED':'false','NUXT_PUBLIC_TV_ENABLED':'true','NUXT_APP_SECRET':secrets.token_urlsafe(48),'NUXT_SESSION_COOKIE_SECURE':'false','NODE_ENV':'production'}
+env={**os.environ,'HOST':'127.0.0.1','PORT':'3140','QA_API_PORT':'3141','NUXT_API_UPSTREAM':API,'NUXT_SOCKET_UPSTREAM':'','NUXT_TRUSTED_ORIGINS':ORIGIN,'NUXT_PUBLIC_TURNSTILE_ENABLED':'false','NUXT_PUBLIC_TV_ENABLED':'true','NUXT_PUBLIC_PROFILE_AVATAR_ENABLED':'true','QA_TV_AVATAR_JPEG':str(OUT/'synthetic-peer.jpg'),'NUXT_APP_SECRET':secrets.token_urlsafe(48),'NUXT_SESSION_COOKIE_SECURE':'false','NODE_ENV':'production'}
 logs=[open(OUT/'fixture.log','w'),open(OUT/'app.log','w')]
 processes=[subprocess.Popen(['node','scripts/qa/tv-mock-api.mjs'],cwd=ROOT,env=env,stdout=logs[0],stderr=subprocess.STDOUT),subprocess.Popen(['node','.output/server/index.mjs'],cwd=ROOT,env=env,stdout=logs[1],stderr=subprocess.STDOUT)]
 results=[]
@@ -51,6 +53,7 @@ def rate_scope(page,locale,theme,width,labels,kind,route,score,peer_score):
     peer=panel.locator('.mm-tv-review-identity').filter(has_text='Colega de QA')
     expect(peer).to_be_visible()
     expect(peer.locator('.mm-identity-badge-art')).to_have_count(1)
+    expect(peer.locator('.mm-account-avatar img')).to_have_attribute('src','/api/avatars/75000000-0000-4000-8000-000000000001');peer.locator('.mm-account-avatar img').evaluate('el=>el.decode()')
     expect(peer.locator('..').locator('strong')).to_have_text(str(peer_score))
     expect(panel.get_by_text(labels['average']+': '+str((score+peer_score)//2),exact=True)).to_be_visible()
     shot(page,locale,theme,width,f'revealed-{kind}')
@@ -94,6 +97,7 @@ try:
                     page.get_by_role('button',name=l['settings'],exact=True).click()
                     expect(page.get_by_role('heading',name=l['members'],exact=True)).to_be_visible()
                     expect(page.locator('strong').filter(has_text='QA TV').locator('.mm-identity-badge-art')).to_have_count(2)
+                    member=page.locator('strong').filter(has_text='QA TV').locator('.mm-account-avatar img');expect(member).to_be_visible();member.evaluate('el=>el.decode()')
                     shot(page,locale,theme,width,'settings')
                     page.get_by_role('button',name=l['settings'],exact=True).click()
                     page.get_by_role('link',name='Entre constelações').click()
@@ -120,6 +124,7 @@ try:
                     peer_row=page.locator('.mm-tv-review-identity').filter(has_text='Colega de QA')
                     expect(peer_row).to_be_visible()
                     expect(peer_row.locator('.mm-identity-badge-art')).to_have_count(1)
+                    expect(peer_row.locator('.mm-account-avatar img')).to_have_attribute('src','/api/avatars/75000000-0000-4000-8000-000000000001');peer_row.locator('.mm-account-avatar img').evaluate('el=>el.decode()')
                     shot(page,locale,theme,width,'revealed-episode')
                     # Re-open each panel to prove that neither episode nor other scope writes altered it.
                     page.get_by_role('button',name=l['rateSeries'],exact=True).click()

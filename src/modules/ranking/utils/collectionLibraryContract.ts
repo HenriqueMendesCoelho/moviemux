@@ -1,3 +1,4 @@
+import { avatarForVisibleName } from '../../profile/avatar/visibleProjection';
 import { badgeForVisibleName, type BadgeProjection } from '../../progression/utils/badgeProjection';
 import { isValidEntryDescription, normalizeEntryDescription } from './entryDescription';
 const idPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -56,6 +57,7 @@ export type LibraryDetail = {
   latest_round: LibraryRound | null;
   added_by_display_name?: string | null;
   added_by_progression_badge?: BadgeProjection;
+  added_by_avatar_url?: string;
   added_by_public_code?: string | null;
   added_by_deleted?: boolean;
 };
@@ -206,6 +208,14 @@ export function libraryDetail(v: unknown, entry: string): LibraryDetail {
     ...(x.added_by_public_code === null || id(x.added_by_public_code)
       ? { added_by_public_code: x.added_by_public_code }
       : {}),
+    ...(() => {
+      const avatar = avatarForVisibleName(
+        x.added_by_avatar_url,
+        x.added_by_display_name,
+        x.added_by_deleted === true,
+      );
+      return avatar ? { added_by_avatar_url: avatar } : {};
+    })(),
     ...(typeof x.added_by_deleted === 'boolean' ? { added_by_deleted: x.added_by_deleted } : {}),
     ...(() => {
       const badge = badgeForVisibleName(
