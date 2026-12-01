@@ -57,6 +57,16 @@ test('profile presents progress, explicit locked/earned status and independent L
   const w = mount(ProfileProgression, { global: { plugins: [pinia] } });
   await flushPromises();
   expect(w.get('[role=progressbar]').attributes('aria-valuenow')).toBe('13.5');
+  expect(w.get('.xp-gallery-toggle').attributes('aria-expanded')).toBe('false');
+  expect(w.get('.xp-gallery-toggle').attributes('aria-controls')).toBe('xp-gallery-content');
+  expect(w.find('.xp-gallery-content').exists()).toBe(false);
+  expect(w.find('.xp-legacy').exists()).toBe(false);
+  expect(w.findAll('.xp-badge')).toHaveLength(0);
+  expect(w.get('.xp-current-badge').exists()).toBe(true);
+  expect(artworkLoader.loadBadgeArtwork).toHaveBeenCalledExactlyOnceWith(90);
+  await w.get('.xp-gallery-toggle').trigger('click');
+  await flushPromises();
+  expect(w.get('.xp-gallery-toggle').attributes('aria-expanded')).toBe('true');
   expect(w.findAll('.xp-badge')).toHaveLength(19);
   expect(w.findAll('.xp-badge.xp-earned')).toHaveLength(9);
   expect(w.findAll('.xp-badge.xp-locked')).toHaveLength(10);
@@ -69,13 +79,26 @@ test('profile presents progress, explicit locked/earned status and independent L
     expect(tile.find('[title], [alt]').exists()).toBe(false);
     expect(tile.text()).toContain(pt.progression.locked);
   }
-  expect(vi.mocked(artworkLoader.loadBadgeArtwork).mock.calls.map(([level]) => level)).toEqual(
-    milestones.filter((level) => level <= 93),
-  );
+  expect(vi.mocked(artworkLoader.loadBadgeArtwork).mock.calls.map(([level]) => level)).toEqual([
+    90,
+    ...milestones.filter((level) => level < 90),
+  ]);
   expect(w.get('.xp-legacy').text()).toContain(pt.progression.earned);
   expect(w.get('.xp-legacy').classes()).toContain('xp-earned');
   expect(w.text()).toContain('12.345,6');
   expect(w.findAll('svg[aria-hidden=true]').length).toBeGreaterThan(20);
+  vi.mocked(artworkLoader.loadBadgeArtwork).mockClear();
+  await w.get('.xp-gallery-toggle').trigger('click');
+  expect(w.get('.xp-gallery-toggle').attributes('aria-expanded')).toBe('false');
+  expect(w.find('.xp-gallery-content').exists()).toBe(false);
+  expect(w.find('.xp-badge').exists()).toBe(false);
+  expect(w.find('.xp-legacy').exists()).toBe(false);
+  expect(w.get('.xp-current-badge').exists()).toBe(true);
+  expect(artworkLoader.loadBadgeArtwork).not.toHaveBeenCalled();
+  await w.get('.xp-gallery-toggle').trigger('click');
+  await flushPromises();
+  expect(w.findAll('.xp-badge')).toHaveLength(19);
+  expect(artworkLoader.loadBadgeArtwork).not.toHaveBeenCalled();
   w.unmount();
 });
 test('profile error stays recoverable and does not fabricate level', async () => {
@@ -86,7 +109,8 @@ test('profile error stays recoverable and does not fabricate level', async () =>
   expect(w.findAll('.xp-badge')).toHaveLength(0);
   await w.get('button').trigger('click');
   await flushPromises();
-  expect(w.findAll('.xp-badge')).toHaveLength(19);
+  expect(w.get('.xp-gallery-toggle').attributes('aria-expanded')).toBe('false');
+  expect(w.findAll('.xp-badge')).toHaveLength(0);
   w.unmount();
 });
 test('session generation clears XP from the previous account', async () => {
@@ -202,7 +226,8 @@ test('a profile refresh retains the last verified level instead of flashing an e
   fail(new Error('temporary fixture outage'));
   await flushPromises();
   expect(w.get('[role=alert]').text()).toContain(pt.progression.refreshFailed);
-  expect(w.findAll('.xp-badge')).toHaveLength(19);
+  expect(w.get('.xp-gallery-toggle').attributes('aria-expanded')).toBe('false');
+  expect(w.findAll('.xp-badge')).toHaveLength(0);
   w.unmount();
 });
 
@@ -215,6 +240,10 @@ test('a beginning account never requests artwork and all future badges remain id
   const w = mount(ProfileProgression, { global: { plugins: [pinia] } });
   await flushPromises();
   expect(artworkLoader.loadBadgeArtwork).not.toHaveBeenCalled();
+  expect(w.findAll('.xp-badge')).toHaveLength(0);
+  await w.get('.xp-gallery-toggle').trigger('click');
+  await flushPromises();
+  expect(artworkLoader.loadBadgeArtwork).not.toHaveBeenCalled();
   expect(w.findAll('.xp-badge.xp-locked .xp-mystery')).toHaveLength(19);
   expect(w.findAll('.xp-badge .xp-real-art')).toHaveLength(0);
   expect(w.findAll('.xp-badge .xp-badge-name')).toHaveLength(0);
@@ -223,6 +252,8 @@ test('a beginning account never requests artwork and all future badges remain id
 
 test('newly earned milestone alone unlocks its artwork; future levels remain unrequested', async () => {
   const w = mount(ProfileProgression, { global: { plugins: [pinia] } });
+  await flushPromises();
+  await w.get('.xp-gallery-toggle').trigger('click');
   await flushPromises();
   vi.mocked(artworkLoader.loadBadgeArtwork).mockClear();
   vi.mocked(ProgressionService.get).mockResolvedValueOnce({
@@ -250,6 +281,7 @@ test('late artwork from previous account never reveals a locked milestone', asyn
   );
   const w = mount(ProfileProgression, { global: { plugins: [pinia] } });
   await flushPromises();
+  await w.get('.xp-gallery-toggle').trigger('click');
   useUserStore().user.generation = 'next-account';
   vi.mocked(ProgressionService.get).mockResolvedValueOnce({
     ...me,
@@ -259,6 +291,11 @@ test('late artwork from previous account never reveals a locked milestone', asyn
   await useProgressionStore().load();
   finish(badgeArtwork.find((item) => item.milestone === 90));
   await flushPromises();
+  expect(w.get('.xp-gallery-toggle').attributes('aria-expanded')).toBe('false');
+  expect(w.find('.xp-gallery-content').exists()).toBe(false);
+  expect(w.find('.xp-current-badge').exists()).toBe(false);
+  await w.get('.xp-gallery-toggle').trigger('click');
+  await flushPromises();
   expect(w.findAll('.xp-badge.xp-locked .xp-mystery')).toHaveLength(19);
   expect(w.findAll('.xp-badge .xp-real-art')).toHaveLength(0);
   w.unmount();
@@ -267,6 +304,9 @@ test('late artwork from previous account never reveals a locked milestone', asyn
 test('ungranted Legacy special achievement stays mysterious until an authoritative grant', async () => {
   vi.mocked(ProgressionService.get).mockResolvedValueOnce({ ...me, legacy_badge: false });
   const w = mount(ProfileProgression, { global: { plugins: [pinia] } });
+  await flushPromises();
+  expect(w.find('.xp-legacy').exists()).toBe(false);
+  await w.get('.xp-gallery-toggle').trigger('click');
   await flushPromises();
   let card = w.get('.xp-legacy');
   expect(card.find('.xp-mystery').exists()).toBe(true);

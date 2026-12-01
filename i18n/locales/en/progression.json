@@ -62,5 +62,7 @@
     "nebula": "Nebula",
     "galaxy": "Galaxy",
     "legend": "Cinematic legend"
-  }
+  },
+  "galleryTitle": "Achievement gallery",
+  "galleryHint": "See all badges and achievements"
 }

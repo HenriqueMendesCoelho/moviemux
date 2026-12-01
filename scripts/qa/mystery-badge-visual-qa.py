@@ -22,6 +22,7 @@ MILESTONES = [10,20,30,40,50,60,70,80,90,100,200,300,400,500,600,700,800,900,100
 ART = {level:json.loads((ROOT/"public"/"level-badge-art"/f"{level}.json").read_text()) for level in MILESTONES}
 EARNED = {level for level in MILESTONES if level <= LEVEL}
 FUTURE = set(MILESTONES) - EARNED
+CURRENT = {max(EARNED)} if EARNED else set()
 env = {
     **os.environ, "HOST":"127.0.0.1","PORT":str(APP_PORT),
     "QA_API_PORT":str(API_PORT),"QA_PROGRESSION_LEVEL":str(LEVEL),
@@ -58,6 +59,53 @@ def block_external(route):
         route.fulfill(status=200, content_type="text/css", body="")
     else: route.abort()
 
+def assert_closed(page):
+    expect(page.locator(".xp-profile [role=progressbar]")).to_be_visible(timeout=12000)
+    toggle=page.locator(".xp-gallery-toggle")
+    expect(toggle).to_be_visible()
+    expect(toggle).to_have_attribute("aria-expanded","false")
+    expect(toggle).to_have_attribute("aria-controls","xp-gallery-content")
+    assert toggle.evaluate("el => el.tagName === 'BUTTON'"), "Disclosure must be a native button"
+    assert toggle.inner_text().strip() or toggle.get_attribute("aria-label"), "Disclosure needs an accessible name"
+    expect(page.locator(".xp-gallery-content, .xp-badge, .xp-legacy")).to_have_count(0)
+    if CURRENT:
+        expect(page.locator(".xp-status-box .xp-real-art")).to_have_count(1,timeout=12000)
+    else:
+        expect(page.locator(".xp-status-box .xp-real-art")).to_have_count(0)
+        expect(page.locator(".xp-status-box .xp-level-symbol")).to_be_visible()
+    return toggle
+
+def activate(page,toggle,width,opening):
+    if width < 761:
+        bounds=toggle.bounding_box()
+        assert bounds and bounds["height"] >= 44 and bounds["width"] >= 44, bounds
+        toggle.tap()
+    else:
+        toggle.focus()
+        expect(toggle).to_be_focused()
+        toggle.press("Enter" if opening else "Space")
+        expect(toggle).to_be_focused()
+    expect(toggle).to_have_attribute("aria-expanded","true" if opening else "false")
+    if opening:
+        expect(page.locator("#xp-gallery-content.xp-gallery-content")).to_be_visible()
+    else:
+        assert_closed(page)
+
+def dimensions(page,width,theme):
+    dims=page.evaluate("""() => ({
+      width:document.documentElement.scrollWidth,
+      body:document.body.scrollWidth,
+      height:document.documentElement.scrollHeight,
+      theme:document.documentElement.dataset.theme
+    })""")
+    assert dims["width"]<=width+2 and dims["body"]<=width+2 and dims["theme"]==theme,dims
+    return dims
+
+def capture(page,filename):
+    page.evaluate("document.fonts.ready")
+    page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
+    page.screenshot(path=str(OUT/filename),full_page=True,animations="disabled")
+
 logs = [open(OUT/"fixture.log","w"),open(OUT/"app.log","w")]
 processes = [
     subprocess.Popen(["node","scripts/qa/collections-mock-api.ts"],cwd=ROOT,env=env,stdout=logs[0],stderr=subprocess.STDOUT),
@@ -72,7 +120,7 @@ try:
             for theme in ("dark","light"):
                 for width in (320,390,1440):
                     height={320:720,390:844,1440:900}[width]
-                    context=browser.new_context(viewport={"width":width,"height":height},color_scheme=theme,service_workers="block",reduced_motion="reduce")
+                    context=browser.new_context(viewport={"width":width,"height":height},color_scheme=theme,service_workers="block",reduced_motion="reduce",has_touch=width<761)
                     context.route("**/*",block_external)
                     context.add_cookies([{"name":"theme","value":theme,"url":ORIGIN},{"name":"moviemux-language","value":locale,"url":ORIGIN}])
                     login=context.request.post(ORIGIN+"/api/login",headers={"Origin":ORIGIN},data={"email":"demo@moviemux.test","password":"fictional-test-only"})
@@ -105,7 +153,16 @@ try:
                         assert response and response.ok
                         html=response.text()
                         assert not any(ART[level]["motif"] in html for level in FUTURE), "Future artwork in SSR document"
-                        expect(page.locator(".xp-profile [role=progressbar]")).to_be_visible(timeout=12000)
+                        toggle=assert_closed(page)
+                        page.wait_for_function("Boolean(document.querySelector('#__nuxt')?.__vue_app__)")
+                        page.wait_for_function("document.documentElement.dataset.theme === " + json.dumps(theme))
+                        page.wait_for_timeout(400)
+                        assert set(requests)==CURRENT, {"stage":"default_closed","expected":sorted(CURRENT),"actual":sorted(set(requests))}
+                        assert set(level for level,status in responses if status in (200,304))==CURRENT,responses
+                        closed_requests=sorted(set(requests))
+                        capture(page,prefix+"-profile-closed.png")
+                        closed_dims=dimensions(page,width,theme)
+                        activate(page,toggle,width,True)
                         expect(page.locator(".xp-badge")).to_have_count(19)
                         expect(page.locator(".xp-badge.xp-earned .xp-real-art")).to_have_count(len(EARNED),timeout=12000)
                         expect(page.locator(".xp-badge.xp-locked .xp-mystery")).to_have_count(len(FUTURE))
@@ -130,13 +187,28 @@ try:
                         page.wait_for_timeout(400)
                         assert set(requests)==EARNED, {"expected":sorted(EARNED),"actual":sorted(set(requests))}
                         assert set(level for level,status in responses if status in (200,304))==EARNED, responses
-                        dims=page.evaluate("""() => ({width:document.documentElement.scrollWidth,body:document.body.scrollWidth,theme:document.documentElement.dataset.theme})""")
-                        assert dims["width"]<=width+2 and dims["body"]<=width+2 and dims["theme"]==theme,dims
-                        page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
-                        page.screenshot(path=str(OUT/(prefix+"-profile.png")),full_page=True,animations="disabled")
+                        capture(page,prefix+"-profile-open.png")
+                        expanded_dims=dimensions(page,width,theme)
+                        assert expanded_dims["height"] > closed_dims["height"] + 100,{"closed":closed_dims,"expanded":expanded_dims}
                         if width==1440:
-                            page.locator("section[aria-labelledby=xp-badges-heading]").screenshot(path=str(OUT/(prefix+"-gallery.png")),animations="disabled")
-                        results.append({"case":prefix,"earned":len(EARNED),"locked":len(FUTURE),"requested":sorted(set(requests)),"passed":True})
+                            page.locator(".xp-gallery-content").screenshot(path=str(OUT/(prefix+"-gallery.png")),animations="disabled")
+                        requested_open=sorted(set(requests))
+                        activate(page,toggle,width,False)
+                        page.wait_for_timeout(250)
+                        collapsed_dims=dimensions(page,width,theme)
+                        assert abs(collapsed_dims["height"]-closed_dims["height"])<=3,{"closed":closed_dims,"collapsed":collapsed_dims}
+                        assert set(requests)==EARNED, {"stage":"collapsed","actual":sorted(set(requests))}
+                        # Reload must default to collapsed again, without a persisted
+                        # disclosure or fetching other already-earned gallery artwork.
+                        requests.clear()
+                        responses.clear()
+                        response=page.reload(wait_until="domcontentloaded")
+                        assert response and response.ok
+                        assert_closed(page)
+                        page.wait_for_timeout(400)
+                        assert set(requests)==CURRENT, {"stage":"reload_closed","expected":sorted(CURRENT),"actual":sorted(set(requests))}
+                        assert set(level for level,status in responses if status in (200,304))==CURRENT,responses
+                        results.append({"case":prefix,"earned":len(EARNED),"locked":len(FUTURE),"requested":requested_open,"closed_requested":closed_requests,"reloaded_closed_requested":sorted(set(requests)),"closed_height":closed_dims["height"],"expanded_height":expanded_dims["height"],"collapsed_height":collapsed_dims["height"],"activation":"touch" if width<761 else "keyboard","passed":True})
                         print(prefix,"PASS",flush=True)
                     except Exception:
                         page.screenshot(path=str(OUT/(prefix+"-failure.png")),full_page=True,animations="disabled")

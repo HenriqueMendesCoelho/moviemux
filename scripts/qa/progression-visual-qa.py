@@ -129,6 +129,36 @@ def assert_geometry(page, width):
         assert dims["profile"] <= dims["profileWidth"] + 2, dims
     return dims
 
+def assert_gallery_closed(page):
+    expect(page.locator(".xp-profile [role=progressbar]")).to_be_visible(timeout=12000)
+    toggle=page.locator(".xp-gallery-toggle")
+    expect(toggle).to_be_visible()
+    expect(toggle).to_have_attribute("aria-expanded","false")
+    expect(toggle).to_have_attribute("aria-controls","xp-gallery-content")
+    expect(page.locator(".xp-gallery-content, .xp-badge, .xp-legacy")).to_have_count(0)
+    if LEVEL >= 10:
+        expect(page.locator(".xp-status-box .xp-real-art")).to_have_count(1,timeout=12000)
+    return toggle
+
+def set_gallery(page,width,opened):
+    toggle=page.locator(".xp-gallery-toggle")
+    expect(toggle).to_have_attribute("aria-expanded","false" if opened else "true")
+    if width < 761:
+        bounds=toggle.bounding_box()
+        assert bounds and bounds["height"] >= 44 and bounds["width"] >= 44,bounds
+        toggle.tap()
+    else:
+        toggle.focus()
+        expect(toggle).to_be_focused()
+        toggle.press("Enter" if opened else "Space")
+        expect(toggle).to_be_focused()
+    expect(toggle).to_have_attribute("aria-expanded","true" if opened else "false")
+    if opened:
+        expect(page.locator("#xp-gallery-content.xp-gallery-content")).to_be_visible()
+        expect(page.locator(".xp-badge")).to_have_count(19)
+    else:
+        assert_gallery_closed(page)
+
 logs = [open(OUT / "fixture.log", "w"), open(OUT / "app.log", "w")]
 processes = [
     subprocess.Popen(["node", "scripts/qa/collections-mock-api.ts"], cwd=ROOT, env=env, stdout=logs[0], stderr=subprocess.STDOUT),
@@ -145,7 +175,7 @@ try:
             for theme in ("dark", "light"):
                 for width in (320, 390, 1440):
                     height = {320:720, 390:844, 1440:900}[width]
-                    context = browser.new_context(viewport={"width":width,"height":height}, color_scheme=theme, service_workers="block", reduced_motion="reduce")
+                    context = browser.new_context(viewport={"width":width,"height":height}, color_scheme=theme, service_workers="block", reduced_motion="reduce", has_touch=width<761)
                     context.route("**/*", block_external)
                     context.add_cookies([
                         {"name":"theme","value":theme,"url":ORIGIN},
@@ -177,7 +207,9 @@ try:
                     expect(progress).to_be_visible(timeout=12000)
                     page.wait_for_function("document.documentElement.dataset.theme === " + json.dumps(theme))
                     assert progress.get_attribute("aria-valuenow") == "63.5"
-                    expect(page.locator(".xp-badge")).to_have_count(19)
+                    assert_gallery_closed(page)
+                    page.wait_for_function("Boolean(document.querySelector('#__nuxt')?.__vue_app__)")
+                    set_gallery(page,width,True)
                     earned = sum(LEVEL>=x for x in [10,20,30,40,50,60,70,80,90,100,200,300,400,500,600,700,800,900,1000])
                     expect(page.locator(".xp-badge.xp-earned")).to_have_count(earned)
                     expect(page.locator(".xp-legacy.xp-earned")).to_be_visible()
@@ -194,6 +226,8 @@ try:
                     assert colors["earned"] == ("rgb(22, 100, 72)" if theme=="light" else "rgb(167, 243, 208)"), colors
                     assert colors["accent"] == ("rgb(101, 65, 173)" if theme=="light" else "rgb(216, 197, 255)"), colors
                     assert colors["root"] == ("rgb(32, 35, 54)" if theme=="light" else "rgb(240, 242, 250)"), colors
+                    assert_geometry(page,width)
+                    set_gallery(page,width,False)
                     # Initial URL and reload are read-only. Only a subsequent
                     # real hydrated router transition earns semantic XP.
                     page.wait_for_timeout(250)
@@ -201,6 +235,7 @@ try:
                     response = page.reload(wait_until="domcontentloaded")
                     assert response and response.ok
                     expect(progress).to_be_visible()
+                    assert_gallery_closed(page)
                     page.wait_for_timeout(250)
                     verify_navigation_count(page, before, "Reload must not award XP", prefix, observed, expected_receipts=0)
                     install_navigation_probe(page)
@@ -211,17 +246,20 @@ try:
                     page.go_back(wait_until="domcontentloaded")
                     page.wait_for_url("**/profile")
                     expect(progress).to_be_visible()
+                    assert_gallery_closed(page)
                     wait_for_navigation_receipts(page, before + 2, 2, "Expected one deliberate return to Profile", prefix, observed, before_transition)
                     after = metric()
                     page.get_by_role("button", name=account["myDetails"], exact=True).click()
                     expect(page.locator(".mm-user-stats")).to_be_visible()
                     page.get_by_role("button", name=messages["title"], exact=True).click()
                     expect(progress).to_be_visible()
+                    assert_gallery_closed(page)
                     page.get_by_role("button", name=messages["title"], exact=True).focus()
                     page.wait_for_timeout(250)
                     verify_navigation_count(page, after, "Tab changes/focus must not create navigation awards", prefix, observed, before_transition, expected_receipts=2)
                     capture(page, prefix+"-profile.png")
                     dims = assert_geometry(page, width)
+                    closed_height=page.evaluate("document.documentElement.scrollHeight")
                     tabs = page.locator(".mm-account-tabs button").evaluate_all("""buttons =>
                       buttons.map(button => ({
                         nowrap:getComputedStyle(button).whiteSpace,
@@ -229,9 +267,20 @@ try:
                       }))
                     """)
                     assert all(tab["nowrap"] == "nowrap" and tab["scroll"] <= tab["width"] + 2 for tab in tabs), tabs
+                    set_gallery(page,width,True)
+                    expect(page.locator(".xp-badge.xp-earned .xp-real-art")).to_have_count(earned,timeout=12000)
+                    expect(page.locator(".xp-legacy.xp-earned")).to_be_visible()
+                    capture(page,prefix+"-profile-open.png")
+                    assert_geometry(page,width)
+                    expanded_height=page.evaluate("document.documentElement.scrollHeight")
+                    assert expanded_height>closed_height+100,{"closed":closed_height,"expanded":expanded_height}
                     if width == 1440:
-                        capture(page, prefix+"-badges.png", page.locator("section[aria-labelledby=xp-badges-heading]"))
+                        capture(page, prefix+"-badges.png", page.locator(".xp-gallery-content"))
                         capture(page, prefix+"-legacy.png", page.locator(".xp-legacy"))
+                    set_gallery(page,width,False)
+                    collapsed_height=page.evaluate("document.documentElement.scrollHeight")
+                    assert abs(collapsed_height-closed_height)<=3,{"closed":closed_height,"collapsed":collapsed_height}
+                    verify_navigation_count(page,after,"Gallery toggling must not create navigation awards",prefix,observed,expected_receipts=2)
                     if width in (390,1440):
                         response=page.goto(ORIGIN+"/adm",wait_until="domcontentloaded")
                         assert response and response.ok
@@ -264,7 +313,7 @@ try:
                         row.get_by_role("button",name=messages["confirmChange"],exact=True).click()
                         expect(action).to_be_visible()
                     assert not errors, errors
-                    results.append({"locale":locale,"theme":theme,"width":width,"level":LEVEL,"earned":earned,"geometry":dims,"navigation_once":True,"reload_read_only":True,"legacy_admin":width in (390,1440)})
+                    results.append({"locale":locale,"theme":theme,"width":width,"level":LEVEL,"earned":earned,"geometry":dims,"navigation_once":True,"reload_read_only":True,"gallery_default_closed":True,"gallery_closed_height":closed_height,"gallery_expanded_height":expanded_height,"gallery_collapsed_height":collapsed_height,"legacy_admin":width in (390,1440)})
                     context.close()
                     print(prefix, "PASS", flush=True)
         browser.close()

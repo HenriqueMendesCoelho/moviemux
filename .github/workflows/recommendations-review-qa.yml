@@ -3,12 +3,14 @@ on:
   push:
     branches:
       - feat/private-recommendations
+      - feat/collapsed-achievements
+      - feat/review-tv-availability
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
-    if: github.ref == 'refs/heads/feat/private-recommendations'
+    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -50,7 +52,7 @@ jobs:
           retention-days: 7
   browser:
     needs: verify
-    if: github.ref == 'refs/heads/feat/private-recommendations'
+    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
