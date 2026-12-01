@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AccountAvatar from '~/core/components/AccountAvatar.vue';
 import AccountIdentityBadges from '~/modules/progression/components/AccountIdentityBadges.vue';
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import KitService from '~/core/services/KitService';
@@ -131,6 +132,12 @@ const imdb = computed(() =>
         <span class="mm-muted">{{ t('catalog.movie.directing') }}</span> {{ detail.director }}
       </p>
       <p v-if="addedBy" class="mm-muted">
+        <AccountAvatar
+          v-if="detail.added_by_display_name && !detail.added_by_deleted"
+          class="mm-inline-avatar"
+          :name="addedBy"
+          :avatar-url="detail.added_by_avatar_url"
+        />
         {{ t('rankingDetail.addedBy', { name: addedBy }) }}
         <AccountIdentityBadges
           v-if="detail.added_by_display_name && !detail.added_by_deleted"
@@ -295,5 +302,12 @@ const imdb = computed(() =>
   .mm-movie-content > p {
     grid-column: 1/-1;
   }
+}
+.mm-inline-avatar {
+  width: 28px;
+  height: 28px;
+  vertical-align: middle;
+  font-size: 0.7rem;
+  margin-inline-end: 4px;
 }
 </style>

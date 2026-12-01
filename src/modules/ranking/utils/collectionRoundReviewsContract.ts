@@ -1,9 +1,11 @@
+import { avatarForVisibleName } from '../../profile/avatar/visibleProjection';
 import { badgeForVisibleName, type BadgeProjection } from '../../progression/utils/badgeProjection';
 const id = /^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$/;
 export type Review = {
   public_code: string;
   display_name: string | null;
   progression_badge?: BadgeProjection;
+  avatar_url?: string;
   deleted: boolean;
   own: boolean;
   score: number | null;
@@ -51,8 +53,10 @@ export function reviewPage(v: unknown, round: string): ReviewPage {
           (typeof y.updated_at === 'string' && Number.isFinite(Date.parse(y.updated_at)))),
     );
     const badge = badgeForVisibleName(y.progression_badge, y.display_name, y.deleted === true);
+    const avatar = avatarForVisibleName(y.avatar_url, y.display_name, y.deleted === true);
     return {
       ...(badge ? { progression_badge: badge } : {}),
+      ...(avatar ? { avatar_url: avatar } : {}),
       public_code: y.public_code,
       display_name: y.display_name,
       deleted: y.deleted,

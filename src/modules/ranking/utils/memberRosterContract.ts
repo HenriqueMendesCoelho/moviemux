@@ -1,3 +1,4 @@
+import { avatarForVisibleName } from '../../profile/avatar/visibleProjection';
 import { badgeForVisibleName, type BadgeProjection } from '../../progression/utils/badgeProjection';
 export const ROSTER_CAPABILITIES = [
   'READ',
@@ -15,6 +16,7 @@ export interface OwnerRosterMember {
   membership_id: string;
   display_name: string | null;
   progression_badge?: BadgeProjection;
+  avatar_url?: string;
   capabilities: RankingCapability[];
 }
 export interface OwnerRosterPage {
@@ -65,7 +67,16 @@ export function memberRosterPage(
   for (const item of data.items) {
     const row =
       rosterFields(item, 'membership_id', 'display_name', 'capabilities') ??
-      rosterFields(item, 'membership_id', 'display_name', 'capabilities', 'progression_badge');
+      rosterFields(item, 'membership_id', 'display_name', 'capabilities', 'progression_badge') ??
+      rosterFields(item, 'membership_id', 'display_name', 'capabilities', 'avatar_url') ??
+      rosterFields(
+        item,
+        'membership_id',
+        'display_name',
+        'capabilities',
+        'progression_badge',
+        'avatar_url',
+      );
     if (!row) return undefined;
     const { membership_id, display_name, capabilities } = row;
     const grants = rosterCapabilities(capabilities);
@@ -83,11 +94,13 @@ export function memberRosterPage(
     const name =
       display_name && display_name.trim() && !display_name.includes('@') ? display_name : null;
     const badge = badgeForVisibleName(row.progression_badge, name);
+    const avatar = avatarForVisibleName(row.avatar_url, name);
     items.push({
       membership_id,
       display_name: name,
       capabilities: grants,
       ...(badge ? { progression_badge: badge } : {}),
+      ...(avatar ? { avatar_url: avatar } : {}),
     });
   }
   if (

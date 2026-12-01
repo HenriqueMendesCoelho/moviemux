@@ -19,6 +19,7 @@ const qaRecommendations = process.env.QA_RECOMMENDATIONS === 'true';
 const qaAvatars = process.env.QA_PROFILE_AVATAR === 'true';
 const avatarId = (n: number) => '/avatars/75000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const peerAvatar = qaAvatars ? avatarId(1) : null;
+const scopedAvatar = process.env.QA_SCOPED_AVATARS === 'true' ? { avatar_url: peerAvatar } : {};
 let ownAvatar: string | null = null;
 let avatarVersion = 1;
 let avatarCalls = 0;
@@ -336,6 +337,7 @@ function resetMembershipFixture() {
     request_id: qaId(8100),
     display_name: 'Alex · demonstração',
     ...badgeFixture(90, true),
+    ...scopedAvatar,
     requested_at: now,
   });
 }
@@ -1137,6 +1139,7 @@ const server = createServer(async (req, res) => {
                 membership_id: qaId(980),
                 display_name: 'Marina',
                 ...badgeFixture(50, true),
+                ...scopedAvatar,
                 capabilities: ['READ', 'ADD_ENTRY', 'REVEAL_OWN_ENTRY'],
               },
             ]
@@ -1204,6 +1207,7 @@ const server = createServer(async (req, res) => {
           repeat_rounds_enabled: rank.ranking_id === QA_REPEAT,
           latest_round: qaRound(i, rank.ranking_id === QA_REPEAT ? 2 : 1),
           added_by_display_name: 'Alex',
+          ...(process.env.QA_SCOPED_AVATARS === 'true' ? { added_by_avatar_url: peerAvatar } : {}),
           ...(identityBadges
             ? { added_by_progression_badge: { highest_level_badge: 90, legacy_badge: true } }
             : {}),
@@ -1247,6 +1251,7 @@ const server = createServer(async (req, res) => {
               public_code: qaId(900),
               display_name: 'Marina',
               ...badgeFixture(50, true),
+              ...scopedAvatar,
               deleted: false,
               own: false,
               score: 10,
@@ -1460,6 +1465,7 @@ const server = createServer(async (req, res) => {
       {
         ...user,
         ...badgeFixture(20, qaLegacy.get(qaProgressOther) === true),
+        ...scopedAvatar,
         id: qaProgressOther,
         name: 'Outro cinéfilo',
         email: 'other@moviemux.test',
@@ -1470,6 +1476,7 @@ const server = createServer(async (req, res) => {
     data = {
       ...user,
       ...badgeFixture(90, true),
+      ...scopedAvatar,
       email: decodeURIComponent(path.split('/')[3] || user.email),
     };
   else if (path === '/user' || path.startsWith('/user/update')) {

@@ -1,3 +1,4 @@
+import { avatarForVisibleName } from '../../modules/profile/avatar/visibleProjection';
 import { badgeForVisibleName } from '../../modules/progression/utils/badgeProjection';
 import { createError } from 'nuxt/server';
 
@@ -90,7 +91,7 @@ function readObject(
   if (!start) return;
   let pos = offset + start[0].length;
   const value: Flat = Object.create(null);
-  while (Object.keys(value).length < 4) {
+  while (Object.keys(value).length < (allowBadge ? 5 : 4)) {
     fieldToken.lastIndex = pos;
     const match = fieldToken.exec(raw);
     if (match?.[1] && match[2]) {
@@ -206,7 +207,9 @@ function queue(raw: string) {
     if (
       !(
         exact(v, ['request_id', 'display_name', 'requested_at']) ||
-        exact(v, ['request_id', 'display_name', 'requested_at', 'progression_badge'])
+        exact(v, ['request_id', 'display_name', 'requested_at', 'progression_badge']) ||
+        exact(v, ['request_id', 'display_name', 'requested_at', 'avatar_url']) ||
+        exact(v, ['request_id', 'display_name', 'requested_at', 'progression_badge', 'avatar_url'])
       ) ||
       typeof v.request_id !== 'string' ||
       !new RegExp(`^${idPattern}$`).test(v.request_id) ||
@@ -226,8 +229,10 @@ function queue(raw: string) {
       return unconfirmed();
     ids.add(v.request_id);
     const badge = badgeForVisibleName(v.progression_badge, v.display_name);
+    const avatar = avatarForVisibleName(v.avatar_url, v.display_name);
     items.push({
       ...(badge ? { progression_badge: badge } : {}),
+      ...(avatar ? { avatar_url: avatar } : {}),
       request_id: v.request_id,
       display_name: v.display_name,
       requested_at: v.requested_at,

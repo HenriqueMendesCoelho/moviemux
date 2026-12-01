@@ -23,6 +23,11 @@
     <p v-if="error" role="alert" class="mm-error">{{ error }}</p>
     <template v-if="user.id"
       ><h3 class="mm-admin-user-heading">
+        <AccountAvatar
+          class="mm-inline-avatar"
+          :name="user.name"
+          :avatar-url="avatarForVisibleName(user.avatar_url, user.name)"
+        />
         {{ user.name }}
         <AccountIdentityBadges :badge="badgeForVisibleName(user.progression_badge, user.name)" />
       </h3>
@@ -56,7 +61,9 @@
 import { useI18n } from 'vue-i18n';
 const { t } = useI18n();
 import { computed, ref, useId, watch } from 'vue';
+import AccountAvatar from '~/core/components/AccountAvatar.vue';
 import AccountIdentityBadges from '~/modules/progression/components/AccountIdentityBadges.vue';
+import { avatarForVisibleName } from '~/modules/profile/avatar/visibleProjection';
 import { badgeForVisibleName } from '~/modules/progression/utils/badgeProjection';
 import BaseIcon from '~/core/components/BaseIcon.vue';
 import User from 'src/core/domain/user/User';
@@ -142,5 +149,12 @@ async function changeRole(action: 'promote' | 'demote' | 'block' | 'delete') {
   .mm-admin-search {
     grid-template-columns: minmax(0, 1fr) max-content;
   }
+}
+.mm-inline-avatar {
+  width: 28px;
+  height: 28px;
+  vertical-align: middle;
+  font-size: 0.7rem;
+  margin-inline-end: 4px;
 }
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AccountAvatar from '~/core/components/AccountAvatar.vue';
 import AccountIdentityBadges from '~/modules/progression/components/AccountIdentityBadges.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -334,6 +335,12 @@ async function save() {
       <ul v-if="visibleMembers.length" class="mm-roster-members">
         <li v-for="{ member, index } in visibleMembers" :key="member.membership_id">
           <h3>
+            <AccountAvatar
+              v-if="member.display_name"
+              class="mm-inline-avatar"
+              :name="member.display_name"
+              :avatar-url="member.avatar_url"
+            />
             {{ label(member, index) }}
             <AccountIdentityBadges v-if="member.display_name" :badge="member.progression_badge" />
           </h3>
@@ -486,5 +493,12 @@ async function save() {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.mm-inline-avatar {
+  width: 28px;
+  height: 28px;
+  vertical-align: middle;
+  font-size: 0.7rem;
+  margin-inline-end: 4px;
 }
 </style>

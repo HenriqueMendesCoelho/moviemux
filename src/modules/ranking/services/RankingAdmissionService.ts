@@ -1,3 +1,4 @@
+import { avatarForVisibleName } from '../../profile/avatar/visibleProjection';
 import api from '~/core/http';
 import { badgeForVisibleName, type BadgeProjection } from '../../progression/utils/badgeProjection';
 import { rankingIdPattern, type RankingSummary } from './RankingService';
@@ -7,6 +8,7 @@ export type WaitlistRequest = {
   request_id: string;
   display_name: string | null;
   progression_badge?: BadgeProjection;
+  avatar_url?: string;
   requested_at: string;
 };
 const admissions = ['INVITATION', 'APPROVAL', 'OPEN'] as const;
@@ -40,8 +42,17 @@ function requests(data: unknown): WaitlistRequest[] {
     if (
       !v ||
       typeof v !== 'object' ||
-      (Object.keys(v).length !== 3 &&
-        !(Object.keys(v).length === 4 && Object.hasOwn(v, 'progression_badge'))) ||
+      !['request_id', 'display_name', 'requested_at'].every((key) => Object.hasOwn(v, key)) ||
+      Object.keys(v).some(
+        (key) =>
+          ![
+            'request_id',
+            'display_name',
+            'requested_at',
+            'progression_badge',
+            'avatar_url',
+          ].includes(key),
+      ) ||
       typeof v.request_id !== 'string' ||
       !rankingIdPattern.test(v.request_id) ||
       ids.has(v.request_id) ||
@@ -52,8 +63,10 @@ function requests(data: unknown): WaitlistRequest[] {
       return invalid();
     ids.add(v.request_id);
     const badge = badgeForVisibleName(v.progression_badge, v.display_name);
+    const avatar = avatarForVisibleName(v.avatar_url, v.display_name);
     return {
       ...(badge ? { progression_badge: badge } : {}),
+      ...(avatar ? { avatar_url: avatar } : {}),
       request_id: v.request_id,
       display_name: v.display_name?.trim() && !v.display_name.includes('@') ? v.display_name : null,
       requested_at: v.requested_at,
