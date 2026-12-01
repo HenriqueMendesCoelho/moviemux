@@ -57,6 +57,14 @@
         :disabled="mutationBlocked"
         :remove-rated="removeRated"
       />
+      <WatchlistCollectionIntersection
+        v-if="isOwner && !allowDrag"
+        :key="viewKey"
+        :wishlist="watchlist"
+        :disabled="mutationBlocked"
+        :refresh="refreshIntersection"
+        @busy="intersectionBusy = $event"
+      />
       <form
         v-if="!allowDrag"
         class="mm-filter-bar mm-browse-toolbar mm-browse-toolbar-watchlist"
@@ -139,7 +147,7 @@
               :movie="movie"
               :wishlists="otherWatchlists"
               :show-remove-item="isOwner"
-              :disabled="loading || saving || allowDrag"
+              :disabled="loading || saving || allowDrag || intersectionBusy"
               :reordering="allowDrag"
               :animate="!allowDrag"
               @open="openSummary(movie.tmdb_id)"
@@ -202,6 +210,7 @@ import BaseConfirmDialog from 'src/core/components/BaseConfirmDialog.vue';
 import BaseDialogFormMovieSummary from 'src/core/components/BaseDialogFormMovieSummary.vue';
 import MovieWatchlistPageTitle from '../components/MovieWatchlistPageTitle.vue';
 import MovieWatchlistCleanupBtn from '../components/MovieWatchlistCleanupBtn.vue';
+import WatchlistCollectionIntersection from '../components/WatchlistCollectionIntersection.vue';
 import MovieWatchlistImageCard from '../components/MovieWatchlistImageCard.vue';
 import MovieWatchlistService from '../services/MovieWatchlistService';
 import { useMovieWatchlistStore } from '../stores/MovieWatchlistStore';
@@ -216,6 +225,7 @@ const searchText = ref('');
 const searchInput = ref<HTMLInputElement>();
 const loading = ref(true);
 const saving = ref(false);
+const intersectionBusy = ref(false);
 const error = ref('');
 const allowDrag = ref(false);
 const reorderDraft = ref<WatchlistType['movies_wishlists']>([]);
@@ -303,7 +313,9 @@ const summaryId = ref<number>();
 const showSummary = ref(false);
 const removeTarget = ref<{ listId: string; movieId: number; accountId: string }>();
 const confirmDialogRef = ref<InstanceType<typeof BaseConfirmDialog>>();
-const viewKey = computed(() => `${String(route.params.id || '')}:${userStore.user.id}`);
+const viewKey = computed(
+  () => `${String(route.params.id || '')}:${userStore.user.id}:${userStore.user.generation}`,
+);
 const isOwner = computed(
   () =>
     !!watchlist.value &&
@@ -312,7 +324,8 @@ const isOwner = computed(
     watchlist.value.id === String(route.params.id || ''),
 );
 const mutationBlocked = computed(
-  () => loading.value || saving.value || allowDrag.value || !isOwner.value,
+  () =>
+    loading.value || saving.value || allowDrag.value || intersectionBusy.value || !isOwner.value,
 );
 const otherWatchlists = computed(() =>
   store.watchlists.filter(
@@ -347,6 +360,7 @@ async function loadWatchlist() {
   error.value = '';
   allowDrag.value = false;
   saving.value = false;
+  intersectionBusy.value = false;
   watchlist.value = undefined;
   reorderDraft.value = [];
   removeTarget.value = undefined;
@@ -391,6 +405,7 @@ async function persist(value: WatchlistType, reorder = false): Promise<boolean> 
     !isOwner.value ||
     loading.value ||
     saving.value ||
+    intersectionBusy.value ||
     value.id !== watchlist.value?.id ||
     (allowDrag.value && !reorder)
   )
@@ -432,6 +447,27 @@ async function renameWatchlist(name: string) {
   if (saved) showSuccess('library.nameUpdated');
   return saved;
 }
+async function refreshIntersection(): Promise<boolean> {
+  if (!watchlist.value || !isOwner.value) return false;
+  const id = watchlist.value.id,
+    generation = userStore.user.generation,
+    version = loadVersion;
+  try {
+    const result = await MovieWatchlistService.searchWatchlistById(id);
+    if (
+      disposed ||
+      version !== loadVersion ||
+      generation !== userStore.user.generation ||
+      !isOwner.value ||
+      result.id !== id
+    )
+      return false;
+    setWatchlist(result);
+    return true;
+  } catch {
+    return false;
+  }
+}
 async function removeRated(ids: number[]) {
   if (mutationBlocked.value || !watchlist.value) return false;
   const saved = await persist({
@@ -453,7 +489,7 @@ async function changeShareable(value: boolean) {
     await persist({ ...watchlist.value, shareable: value });
 }
 function openSummary(id: number) {
-  if (loading.value || saving.value || allowDrag.value) return;
+  if (loading.value || saving.value || allowDrag.value || intersectionBusy.value) return;
   summaryId.value = id;
   showSummary.value = true;
 }

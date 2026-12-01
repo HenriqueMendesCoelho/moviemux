@@ -234,9 +234,10 @@ const user = {
     last_login_at: now,
   },
 };
+const intersectionFixture = process.env.QA_WATCHLIST_INTERSECTION === 'true';
 const lists = [
   {
-    id: 'list-1',
+    id: intersectionFixture ? 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' : 'list-1',
     name: 'Para o próximo fim de semana',
     shareable: true,
     movies_wishlists: movies.slice(0, 4).map((m) => ({
@@ -935,6 +936,61 @@ const server = createServer(async (req, res) => {
       return;
     }
     data = { ranking_id: qaPreferred };
+  } else if (
+    intersectionFixture &&
+    /^\/movies\/collections\/[^/]+\/watchlists\/[^/]+\/intersection(?:\/remove)?$/.test(path)
+  ) {
+    const collection = path.split('/')[3];
+    const list = lists.find((item) => item.id === path.split('/')[5]);
+    if (!list || !qaCollections.some((item) => item.ranking_id === collection)) {
+      res.statusCode = 404;
+      data = { code: 'wishlist.not_found' };
+    } else {
+      const allowed = collection === QA_COLLECTION ? [100, 101] : [102];
+      const matches = list.movies_wishlists
+        .map((movie) => movie.tmdb_id)
+        .filter((id) => allowed.includes(id))
+        .sort((a, b) => a - b);
+      if (req.method === 'POST') {
+        const chosen = body.tmdb_ids as number[];
+        if (
+          !Array.isArray(chosen) ||
+          !chosen.length ||
+          chosen.some((id) => !matches.includes(id))
+        ) {
+          res.statusCode = 409;
+          data = { code: 'wishlist.intersection_stale' };
+        } else {
+          list.movies_wishlists = list.movies_wishlists.filter(
+            (movie) => !chosen.includes(movie.tmdb_id),
+          );
+          data = { removed_tmdb_ids: chosen, removed_count: chosen.length };
+        }
+      } else
+        data = {
+          items: matches
+            .filter((id) => id > Number(url.searchParams.get('after') || '0'))
+            .map((tmdb_id) => ({ tmdb_id })),
+          next_cursor: null,
+        };
+    }
+  } else if (
+    intersectionFixture &&
+    path === '/qa/watchlist-intersection/reset' &&
+    req.method === 'POST'
+  ) {
+    lists[0]!.movies_wishlists = movies
+      .slice(0, 4)
+      .map((m) => ({
+        tmdb_id: m.tmdb_id,
+        title: m.portuguese_title,
+        title_english: m.english_title,
+        url_image: m.url_image,
+        release_date: m.release_date,
+      }));
+    res.statusCode = 204;
+    res.end();
+    return;
   } else if (path === '/rankings' || path === '/movies/collections')
     data = {
       items: qaCollections.map((item, i) => ({
