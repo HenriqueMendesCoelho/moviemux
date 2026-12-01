@@ -1,13 +1,13 @@
 name: MovieMux profile photo QA (isolated)
 on:
   push:
-    branches: [feat/profile-photo-integrated]
+    branches: [feat/profile-photo-integrated, feat/review-avatar-watchlist]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
-    if: github.ref == 'refs/heads/feat/profile-photo-integrated'
+    if: github.ref == 'refs/heads/feat/profile-photo-integrated' || github.ref == 'refs/heads/feat/review-avatar-watchlist'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
