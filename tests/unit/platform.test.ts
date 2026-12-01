@@ -131,6 +131,7 @@ describe('migration contracts', () => {
       [
         'administrator',
         'change-password',
+        'friendships',
         'login',
         'movie',
         'movie-charts',
@@ -153,6 +154,7 @@ describe('migration contracts', () => {
       ['adm', 'adm', 'administrator/AdministratorView'],
       ['profile', 'profile', 'profile/ProfileView'],
       ['recommendations', 'recommendations', 'recommendations/RecommendationInboxView'],
+      ['friends', 'friends', 'friendships/FriendshipsView'],
       ['movie/[id]', 'movie', 'movie/MovieView'],
       ['movie/add', 'add', 'movie/MovieAddView'],
       ['movie/edit/[id]', 'movie-edit', 'movie/MovieEditView'],

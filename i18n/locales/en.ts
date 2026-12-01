@@ -1,3 +1,4 @@
+import friendships from './en/friendships.json';
 import recommendations from './en/recommendations.json';
 import progression from './en/progression.json';
 import tv from './en/tv.json';
@@ -28,6 +29,7 @@ import rankingVisibility from './en/ranking-visibility.json';
 import rankingRatingCopy from './en/ranking-rating-copy.json';
 import rankingIntegrations from './en/ranking-integrations.json';
 export default {
+  friendships,
   recommendations,
   progression,
   tv,

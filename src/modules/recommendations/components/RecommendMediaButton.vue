@@ -184,9 +184,15 @@ function initials(name: string) {
         <p v-if="loading && !recipients.length" role="status" class="mm-muted">
           {{ t('recommendations.loadingRecipients') }}
         </p>
-        <p v-else-if="!recipients.length && !error" class="mm-muted">
-          {{ t('recommendations.emptyRecipients') }}
-        </p>
+        <div v-else-if="!recipients.length && !error" class="mm-recommend-empty-friends">
+          <p class="mm-muted">{{ t('recommendations.emptyRecipients') }}</p>
+          <NuxtLink
+            :to="{ name: 'friends', query: { view: 'CANDIDATES' } }"
+            class="mm-button mm-button-ghost"
+            @click="changeOpen(false)"
+            >{{ t('friendships.findFriends') }} <BaseIcon name="arrow"
+          /></NuxtLink>
+        </div>
         <div class="mm-recommend-recipients">
           <label v-for="recipient in recipients" :key="recipient.recipient_id" class="mm-recipient">
             <input
@@ -270,6 +276,14 @@ function initials(name: string) {
   border: 1px solid var(--mm-border);
   border-radius: 14px;
   overflow-wrap: anywhere;
+}
+.mm-recommend-empty-friends {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+}
+.mm-recommend-empty-friends p {
+  margin: 0;
 }
 .mm-recommend-form fieldset {
   display: grid;

@@ -142,3 +142,17 @@ test.each([true, 'true'])(
     series.unmount();
   },
 );
+
+test('empty recipient list explicitly links to private eligible friendship candidates', async () => {
+  mock.recipients.mockResolvedValue({ items: [], next_cursor: null });
+  const w = component();
+  await w.get('.mm-recommend-media').trigger('click');
+  await flushPromises();
+  expect(w.get('.mm-recommend-empty-friends').text()).toContain(
+    'Você ainda não tem amigos aceitos',
+  );
+  expect(w.get('.mm-recommend-empty-friends a').text()).toContain('Encontrar amigos');
+  expect(w.get('button[type=submit]').attributes('disabled')).toBeDefined();
+  expect(mock.send).not.toHaveBeenCalled();
+  w.unmount();
+});

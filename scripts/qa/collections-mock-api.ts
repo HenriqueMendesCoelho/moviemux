@@ -24,7 +24,11 @@ const recPeer = {
 type FixtureRecommendation = {
   recommendation_id: string;
   direction: 'INCOMING' | 'OUTGOING';
-  counterpart: typeof recPeer;
+  counterpart: {
+    display_name: string;
+    avatar_url: null;
+    progression_badge: { highest_level_badge: number | null; legacy_badge: boolean } | null;
+  };
   media_type: 'MOVIE' | 'TV';
   tmdb_id: number;
   title: string;
@@ -50,6 +54,43 @@ const seededRec = (): FixtureRecommendation => ({
   responded_at: null,
 });
 let recommendations: FixtureRecommendation[] = [seededRec()];
+
+const qaFriendships = process.env.QA_FRIENDSHIPS === 'true';
+const friendId = (n: number) => '74000000-0000-4000-8000-' + String(n).padStart(12, '0');
+type FixtureFriend = {
+  friendship_id: string;
+  recipient_id: string;
+  display_name: string;
+  avatar_url: null;
+  progression_badge: { highest_level_badge: number | null; legacy_badge: boolean } | null;
+  created_at: string;
+  view: 'FRIENDS' | 'INCOMING' | 'OUTGOING' | 'BLOCKED' | 'CANDIDATES' | 'HIDDEN';
+};
+function seedFriends(): FixtureFriend[] {
+  return [
+    ['João QA', 'FRIENDS'],
+    ['Marina QA', 'INCOMING'],
+    ['Clara QA', 'INCOMING'],
+    ['Pedro QA', 'OUTGOING'],
+    ['Lia QA', 'BLOCKED'],
+    ['Ana QA', 'CANDIDATES'],
+  ].map(([display_name, view], index) => ({
+    friendship_id: friendId(index + 1),
+    recipient_id: friendId(index + 101),
+    display_name: display_name!,
+    avatar_url: null,
+    progression_badge: index === 1 ? { highest_level_badge: 10, legacy_badge: true } : null,
+    created_at: now,
+    view: view as FixtureFriend['view'],
+  }));
+}
+let friendships = seedFriends();
+const friendIdentity = (friend: FixtureFriend) => ({
+  display_name: friend.display_name,
+  avatar_url: friend.avatar_url,
+  progression_badge: friend.progression_badge,
+});
+
 let qaTvUpstreamRequests = 0,
   qaTvSendAttempts = 0;
 
@@ -458,6 +499,65 @@ const server = createServer(async (req, res) => {
     res.end();
     return;
   }
+  if (qaFriendships && path === '/qa/friendships/reset' && req.method === 'POST') {
+    friendships = seedFriends();
+    recommendations = [seededRec()];
+    res.writeHead(204).end();
+    return;
+  }
+  if (qaFriendships && path.startsWith('/friendships')) {
+    const send = (status: number, value?: unknown) => {
+      res.statusCode = status;
+      res.setHeader('content-type', 'application/json');
+      res.end(value === undefined ? undefined : JSON.stringify(value));
+    };
+    if (!req.headers.authorization?.startsWith('Bearer ')) return send(401, {});
+    if (path === '/friendships/candidates' && req.method === 'GET') {
+      return send(200, {
+        items: friendships
+          .filter((friend) => friend.view === 'CANDIDATES')
+          .map((friend) => ({ recipient_id: friend.recipient_id, ...friendIdentity(friend) })),
+        next_cursor: null,
+      });
+    }
+    if (path === '/friendships' && req.method === 'GET') {
+      const view = url.searchParams.get('view');
+      return send(200, {
+        items: friendships
+          .filter((friend) => friend.view === view)
+          .map((friend) => ({
+            friendship_id: friend.friendship_id,
+            ...friendIdentity(friend),
+            created_at: friend.created_at,
+          })),
+        next_cursor: null,
+      });
+    }
+    if (path === '/friendships/requests' && req.method === 'POST') {
+      const friend = friendships.find((friend) => friend.recipient_id === body.recipient_id);
+      if (!friend) return send(404, {});
+      if (friend.view === 'OUTGOING') return send(200, { friendship_id: friend.friendship_id });
+      if (friend.view !== 'CANDIDATES') return send(409, {});
+      friend.view = 'OUTGOING';
+      return send(201, { friendship_id: friend.friendship_id });
+    }
+    const action = /^\/friendships\/([^/]+)\/(accept|decline|remove|block|unblock)$/.exec(path);
+    const friend = action && friendships.find((friend) => friend.friendship_id === action[1]);
+    if (!friend || req.method !== 'POST') return send(404, {});
+    if ((action?.[2] === 'accept' || action?.[2] === 'decline') && friend.view === 'INCOMING') {
+      friend.view = action[2] === 'accept' ? 'FRIENDS' : 'HIDDEN';
+    } else if (action?.[2] === 'remove' && ['FRIENDS', 'OUTGOING'].includes(friend.view)) {
+      friend.view = 'HIDDEN';
+    } else if (
+      action?.[2] === 'block' &&
+      ['FRIENDS', 'INCOMING', 'OUTGOING'].includes(friend.view)
+    ) {
+      friend.view = 'BLOCKED';
+    } else if (action?.[2] === 'unblock' && friend.view === 'BLOCKED') {
+      friend.view = 'HIDDEN';
+    } else return send(409, {});
+    return send(204);
+  }
   if (path.startsWith('/recommendations')) {
     const send = (status: number, value?: unknown) => {
       res.statusCode = status;
@@ -471,7 +571,14 @@ const server = createServer(async (req, res) => {
       });
     if (!qaRecommendations) return send(404, {});
     if (path === '/recommendations/recipients' && req.method === 'GET')
-      return send(200, { items: [{ recipient_id: recId(2), ...recPeer }], next_cursor: null });
+      return send(200, {
+        items: qaFriendships
+          ? friendships
+              .filter((friend) => friend.view === 'FRIENDS')
+              .map((friend) => ({ recipient_id: friend.friendship_id, ...friendIdentity(friend) }))
+          : [{ recipient_id: recId(2), ...recPeer }],
+        next_cursor: null,
+      });
     if (path === '/recommendations' && req.method === 'GET')
       return send(200, {
         items: recommendations.filter((r) => r.direction === url.searchParams.get('direction')),
@@ -479,11 +586,16 @@ const server = createServer(async (req, res) => {
       });
     if (path === '/recommendations' && req.method === 'POST') {
       if (body.media_type === 'TV') qaTvSendAttempts++;
-      if (body.recipient_id !== recId(2)) return send(404, {});
+      const friend = qaFriendships
+        ? friendships.find(
+            (item) => item.view === 'FRIENDS' && item.friendship_id === body.recipient_id,
+          )
+        : undefined;
+      if (qaFriendships ? !friend : body.recipient_id !== recId(2)) return send(404, {});
       const item: FixtureRecommendation = {
         recommendation_id: recId(recommendations.length + 10),
         direction: 'OUTGOING',
-        counterpart: recPeer,
+        counterpart: friend ? friendIdentity(friend) : recPeer,
         media_type: body.media_type as 'MOVIE' | 'TV',
         tmdb_id: Number(body.tmdb_id),
         title: String(body.title),
@@ -505,6 +617,14 @@ const server = createServer(async (req, res) => {
       return send(204);
     }
     if (item.direction !== 'INCOMING') return send(404, {});
+    if (
+      qaFriendships &&
+      !friendships.some(
+        (friend) =>
+          friend.view === 'FRIENDS' && friend.display_name === item.counterpart.display_name,
+      )
+    )
+      return send(404, {});
     item.response = String(body.response);
     item.responded_at = now;
     item.unread = false;

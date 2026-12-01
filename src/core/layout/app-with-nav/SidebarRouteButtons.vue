@@ -48,6 +48,11 @@ const links = [
     path: 'M8 5h13 M8 12h13 M8 19h13 M3 5h.01 M3 12h.01 M3 19h.01',
   },
   { name: 'recommendations', label: 'recommendations.title', path: 'M3 5h18v13H3z M3 6l9 7 9-7' },
+  {
+    name: 'friends',
+    label: 'friendships.title',
+    path: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M17 11a4 4 0 0 1 0-8 M22 21v-2a4 4 0 0 0-3-3.9',
+  },
   { name: 'movie-charts', label: 'shell.statistics', path: 'M4 20V10 M10 20V4 M16 20v-7 M22 20V7' },
   {
     name: 'collection-statistics-start',
@@ -73,7 +78,8 @@ const links = [
     <template v-for="link in links" :key="link.name"
       ><NuxtLink
         v-if="
-          (!link.admin || user.isAdmin) && (link.name !== 'recommendations' || user.user.isLoged)
+          (!link.admin || user.isAdmin) &&
+          (!['recommendations', 'friends'].includes(link.name) || user.user.isLoged)
         "
         :to="
           link.name === 'collection-statistics-start' ? statisticsDestination : { name: link.name }

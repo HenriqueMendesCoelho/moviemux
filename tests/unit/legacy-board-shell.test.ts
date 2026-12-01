@@ -40,6 +40,7 @@ test.each([
             'movie-discover',
             'movie-watchlist-list',
             'recommendations',
+            'friends',
             ...(!active ? ['movie-charts', 'add'] : ['collection-statistics-start']),
             ...(admin ? ['adm'] : []),
           ]);
@@ -113,6 +114,7 @@ test('private recommendation link is absent when signed out', () => {
     },
   });
   expect(wrapper.find('[data-route="recommendations"]').exists()).toBe(false);
+  expect(wrapper.find('[data-route="friends"]').exists()).toBe(false);
   wrapper.unmount();
   auth.user.isLoged = true;
 });
