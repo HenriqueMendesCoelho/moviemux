@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { loadBadgeArtwork, type BadgeArtwork } from '../utils/badgeArtwork';
 import type { BadgeProjection } from '../utils/badgeProjection';
+import BaseTooltip from '~/core/components/BaseTooltip.vue';
 import LevelBadge from './LevelBadge.vue';
 import LegacyMedal from './LegacyMedal.vue';
 
@@ -37,24 +38,22 @@ const levelLabel = computed(() =>
 
 <template>
   <span v-if="level || badge?.legacy_badge === true" class="mm-identity-badges">
-    <span
+    <BaseTooltip
       v-if="level"
       class="mm-identity-badge-art"
-      role="img"
-      :aria-label="levelLabel"
-      :title="levelLabel"
+      :label="levelLabel"
+      :description="levelLabel"
     >
       <LevelBadge :artwork="level" :earned="true" />
-    </span>
-    <span
+    </BaseTooltip>
+    <BaseTooltip
       v-if="badge?.legacy_badge === true"
       class="mm-identity-badge-art"
-      role="img"
-      :aria-label="t('progression.legacy')"
-      :title="t('progression.legacyDescription')"
+      :label="t('progression.legacy')"
+      :description="t('progression.legacyDescription')"
     >
       <LegacyMedal :earned="true" />
-    </span>
+    </BaseTooltip>
   </span>
 </template>
 

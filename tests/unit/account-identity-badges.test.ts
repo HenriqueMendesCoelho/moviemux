@@ -132,3 +132,30 @@ test('confirmed write refresh waits out prior GET and discards previous-account 
   await previous;
   expect(store.data).toBeUndefined();
 });
+
+test('earned Legacy tooltip is localized, teleported, focusable and dismissible, without native title', async () => {
+  const w = mount(AccountIdentityBadges, {
+    attachTo: document.body,
+    props: { badge: { highest_level_badge: null, legacy_badge: true } },
+  });
+  const medal = w.get('[role=img]');
+  expect(medal.attributes('title')).toBeUndefined();
+  expect(medal.attributes('tabindex')).toBe('0');
+  await medal.trigger('focus');
+  await flushPromises();
+  const panel = document.body.querySelector('[role=tooltip]');
+  expect(panel?.textContent).toContain(pt.progression.legacyDescription);
+  expect(panel?.classList.contains('mm-popup-surface')).toBe(true);
+  expect(medal.attributes('aria-describedby')).toBe(panel?.id);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await flushPromises();
+  expect(document.body.querySelector('[role=tooltip]')).toBeNull();
+  expect(medal.attributes('aria-describedby')).toBeUndefined();
+  await medal.trigger('keydown', { key: 'Enter' });
+  await flushPromises();
+  expect(document.body.querySelector('[role=tooltip]')).not.toBeNull();
+  await medal.trigger('blur');
+  await flushPromises();
+  expect(document.body.querySelector('[role=tooltip]')).toBeNull();
+  w.unmount();
+});

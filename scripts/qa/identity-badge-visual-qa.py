@@ -47,7 +47,7 @@ try:
             account=json.loads((ROOT/'i18n'/'locales'/locale/'account.json').read_text())
             for theme in ('dark','light'):
                 for width,height in ((390,844),(1440,900)):
-                    context=browser.new_context(viewport={'width':width,'height':height},color_scheme=theme,service_workers='block',reduced_motion='reduce')
+                    context=browser.new_context(viewport={'width':width,'height':height},color_scheme=theme,service_workers='block',reduced_motion='reduce',has_touch=width==390)
                     context.route('**/*',block)
                     context.add_cookies([{'name':'moviemux-language','value':locale,'url':ORIGIN},{'name':'theme','value':theme,'url':ORIGIN}])
                     login=context.request.post(ORIGIN+'/api/login',headers={'Origin':ORIGIN,'Content-Type':'application/json'},data={'email':'demo@moviemux.test','password':'fictional-test-only'}); assert login.ok
@@ -65,6 +65,40 @@ try:
                     badges(table.locator('tr').filter(has_text='Alex'),2)
                     badges(table.locator('tr').filter(has_text='Rafa'),0)
                     shot(page,locale,theme,width,'film-revealed-reviews',table)
+                    stage='film-earned-badge-tooltip'
+                    legacy=json.loads((ROOT/'i18n'/'locales'/locale/'progression.json').read_text())
+                    medal=table.locator('tr').filter(has_text='Marina').locator('.mm-identity-badge-art').filter(has=page.locator('svg')).last
+                    expect(medal).to_have_attribute('aria-label',legacy['legacy'])
+                    expect(medal).to_have_attribute('tabindex','0')
+                    assert medal.get_attribute('title') is None
+                    medal.scroll_into_view_if_needed()
+                    page.wait_for_function("""() => {const app=document.querySelector('#__nuxt')?.__vue_app__;return Boolean(app)&&app.config.globalProperties?.$nuxt?.isHydrating!==true}""")
+                    before=table.bounding_box()
+                    tooltip=page.locator('.mm-tooltip-portal[role=tooltip]')
+                    if width==390:
+                        medal.tap()
+                    else:
+                        medal.hover()
+                    expect(tooltip).to_be_visible();expect(tooltip).to_have_text(legacy['legacyDescription'])
+                    expect(medal).to_have_attribute('aria-describedby',tooltip.get_attribute('id'))
+                    rect=tooltip.bounding_box();assert rect and rect['x']>=7 and rect['y']>=7 and rect['x']+rect['width']<=width-7 and rect['y']+rect['height']<=height-7,rect
+                    style=tooltip.evaluate("e=>({bg:getComputedStyle(e).backgroundColor,blur:getComputedStyle(e).backdropFilter,position:getComputedStyle(e).position})")
+                    assert style['position']=='fixed' and 'blur(' in style['blur'],style
+                    after=table.bounding_box();assert before and after and abs(before['width']-after['width'])<=1 and abs(before['height']-after['height'])<=1,(before,after)
+                    tooltip.screenshot(path=OUT/f'{locale}-{theme}-{width}-legacy-tooltip.png',animations='disabled')
+                    if width==390:
+                        medal.tap();expect(tooltip).to_have_count(0)
+                        medal.tap();expect(tooltip).to_be_visible()
+                        page.touchscreen.tap(5,5);expect(tooltip).to_have_count(0)
+                    else:
+                        tooltip.hover();expect(tooltip).to_be_visible()
+                        page.keyboard.press('Escape');expect(tooltip).to_have_count(0)
+                        page.mouse.move(5,5)
+                    medal.focus();page.keyboard.press('Enter') if width==390 else None
+                    expect(tooltip).to_be_visible()
+                    page.keyboard.press('Escape');expect(tooltip).to_have_count(0)
+                    assert medal.get_attribute('aria-describedby') is None
+                    results.append({'locale':locale,'theme':theme,'width':width,'surface':'film-earned-badge-tooltip','passed':True,'style':style,'bounds':rect})
                     author=page.locator('.mm-movie-content p').filter(has_text='Alex').filter(has=page.locator('.mm-identity-badges')).first
                     badges(author,2);shot(page,locale,theme,width,'film-added-by',author)
                     page.get_by_role('button',name=labels['edit'],exact=True).click()
