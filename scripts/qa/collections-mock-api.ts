@@ -372,6 +372,20 @@ const qaCards = movies.map((m, i) => ({
 }));
 let qaPreferred: string | null = QA_COLLECTION;
 const scores = new Map<string, number>();
+const collectionAddFixture = process.env.QA_COLLECTION_ADD_REFRESH === 'true';
+const collectionAddCard = {
+  ...qaCards[0]!,
+  movie_id: qaId(99002),
+  entry_id: qaId(99001),
+  tmdb_id: 99002,
+  portuguese_title: 'QA Reconciled Film',
+  english_title: 'QA Reconciled Film',
+  original_title: 'QA Reconciled Film',
+  created_at: '2026-12-01T22:00:00Z',
+};
+let collectionAddConfirmed = false;
+let collectionAddWrites = 0;
+let collectionAddStaleReads = 0;
 const entryDescriptions = new Map<string, string | null>();
 const revealFixtures = process.env.QA_CAST_ONLY === 'true';
 const revealedRounds = new Set<string>();
@@ -407,6 +421,24 @@ const server = createServer(async (req, res) => {
   }
   const url = new URL(req.url || '/', origin);
   const path = url.pathname;
+  if (collectionAddFixture && path === '/qa/collection-add/reset' && req.method === 'POST') {
+    collectionAddConfirmed = false;
+    collectionAddWrites = collectionAddStaleReads = 0;
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+  if (collectionAddFixture && path === '/qa/collection-add/metrics' && req.method === 'GET') {
+    res.setHeader('Content-Type', 'application/json');
+    res.end(
+      JSON.stringify({
+        writes: collectionAddWrites,
+        staleReads: collectionAddStaleReads,
+        confirmed: collectionAddConfirmed,
+      }),
+    );
+    return;
+  }
   if (qaRecommendations && (path === '/tv' || path.startsWith('/tv/'))) qaTvUpstreamRequests++;
   if (
     realtimeFixtures &&
@@ -1015,6 +1047,22 @@ const server = createServer(async (req, res) => {
         res.statusCode = req.method === 'POST' ? 201 : 200;
         data = { round_id: round, score: Number(body.score) };
       } else data = { round_id: round, score: scores.get(round) ?? 8 };
+    } else if (
+      collectionAddFixture &&
+      parts[2] === 'entries' &&
+      parts[3] === 'catalog' &&
+      parts.length === 4 &&
+      req.method === 'POST'
+    ) {
+      collectionAddWrites++;
+      if (body.movie_id === collectionAddCard.movie_id) {
+        res.statusCode = collectionAddConfirmed ? 200 : 201;
+        collectionAddConfirmed = true;
+        data = { entry_id: collectionAddCard.entry_id };
+      } else {
+        res.statusCode = 400;
+        data = { code: 'ranking.invalid_catalog_entry' };
+      }
     } else if (parts[2] === 'entries' && parts[3] === 'catalog' && parts[4] === 'search') {
       const results = qaCards
         .filter((f) =>
@@ -1022,15 +1070,37 @@ const server = createServer(async (req, res) => {
         )
         .slice(0, 20);
       data = {
-        items: results.map((f) => ({
-          movie_id: f.movie_id,
-          title: f.portuguese_title,
-          release_date: f.release_date,
-          poster_path: f.url_image,
-          already_added: true,
-          entry_id: f.entry_id,
-          tmdb_id: f.tmdb_id,
-        })),
+        items:
+          collectionAddFixture && String(body.query).includes('QA ')
+            ? [
+                {
+                  movie_id: String(body.query).includes('Rejected')
+                    ? qaId(99003)
+                    : collectionAddCard.movie_id,
+                  title: String(body.query).includes('Rejected')
+                    ? 'QA Rejected Film'
+                    : collectionAddCard.portuguese_title,
+                  release_date: collectionAddCard.release_date,
+                  poster_path: collectionAddCard.url_image,
+                  already_added: !String(body.query).includes('Rejected') && collectionAddConfirmed,
+                  entry_id:
+                    !String(body.query).includes('Rejected') && collectionAddConfirmed
+                      ? collectionAddCard.entry_id
+                      : null,
+                  tmdb_id: String(body.query).includes('Rejected')
+                    ? 99003
+                    : collectionAddCard.tmdb_id,
+                },
+              ]
+            : results.map((f) => ({
+                movie_id: f.movie_id,
+                title: f.portuguese_title,
+                release_date: f.release_date,
+                poster_path: f.url_image,
+                already_added: true,
+                entry_id: f.entry_id,
+                tmdb_id: f.tmdb_id,
+              })),
         page: Number(body.page || 1),
         has_more: false,
       };
@@ -1082,7 +1152,13 @@ const server = createServer(async (req, res) => {
         sort = url.searchParams.get('sort') || 'TITLE_ASC',
         page = Number(url.searchParams.get('page') || 1),
         size = Number(url.searchParams.get('size') || 30);
-      let items = qaCards.filter((x) =>
+      let source = qaCards;
+      if (collectionAddFixture && collectionAddConfirmed && rank.ranking_id === QA_COLLECTION) {
+        if (sort === 'ADDED_DESC' && size === 10 && collectionAddStaleReads === 0)
+          collectionAddStaleReads++;
+        else source = [collectionAddCard, ...qaCards];
+      }
+      let items = source.filter((x) =>
         x.portuguese_title.toLowerCase().includes(title.toLowerCase()),
       );
       if (sort === 'ADDED_ASC') items = [...items].reverse();

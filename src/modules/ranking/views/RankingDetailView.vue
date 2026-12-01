@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router';
 import { useRuntimeConfig } from '#imports';
 import { useI18n } from 'vue-i18n';
+import { useCollectionEntryChanges } from '../composables/useCollectionEntryChanges';
 import { useUserStore } from '~/core/stores/UserStore';
 import { useCollectionRealtime } from '../composables/useCollectionRealtime';
 import BaseContainerMain from '~/core/components/BaseContainerMain.vue';
@@ -83,6 +84,7 @@ async function copyFilmLink() {
   }
 }
 const lastAddedEntry = ref<string | null>(null);
+const lastAddedNew = ref(false);
 const manualOpen = ref(false),
   manualLocked = ref(false),
   manualMovie = ref<string | null>(null),
@@ -113,6 +115,7 @@ async function addManualMovie() {
 }
 const { t, locale } = useI18n();
 const user = useUserStore();
+const collectionEntryChanges = useCollectionEntryChanges();
 const progression = useProgressionStore();
 const config = useRuntimeConfig();
 const pickerEnabled = computed(() => String(config.public.rankingTmdbPickerEnabled) === 'true');
@@ -895,6 +898,8 @@ function refreshAfterImport(result: ImportReceipt & { rankingId: string }) {
   if (result.rankingId !== props.rankingId || !canAdd.value || !user.user.isLoged) return;
   pickerNotice.value = '';
   lastAddedEntry.value = result.entryId;
+  lastAddedNew.value = result.disposition === 'new';
+  collectionEntryChanges.record(result.rankingId, result);
   void progression.refresh();
   cursor.value = null;
   void load(false, true);
@@ -1422,7 +1427,9 @@ async function refreshAggregate() {
       </div>
       <section v-show="pane === 'add' && !selected" class="mm-add-panel">
         <div v-if="lastAddedEntry && initialPane === 'add'" class="mm-add-success" role="status">
-          <p>{{ t('rankingCatalogPicker.added') }}</p>
+          <p>
+            {{ t(lastAddedNew ? 'rankingCatalogPicker.added' : 'rankingCatalogPicker.present') }}
+          </p>
           <NuxtLink
             class="mm-button mm-button-primary"
             :to="`/movies/collections/${rankingId}/films/${lastAddedEntry}`"

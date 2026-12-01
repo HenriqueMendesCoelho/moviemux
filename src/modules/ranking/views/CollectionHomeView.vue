@@ -12,6 +12,10 @@ import {
 import { useI18n } from 'vue-i18n';
 import { onBeforeRouteLeave } from 'vue-router';
 import { useUserStore } from '~/core/stores/UserStore';
+import {
+  useCollectionEntryChanges,
+  type CollectionEntryChange,
+} from '../composables/useCollectionEntryChanges';
 import { useCollectionRealtime } from '../composables/useCollectionRealtime';
 import BaseContainerMain from '~/core/components/BaseContainerMain.vue';
 import BaseIcon from '~/core/components/BaseIcon.vue';
@@ -32,6 +36,7 @@ import type {
 const props = defineProps<{ rankingId: string }>();
 const { t, n, te, locale } = useI18n();
 const user = useUserStore();
+const collectionEntryChanges = useCollectionEntryChanges();
 const name = ref<string | null>(null),
   authorized = ref(false),
   canAdd = ref(false),
@@ -234,6 +239,9 @@ useCollectionRealtime(
 let generation = 0;
 let request: AbortController | undefined;
 let initial: AbortController | undefined;
+let recentRequest: AbortController | undefined;
+let handledAddRevision = 0;
+let unresolvedAdd: CollectionEntryChange | undefined;
 let active = true;
 let mounted = false;
 let scrollY = 0;
@@ -263,6 +271,10 @@ function clear() {
   resetSuggestions();
   request?.abort();
   initial?.abort();
+  recentRequest?.abort();
+  recentRequest = undefined;
+  handledAddRevision = 0;
+  unresolvedAdd = undefined;
   observer?.disconnect();
   authorized.value = false;
   canAdd.value = false;
@@ -300,7 +312,13 @@ async function init() {
       error.value = true;
       return;
     }
-    await Promise.all([search(), refreshRecent()]);
+    const change = pendingAdd();
+    if (change) {
+      applied = { title: title.value.trim(), genres: [...selectedGenres.value], sort: sort.value };
+      appliedTitle.value = applied.title;
+      activeGenres.value = [...applied.genres];
+      await refreshRetained(change);
+    } else await Promise.all([search(), refreshRecent()]);
   } catch {
     if (scope === generation && !req.signal.aborted) {
       clear();
@@ -317,25 +335,130 @@ function accessLost(err: unknown) {
   }
   return false;
 }
-async function refreshRecent() {
+async function refreshRecent(force = false, expectedEntry?: string) {
   const scope = generation;
-  if (!authorized.value || recentLoading.value) return;
+  if (!authorized.value || !active || (recentLoading.value && !force)) return false;
+  recentRequest?.abort();
+  const req = new AbortController();
+  recentRequest = req;
   recentLoading.value = true;
   recentError.value = false;
+  const current = () => scope === generation && active && !req.signal.aborted;
   try {
-    const data = await library.browse(
-      props.rankingId,
-      { sort: 'ADDED_DESC', size: 10, page: 1, language: locale.value },
-      initial?.signal,
-    );
-    if (scope === generation) recent.value = data.items;
+    for (let attempt = 0; attempt < (expectedEntry ? 3 : 1); attempt++) {
+      const data = await library.browse(
+        props.rankingId,
+        { sort: 'ADDED_DESC', size: 10, page: 1, language: locale.value },
+        req.signal,
+      );
+      if (!current()) return false;
+      recent.value = data.items;
+      if (!expectedEntry || data.items.some((item) => item.entry_id === expectedEntry)) return true;
+      if (attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
+        if (!current()) return false;
+      }
+    }
+    if (current()) recentError.value = true;
   } catch (err) {
-    if (scope === generation && !initial?.signal.aborted && !accessLost(err))
-      recentError.value = true;
+    if (current() && !accessLost(err)) recentError.value = true;
   } finally {
-    if (scope === generation) recentLoading.value = false;
+    if (recentRequest === req) {
+      recentRequest = undefined;
+      recentLoading.value = false;
+    }
+  }
+  return false;
+}
+async function refreshRetained(change?: CollectionEntryChange) {
+  if (!authorized.value || !active) return;
+  if (change) {
+    handledAddRevision = change.revision;
+    unresolvedAdd = change;
+  }
+  recentRequest?.abort();
+  recentRequest = undefined;
+  recentLoading.value = false;
+  pollRequest?.abort();
+  pollRequest = undefined;
+  request?.abort();
+  const req = new AbortController();
+  request = req;
+  const scope = generation;
+  const retained = page.value;
+  const query = { ...applied, genres: [...applied.genres], language: locale.value };
+  const current = () => scope === generation && active && request === req && !req.signal.aborted;
+  loading.value = true;
+  error.value = false;
+  updatedNotice.value = false;
+  try {
+    const summary = await catalog.summary(props.rankingId, req.signal);
+    if (!current()) return;
+    if (!summary.capabilities.includes('READ')) {
+      clear();
+      error.value = true;
+      return;
+    }
+    name.value = summary.name;
+    canAdd.value = summary.capabilities.includes('ADD_ENTRY');
+    canCopyRatings.value = !summary.archived && summary.capabilities.includes('RATE_OWN');
+    canManage.value = summary.can_manage_settings === true;
+    quickActionsReady.value = true;
+    const recentConfirmed = await refreshRecent(
+      true,
+      change?.disposition === 'new' ? change.entryId : undefined,
+    );
+    if (!current()) return;
+    const nextCards: LibraryCard[] = [];
+    let nextTotal = total.value;
+    let nextPage = 1;
+    let nextGenres = genreOptions.value;
+    for (let i = 1; i <= retained; i++) {
+      const result = await library.browse(
+        props.rankingId,
+        { ...query, page: i, size: 30 },
+        req.signal,
+      );
+      if (!current()) return;
+      nextCards.push(...result.items);
+      nextTotal = result.total;
+      nextGenres = result.genres;
+      nextPage = i;
+      if (nextCards.length >= nextTotal || !result.items.length) break;
+    }
+    if (!current()) return;
+    cards.value = [...new Map(nextCards.map((item) => [item.entry_id, item])).values()];
+    total.value = nextTotal;
+    genreOptions.value = nextGenres;
+    page.value = nextPage;
+    updatedNotice.value = !recentConfirmed && !!change;
+    if (recentConfirmed && change?.revision === unresolvedAdd?.revision) unresolvedAdd = undefined;
+  } catch (err) {
+    if (current()) {
+      quickActionsReady.value = false;
+      if (!accessLost(err)) {
+        error.value = true;
+        updatedNotice.value = !!change;
+      }
+    }
+  } finally {
+    if (current()) loading.value = false;
   }
 }
+function pendingAdd() {
+  const change = collectionEntryChanges.latest(props.rankingId);
+  return change &&
+    (change.revision !== handledAddRevision || change.revision === unresolvedAdd?.revision)
+    ? change
+    : undefined;
+}
+watch(
+  () => collectionEntryChanges.latest(props.rankingId)?.revision,
+  () => {
+    const change = pendingAdd();
+    if (change && active && authorized.value) void refreshRetained(change);
+  },
+);
 async function load(more = false) {
   if (!authorized.value || !active || (more && (loading.value || !hasMore.value))) return;
   pollRequest?.abort();
@@ -410,53 +533,8 @@ onActivated(async () => {
   if (scrollY) window.scrollTo(0, scrollY);
   if (wasDeactivated && user.user.isLoged) {
     wasDeactivated = false;
-    const scope = generation;
-    try {
-      const summary = await catalog.summary(props.rankingId);
-      if (scope !== generation || !active) return;
-      if (!summary.capabilities.includes('READ')) {
-        clear();
-        error.value = true;
-        return;
-      }
-      name.value = summary.name;
-      canAdd.value = summary.capabilities.includes('ADD_ENTRY');
-      canCopyRatings.value =
-        !summary.archived &&
-        summary.capabilities.includes('READ') &&
-        summary.capabilities.includes('RATE_OWN');
-      canManage.value = summary.can_manage_settings === true;
-      quickActionsReady.value = true;
-      void refreshRecent();
-      // Keep retained pages visible while refreshing them in order.
-      const nextCards: LibraryCard[] = [];
-      const retained = page.value;
-      const previousRequest = request;
-      for (let i = 1; i <= retained; i++) {
-        const result = await library.browse(props.rankingId, {
-          ...applied,
-          page: i,
-          size: 30,
-          language: locale.value,
-        });
-        if (scope !== generation || !active || request !== previousRequest) return;
-        nextCards.push(...result.items);
-        total.value = result.total;
-        genreOptions.value = result.genres;
-        if (nextCards.length >= total.value || result.items.length === 0) {
-          page.value = i;
-          break;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 220));
-      }
-      if (scope === generation && active && request === previousRequest)
-        cards.value = [...new Map(nextCards.map((x) => [x.entry_id, x])).values()];
-    } catch (err) {
-      if (scope === generation && active) {
-        quickActionsReady.value = false;
-        if (!accessLost(err)) error.value = true;
-      }
-    }
+    if (!authorized.value) await init();
+    else await refreshRetained(pendingAdd());
   }
 });
 onBeforeRouteLeave(() => {
@@ -467,6 +545,12 @@ onDeactivated(() => {
   quickActionsReady.value = false;
   pollRequest?.abort();
   pollRequest = undefined;
+  request?.abort();
+  initial?.abort();
+  recentRequest?.abort();
+  recentRequest = undefined;
+  recentLoading.value = false;
+  loading.value = false;
   wasDeactivated = true;
   resetSuggestions();
   suggestionsFocused.value = false;
@@ -568,7 +652,7 @@ watch(locale, () => {
               class="mm-recent-control"
               :aria-label="t('catalog.refreshRecent')"
               :disabled="recentLoading"
-              @click="refreshRecent"
+              @click="refreshRecent()"
             >
               <BaseIcon name="refresh" />
             </button>
@@ -729,7 +813,9 @@ watch(locale, () => {
         </div>
         <div v-if="updatedNotice" class="mm-library-update" role="status">
           <span>{{ t('catalog.collectionChanged') }}</span
-          ><button class="mm-button" @click="search">{{ t('library.refresh') }}</button>
+          ><button class="mm-button" @click="refreshRetained(pendingAdd())">
+            {{ t('library.refresh') }}
+          </button>
         </div>
         <p v-if="error" role="alert" class="mm-error">
           {{ t('rankingDetail.loadError') }}

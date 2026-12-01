@@ -98,3 +98,120 @@ test('original-style collection home has recent, filters, exact detail route, an
   expect(w.findComponent(Fab).exists()).toBe(false);
   w.unmount();
 });
+
+test('confirmed add invalidates in-flight recent and refreshes authoritative active home immediately', async () => {
+  const { useCollectionEntryChanges } =
+    await import('../../src/modules/ranking/composables/useCollectionEntryChanges');
+  mocks.user = reactive({ user: { id: 'owner', isLoged: true, generation: 'session' } });
+  mocks.summary.mockResolvedValue({
+    ranking_id: id,
+    name: 'Cinema',
+    capabilities: ['READ', 'ADD_ENTRY'],
+  });
+  const added = {
+    ...film,
+    entry_id: '44444444-4444-4444-8444-444444444444',
+    english_title: 'New film',
+    portuguese_title: 'Novo filme',
+  };
+  let resolve!: (value: unknown) => void;
+  const oldRecent = new Promise((yes) => (resolve = yes));
+  let confirmed = false;
+  let oldSignal: AbortSignal | undefined;
+  mocks.browse.mockImplementation(async (_id, query, signal) => {
+    if (query.sort === 'ADDED_DESC' && !confirmed) {
+      oldSignal = signal;
+      return oldRecent;
+    }
+    return { items: confirmed ? [added, film] : [film], total: confirmed ? 2 : 1, genres: [] };
+  });
+  const w = mount(Home, {
+    props: { rankingId: id },
+    global: {
+      plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })],
+      stubs: { NuxtLink: { props: ['to'], template: '<a :href="to"><slot/></a>' } },
+    },
+  });
+  await flushPromises();
+  confirmed = true;
+  const changes = useCollectionEntryChanges();
+  changes.record(id, { entryId: added.entry_id, disposition: 'new' });
+  await flushPromises();
+  expect(oldSignal?.aborted).toBe(true);
+  expect(w.get('.mm-recent-strip').text()).toContain('New film');
+  expect(w.get('.mm-poster-grid').text()).toContain('New film');
+  resolve({ items: [film], total: 1, genres: [] });
+  await flushPromises();
+  expect(w.get('.mm-recent-strip').text()).toContain('New film');
+  expect(w.get('.mm-poster-grid').findAllComponents(Card)).toHaveLength(2);
+  w.unmount();
+});
+
+test('scoped add refresh retains applied title, sort and loaded pages without fabricating unmatched main cards', async () => {
+  const { useCollectionEntryChanges } =
+    await import('../../src/modules/ranking/composables/useCollectionEntryChanges');
+  mocks.user = reactive({ user: { id: 'owner', isLoged: true, generation: 'session' } });
+  mocks.summary.mockResolvedValue({
+    ranking_id: id,
+    name: 'Cinema',
+    capabilities: ['READ', 'ADD_ENTRY'],
+  });
+  const second = { ...film, entry_id: '33333333-3333-4333-8333-333333333333' };
+  const added = {
+    ...film,
+    entry_id: '44444444-4444-4444-8444-444444444444',
+    english_title: 'Unmatched',
+    portuguese_title: 'Outro',
+  };
+  let confirmed = false;
+  mocks.browse.mockClear().mockImplementation(async (_id, query) => ({
+    items:
+      query.sort === 'ADDED_DESC'
+        ? confirmed
+          ? [added, film]
+          : [film]
+        : query.page === 2
+          ? [second]
+          : [film],
+    total: 2,
+    genres: [],
+  }));
+  const w = mount(Home, {
+    props: { rankingId: id },
+    global: {
+      plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })],
+      stubs: { NuxtLink: { props: ['to'], template: '<a :href="to"><slot/></a>' } },
+    },
+  });
+  await flushPromises();
+  await w.get('#collection-search').setValue('Film');
+  await w.get('form').trigger('submit');
+  await flushPromises();
+  await w.get('.mm-load-more button').trigger('click');
+  await flushPromises();
+  expect(w.get('.mm-poster-grid').findAllComponents(Card)).toHaveLength(2);
+  const changes = useCollectionEntryChanges();
+  const before = mocks.browse.mock.calls.length;
+  changes.record('55555555-5555-4555-8555-555555555555', {
+    entryId: added.entry_id,
+    disposition: 'new',
+  });
+  await flushPromises();
+  expect(mocks.browse.mock.calls.length).toBe(before);
+  confirmed = true;
+  changes.record(id, { entryId: added.entry_id, disposition: 'new' });
+  await flushPromises();
+  const calls = mocks.browse.mock.calls.slice(before).map((call) => call[1]);
+  expect(calls).toContainEqual(
+    expect.objectContaining({ title: 'Film', sort: 'TITLE_ASC', page: 1 }),
+  );
+  expect(calls).toContainEqual(
+    expect.objectContaining({ title: 'Film', sort: 'TITLE_ASC', page: 2 }),
+  );
+  expect(w.get('.mm-recent-strip').text()).toContain('Unmatched');
+  expect(w.get('.mm-poster-grid').text()).not.toContain('Unmatched');
+  expect(w.get('.mm-poster-grid').findAllComponents(Card)).toHaveLength(2);
+  mocks.user.user.generation = 'new-session';
+  expect(changes.latest(id)).toBeUndefined();
+  w.unmount();
+});
