@@ -485,6 +485,7 @@ async function closeSummary() {
 }
 async function addFromSummary(id: string) {
   const movie = summaryId.value;
+  summaryLists.value?.focusTrigger();
   await addMovieToWatchlist(id, movie);
 }
 async function addMovieToWatchlist(id: string, movieId: number) {

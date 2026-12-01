@@ -1,4 +1,5 @@
 import { mount, flushPromises } from '@vue/test-utils';
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import Popup from '../../src/core/components/BasePopupDisclosure.vue';
 
@@ -28,4 +29,29 @@ test('anchored disclosure is a button with independent keyboard and outside dism
   await flushPromises();
   expect(w.find('.mm-disclosure-popup').exists()).toBe(false);
   w.unmount();
+});
+
+test('selection focus recovery keeps chooser open and Escape dismisses only it', async () => {
+  const w = mount(Popup, {
+    props: { label: 'Add to list' },
+    attachTo: document.body,
+    slots: { default: '<button>Eligible list</button>' },
+  });
+  const trigger = w.get('.mm-popup-disclosure-trigger');
+  await trigger.trigger('keydown', { key: 'ArrowDown' });
+  await flushPromises();
+  expect(document.activeElement?.textContent).toBe('Eligible list');
+  w.vm.focusTrigger();
+  expect(document.activeElement).toBe(trigger.element);
+  expect(trigger.attributes('aria-expanded')).toBe('true');
+  expect(w.find('.mm-disclosure-popup').exists()).toBe(true);
+  await trigger.trigger('keydown', { key: 'Escape' });
+  expect(w.find('.mm-disclosure-popup').exists()).toBe(false);
+  expect(document.activeElement).toBe(trigger.element);
+  w.unmount();
+
+  const discover = readFileSync('src/modules/movie-discover/views/MovieDiscoverView.vue', 'utf8');
+  expect(discover).toMatch(
+    /async function addFromSummary[\s\S]*?summaryLists\.value\?\.focusTrigger\(\);[\s\S]*?await addMovieToWatchlist/,
+  );
 });

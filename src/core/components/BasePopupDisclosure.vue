@@ -57,7 +57,10 @@ onBeforeUnmount(() => {
   generation++;
   document.removeEventListener('pointerdown', outside, true);
 });
-defineExpose({ close });
+function focusTrigger() {
+  if (open.value && trigger.value?.isConnected) trigger.value.focus({ preventScroll: true });
+}
+defineExpose({ close, focusTrigger });
 </script>
 <template>
   <div ref="root" class="mm-popup-disclosure" @focusout="focusOutside">
