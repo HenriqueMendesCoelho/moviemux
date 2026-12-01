@@ -148,4 +148,12 @@ watch(tab, async () => {
   justify-self: start;
   min-height: 36px;
 }
+@media (max-width: 760px) {
+  .mm-auth-card :deep(.mm-form button.mm-link) {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
 </style>

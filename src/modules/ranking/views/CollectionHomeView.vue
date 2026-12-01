@@ -20,6 +20,9 @@ import { useCollectionRealtime } from '../composables/useCollectionRealtime';
 import BaseContainerMain from '~/core/components/BaseContainerMain.vue';
 import BaseIcon from '~/core/components/BaseIcon.vue';
 import BaseToolbarSearch from '~/core/components/BaseToolbarSearch.vue';
+import FilmCardDensityToggle from '~/core/components/FilmCardDensityToggle.vue';
+import { useFilmCardDensity } from '~/core/composables/useFilmCardDensity';
+import '~/core/ui/film-card-density.css';
 import BaseSelect from '~/core/components/BaseSelect.vue';
 import BaseMultiSelect from '~/core/components/BaseMultiSelect.vue';
 import '~/core/ui/filter-toolbar.css';
@@ -133,7 +136,7 @@ const total = ref(0),
 const title = ref(''),
   selectedGenres = ref<number[]>([]),
   sort = ref<CollectionOrder>('TITLE_ASC');
-const density = ref<'comfortable' | 'compact'>('comfortable');
+const density = useFilmCardDensity(() => props.rankingId);
 function viewPreferenceKey() {
   return 'moviemux:collection-view:' + user.user.id + ':' + props.rankingId;
 }
@@ -143,7 +146,6 @@ function restoreViewPreferences() {
     const value = JSON.parse(localStorage.getItem(viewPreferenceKey()) || 'null');
     if (value && sortOptions.value.some((option) => option.value === value.sort))
       sort.value = value.sort;
-    density.value = value?.density === 'compact' ? 'compact' : 'comfortable';
   } catch {
     /* optional local display preference */
   }
@@ -153,7 +155,10 @@ function saveViewPreferences() {
   try {
     localStorage.setItem(
       viewPreferenceKey(),
-      JSON.stringify({ sort: sort.value, density: density.value }),
+      JSON.stringify({
+        ...JSON.parse(localStorage.getItem(viewPreferenceKey()) || '{}'),
+        sort: sort.value,
+      }),
     );
   } catch {
     /* optional */
@@ -649,7 +654,7 @@ watch(
   },
   { flush: 'sync' },
 );
-watch([sort, density], saveViewPreferences);
+watch(sort, saveViewPreferences);
 watch(locale, () => {
   if (authorized.value && active) {
     void search();
@@ -774,23 +779,7 @@ watch(locale, () => {
               {{ t('catalog.allMovies') }} <small>{{ n(total) }}</small>
             </h2>
           </div>
-          <button
-            class="mm-button mm-density-toggle"
-            :aria-label="
-              t(density === 'compact' ? 'catalog.comfortableView' : 'catalog.compactView')
-            "
-            :title="t(density === 'compact' ? 'catalog.comfortableView' : 'catalog.compactView')"
-            :aria-pressed="density === 'compact'"
-            @click="density = density === 'compact' ? 'comfortable' : 'compact'"
-          >
-            <BaseIcon class="mm-density-icon" name="grid" />
-            <span class="mm-action-full">{{
-              t(density === 'compact' ? 'catalog.comfortableView' : 'catalog.compactView')
-            }}</span>
-            <span class="mm-action-short">{{
-              t(density === 'compact' ? 'catalog.comfortableViewShort' : 'catalog.compactViewShort')
-            }}</span>
-          </button>
+          <FilmCardDensityToggle v-model="density" />
         </header>
         <form
           class="mm-filter-bar mm-browse-toolbar mm-browse-toolbar-home"
@@ -901,7 +890,7 @@ watch(locale, () => {
           <button class="mm-button" @click="search">{{ t('catalog.retry') }}</button>
         </p>
         <div
-          class="mm-poster-grid"
+          class="mm-poster-grid mm-film-grid"
           :class="{ 'mm-compact': density === 'compact' }"
           :aria-busy="loading"
         >
@@ -965,8 +954,7 @@ watch(locale, () => {
   gap: 8px;
   flex-wrap: wrap;
 }
-.mm-action-short,
-.mm-density-icon {
+.mm-action-short {
   display: none;
 }
 .mm-home-add {
@@ -1044,15 +1032,6 @@ watch(locale, () => {
   text-decoration: underline;
   cursor: pointer;
 }
-.mm-poster-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 28px 20px;
-}
-.mm-poster-grid.mm-compact {
-  grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
-  gap: 20px 14px;
-}
 .mm-poster-skeleton {
   aspect-ratio: 2/3;
   border-radius: 14px;
@@ -1119,7 +1098,6 @@ watch(locale, () => {
   }
 }
 @media (max-width: 600px) {
-  .mm-poster-grid,
   .mm-recent-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px 12px;
@@ -1137,10 +1115,6 @@ watch(locale, () => {
   }
   .mm-recent-strip:not(.mm-recent-expanded) > * {
     scroll-snap-align: start;
-  }
-  .mm-poster-grid.mm-compact {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px 8px;
   }
   .mm-collection-heading h1 {
     width: 100%;
@@ -1161,16 +1135,14 @@ watch(locale, () => {
     justify-content: center;
     gap: 4px;
   }
-  .mm-collection-actions .mm-button :deep(svg),
-  .mm-density-toggle :deep(svg) {
+  .mm-collection-actions .mm-button :deep(svg) {
     height: 16px;
     width: 16px;
   }
   .mm-action-full {
     display: none;
   }
-  .mm-action-short,
-  .mm-density-icon {
+  .mm-action-short {
     display: inline;
   }
   .mm-section-header {
@@ -1181,24 +1153,6 @@ watch(locale, () => {
   }
   .mm-section-header h2 {
     font-size: clamp(1.05rem, 5.5vw, 1.4rem);
-  }
-  .mm-density-toggle {
-    flex: none;
-    min-height: 44px;
-    gap: 6px;
-    padding: 6px 10px;
-    font-size: 0.82rem;
-    white-space: nowrap;
-  }
-}
-@media (max-width: 360px) {
-  .mm-density-toggle {
-    width: 44px;
-    padding: 0;
-    justify-content: center;
-  }
-  .mm-density-toggle .mm-action-short {
-    display: none;
   }
 }
 </style>

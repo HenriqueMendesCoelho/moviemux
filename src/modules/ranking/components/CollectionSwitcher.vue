@@ -137,6 +137,12 @@ onBeforeUnmount(clear);
   cursor: pointer;
   overflow-wrap: anywhere;
 }
+@media (max-width: 760px) {
+  .mm-switcher {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
 .mm-switcher:focus-visible {
   outline: var(--mm-focus-width) solid var(--mm-focus-ring);
   outline-offset: var(--mm-focus-offset);

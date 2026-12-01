@@ -193,6 +193,10 @@ async function logout() {
   margin-bottom: 12px;
 }
 @media (max-width: 760px) {
+  .mm-sidebar-bottom > .mm-text-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
   .mm-sidebar {
     visibility: hidden;
   }
