@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { isTvEnabled } from '~/core/tv-availability';
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
 import BaseModal from '~/core/components/BaseModal.vue';
@@ -23,8 +24,13 @@ const props = defineProps<{
 const { t } = useI18n();
 const user = useUserStore();
 const title = computed(() => recommendationTitle(props.title));
+const tvEnabled = isTvEnabled(useRuntimeConfig().public.tvEnabled);
 const allowed = computed(
-  () => user.user.isLoged && isRecommendationTmdbId(props.tmdbId) && Boolean(title.value),
+  () =>
+    user.user.isLoged &&
+    isRecommendationTmdbId(props.tmdbId) &&
+    Boolean(title.value) &&
+    (props.mediaType === 'MOVIE' || tvEnabled),
 );
 const open = ref(false),
   loading = ref(false),

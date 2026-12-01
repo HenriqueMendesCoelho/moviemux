@@ -4,7 +4,10 @@ const kit = vi.hoisted(() => ({
   session: vi.fn(),
   revoke: vi.fn(),
   setStatus: vi.fn(),
-  config: { apiUpstream: 'http://127.0.0.1:18081/api/monolith' },
+  config: {
+    apiUpstream: 'http://127.0.0.1:18081/api/monolith',
+    public: { tvEnabled: false as unknown },
+  },
 }));
 vi.mock('nuxt/server', () => ({
   defineEventHandler: (handler: unknown) => handler,
@@ -103,6 +106,7 @@ function reply(body: unknown, status = 200) {
 }
 beforeEach(() => {
   fetcher.mockReset();
+  kit.config.public.tvEnabled = false;
   kit.session.mockReset();
   kit.session.mockResolvedValue({
     user: { roles: ['USER'], generation: 'g', expiresAt: 1000 },
@@ -443,4 +447,51 @@ describe('shared recommendation contract', () => {
       limit: 20,
     });
   });
+});
+
+test('TV sends are denied before upstream when off; historical TV records remain readable and markable', async () => {
+  for (const value of [undefined, false, 'false', 'yes', 1]) {
+    kit.config.public.tvEnabled = value;
+    const result = request(
+      '/recommendations',
+      'POST',
+      JSON.stringify({ ...draft, media_type: 'TV' }),
+      jsonHeaders,
+    );
+    await expect(result.promise).rejects.toMatchObject({
+      status: 503,
+      data: { code: 'recommendation.tv_disabled' },
+    });
+    expect(result.responseHeaders.get('cache-control')).toBe('no-store, private');
+  }
+  expect(fetcher).not.toHaveBeenCalled();
+  reply({ items: [{ ...item, media_type: 'TV' }], next_cursor: null });
+  await expect(request('/recommendations?direction=INCOMING').promise).resolves.toEqual({
+    items: [{ ...item, media_type: 'TV' }],
+    next_cursor: null,
+  });
+  fetcher.mockResolvedValueOnce(new Response(null, { status: 204 }));
+  await expect(request('/recommendations/' + id + '/read', 'POST').promise).resolves.toBeNull();
+  reply({
+    ...item,
+    media_type: 'TV',
+    unread: false,
+    response: 'Confirmed relationship',
+    responded_at: item.created_at,
+  });
+  await expect(
+    request(
+      '/recommendations/' + id + '/respond',
+      'POST',
+      '{"response":"Confirmed relationship"}',
+      jsonHeaders,
+    ).promise,
+  ).resolves.toMatchObject({ media_type: 'TV', response: 'Confirmed relationship' });
+  reply({ ...item, media_type: 'TV', unread: false, direction: 'OUTGOING' }, 201);
+  kit.config.public.tvEnabled = true;
+  await expect(
+    request('/recommendations', 'POST', JSON.stringify({ ...draft, media_type: 'TV' }), jsonHeaders)
+      .promise,
+  ).resolves.toMatchObject({ media_type: 'TV', direction: 'OUTGOING' });
+  expect(fetcher).toHaveBeenCalledTimes(4);
 });

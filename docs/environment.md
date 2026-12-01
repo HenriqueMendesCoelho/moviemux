@@ -23,6 +23,7 @@ As URLs internas não precisam ser públicas. Só o Nuxt precisa receber o naveg
 | `NUXT_PUBLIC_TURNSTILE_SITE_KEY`          | `0x4AAAAAAFwyH9xyrHzMmwps`                    | Pública; já vem definida. Use apenas a sitekey correspondente ao secret do widget. Chaves oficiais de teste são recusadas em configuração não loopback. |
 | `NUXT_PUBLIC_TMDB_IMAGE_BASE`             | `https://image.tmdb.org/t/p`                  | CDN pública **sem tamanho** (`w500`, `original` etc.). O frontend escolhe tamanhos responsivos. Não é uma chave da API TMDB.                            |
 | `NUXT_PUBLIC_RANKING_TMDB_PICKER_ENABLED` | `false`                                       | Exibe a busca e inclusão do TMDB no ranking quando a sessão tem `READ` e `ADD_ENTRY`. Não autoriza operações na API.                                    |
+| `NUXT_PUBLIC_TV_ENABLED`                  | `false`                                       | Habilita TV somente por configuração explícita. Mantenha desligado até validar o backend e os endpoints de TV no KIT. |
 | `NODE_ENV`                                | `production` no Docker/build de produção      | O Docker já define. Não rode o artefato de produção como desenvolvimento para contornar guardas.                                                        |
 | `NITRO_PORT`                              | `3000`                                        | Porta de escuta do Nuxt. Tem prioridade sobre `PORT`; o Docker já define `PORT=3000`.                                                                   |
 | `NITRO_HOST`                              | Depende do runtime; Docker usa `HOST=0.0.0.0` | Defina `0.0.0.0` em container, `127.0.0.1` em testes locais. Tem prioridade sobre `HOST`.                                                               |
@@ -82,3 +83,13 @@ O seletor do frontend fica desligado por padrão. A habilitação é da instala�
 ## Cópia da própria nota entre coleções
 
 A interface vem desligada (`NUXT_PUBLIC_RANKING_RATING_COPY_ENABLED=false`). Em testes descartáveis, ligue-a apenas com backend compatível e a configuração de prévia e aplicação habilitada separadamente no backend. A flag da interface não autoriza a cópia. Nunca persista o token de prévia, nem ative a aplicação apenas para disponibilizar a tela em produção.
+
+
+## Disponibilidade de séries
+
+TV permanece desativado por padrão no frontend (`NUXT_PUBLIC_TV_ENABLED=false`) e backend
+(`TV_ENABLED=false`). Navegação, páginas e BFF de TV ficam indisponíveis, e não se envia nova
+recomendação de série. Recomendações históricas permanecem visíveis somente aos participantes,
+com leitura e resposta sujeita à autorização do backend. Filmes continuam disponíveis.
+Não ative em produção até validar os endpoints de catálogo TV, temporadas e episódios no KIT,
+as versões compatíveis e ambas as flags em ambiente isolado. Não há sondagem automática.

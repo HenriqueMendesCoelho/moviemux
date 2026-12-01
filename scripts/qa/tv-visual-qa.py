@@ -10,7 +10,7 @@ ORIGIN='http://127.0.0.1:3140'
 API='http://127.0.0.1:3141'
 C='11111111-1111-4111-8111-111111111111'
 E='22222222-2222-4222-8222-222222222222'
-env={**os.environ,'HOST':'127.0.0.1','PORT':'3140','QA_API_PORT':'3141','NUXT_API_UPSTREAM':API,'NUXT_SOCKET_UPSTREAM':'','NUXT_TRUSTED_ORIGINS':ORIGIN,'NUXT_PUBLIC_TURNSTILE_ENABLED':'false','NUXT_APP_SECRET':secrets.token_urlsafe(48),'NUXT_SESSION_COOKIE_SECURE':'false','NODE_ENV':'production'}
+env={**os.environ,'HOST':'127.0.0.1','PORT':'3140','QA_API_PORT':'3141','NUXT_API_UPSTREAM':API,'NUXT_SOCKET_UPSTREAM':'','NUXT_TRUSTED_ORIGINS':ORIGIN,'NUXT_PUBLIC_TURNSTILE_ENABLED':'false','NUXT_PUBLIC_TV_ENABLED':'true','NUXT_APP_SECRET':secrets.token_urlsafe(48),'NUXT_SESSION_COOKIE_SECURE':'false','NODE_ENV':'production'}
 logs=[open(OUT/'fixture.log','w'),open(OUT/'app.log','w')]
 processes=[subprocess.Popen(['node','scripts/qa/tv-mock-api.mjs'],cwd=ROOT,env=env,stdout=logs[0],stderr=subprocess.STDOUT),subprocess.Popen(['node','.output/server/index.mjs'],cwd=ROOT,env=env,stdout=logs[1],stderr=subprocess.STDOUT)]
 results=[]

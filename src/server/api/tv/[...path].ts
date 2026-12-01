@@ -1,4 +1,5 @@
-import { defineEventHandler, createError, setResponseStatus } from 'nuxt/server';
+import { defineEventHandler, createError, setResponseStatus, useRuntimeConfig } from 'nuxt/server';
+import { isTvEnabled } from '../../../core/tv-availability';
 import type { H3Event } from 'h3';
 import { readActiveSession } from '../../utils/session';
 import { boundedBody } from '../../utils/body';
@@ -6,6 +7,8 @@ import { upstreamRequest } from '../../utils/upstream';
 import { tvOperation, tvQuery, tvBody, tvResponse } from '../../utils/tv-contract';
 
 export default defineEventHandler(async (event) => {
+  if (!isTvEnabled(useRuntimeConfig().public.tvEnabled))
+    throw createError({ status: 404, message: 'API route not available' });
   const path = event.url.pathname.slice(4);
   const operation = tvOperation(path, event.req.method);
   if (!operation) throw createError({ status: 404, message: 'API route not available' });

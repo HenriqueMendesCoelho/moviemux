@@ -1,4 +1,5 @@
-import { beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { useRuntimeConfig } from './nuxt-stubs';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { useUserStore } from '../../src/core/stores/UserStore';
@@ -25,10 +26,11 @@ beforeEach(() => {
   mock.recipients.mockReset().mockResolvedValue({ items: [peer], next_cursor: null });
   mock.send.mockReset().mockResolvedValue({});
 });
-function component() {
+afterEach(() => vi.stubGlobal('useRuntimeConfig', useRuntimeConfig));
+function component(mediaType: 'MOVIE' | 'TV' = 'MOVIE') {
   return mount(RecommendMediaButton, {
     props: {
-      mediaType: 'MOVIE',
+      mediaType,
       tmdbId: 123,
       title: 'Synthetic Movie',
       poster: 'https://image.tmdb.org/t/p/w342/cover.jpg',
@@ -110,3 +112,33 @@ test('signed-out and stale generation do not show peer identities', async () => 
   expect(w.find('.mm-recommend-media').exists()).toBe(false);
   w.unmount();
 });
+
+test.each([undefined, false, 'false', 'yes', 1])(
+  'TV compose stays unavailable for %s while movie compose remains visible',
+  (tvEnabled) => {
+    vi.stubGlobal('useRuntimeConfig', () => ({ public: { tvEnabled } }));
+    const series = component('TV');
+    const movie = component('MOVIE');
+    expect(series.find('.mm-recommend-media').exists()).toBe(false);
+    expect(movie.find('.mm-recommend-media').exists()).toBe(true);
+    expect(mock.recipients).not.toHaveBeenCalled();
+    expect(mock.send).not.toHaveBeenCalled();
+    series.unmount();
+    movie.unmount();
+  },
+);
+test.each([true, 'true'])(
+  'explicit TV flag allows normal authorized compose for %s',
+  async (tvEnabled) => {
+    vi.stubGlobal('useRuntimeConfig', () => ({ public: { tvEnabled } }));
+    const series = component('TV');
+    await series.get('.mm-recommend-media').trigger('click');
+    await flushPromises();
+    expect(mock.recipients).toHaveBeenCalledOnce();
+    await series.get('input[type=radio]').setValue();
+    await series.get('form').trigger('submit.prevent');
+    await flushPromises();
+    expect(mock.send).toHaveBeenCalledWith(expect.objectContaining({ media_type: 'TV' }));
+    series.unmount();
+  },
+);

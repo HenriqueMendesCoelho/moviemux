@@ -1,4 +1,5 @@
-import { createError, defineEventHandler, setResponseStatus } from 'nuxt/server';
+import { createError, defineEventHandler, setResponseStatus, useRuntimeConfig } from 'nuxt/server';
+import { isTvEnabled } from '../../core/tv-availability';
 import type { H3Event } from 'h3';
 import { boundedBody } from './body';
 import { isActiveSession, readActiveSession } from './session';
@@ -53,6 +54,17 @@ export default defineEventHandler(async (event) => {
     raw,
     event.req.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase(),
   );
+  if (
+    operation.kind === 'send' &&
+    body &&
+    !isTvEnabled(useRuntimeConfig().public.tvEnabled) &&
+    JSON.parse(body).media_type === 'TV'
+  )
+    throw createError({
+      status: 503,
+      message: 'TV unavailable',
+      data: { code: 'recommendation.tv_disabled' },
+    });
   try {
     const result = await recommendationUpstream(
       path,

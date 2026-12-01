@@ -8,6 +8,8 @@ OUT=ROOT/'qa-artifacts'/'recommendations'; OUT.mkdir(parents=True,exist_ok=True)
 ORIGIN='http://127.0.0.1:3180'; API='http://127.0.0.1:3181'; SOCKET='http://127.0.0.1:3182'
 RANK='11111111-1111-4111-8111-111111111111'; FILM=f'/movies/collections/{RANK}/films/00000000-0000-4000-8000-000000000100'
 env={**os.environ,'HOST':'127.0.0.1','PORT':'3180','QA_API_PORT':'3181','QA_MOVIE_COUNT':'14','QA_RECOMMENDATIONS':'true','NUXT_API_UPSTREAM':API,'NUXT_SOCKET_UPSTREAM':SOCKET,'NUXT_TRUSTED_ORIGINS':ORIGIN,'NUXT_PUBLIC_TURNSTILE_ENABLED':'false','NUXT_PUBLIC_TMDB_IMAGE_BASE':API+'/t/p','NUXT_APP_SECRET':secrets.token_urlsafe(48),'NUXT_SESSION_COOKIE_SECURE':'false','NODE_ENV':'production'}
+# Exercise the actual default, not just an explicit false override.
+env.pop('NUXT_PUBLIC_TV_ENABLED',None)
 logs=[open(OUT/f'{x}.log','w') for x in ('api','socket','app')]
 processes=[subprocess.Popen(['node',file],cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT) for file,log in zip(('scripts/qa/collections-mock-api.ts','scripts/qa/realtime-socket-fixture.mjs','.output/server/index.mjs'),logs)]
 results=[]; errors=[]; failed_http=[]; stage='startup'
@@ -49,6 +51,8 @@ try:
                     login=ctx.request.post(ORIGIN+'/api/login',headers={'Origin':ORIGIN,'Content-Type':'application/json'},data={'email':'demo@moviemux.test','password':'fictional-test-only'}); assert login.ok
                     page=ctx.new_page();page.set_default_timeout(15000)
                     page.on('pageerror',lambda e:errors.append(str(e)))
+                    tv_browser_requests=[]
+                    page.on('request',lambda r:tv_browser_requests.append(urlparse(r.url).path) if urlparse(r.url).path.startswith('/api/tv/') else None)
                     def observe(response):
                         u=urlparse(response.url)
                         if f'{u.scheme}://{u.netloc}'==ORIGIN and u.path.startswith('/api/recommendations') and response.status>=400:
@@ -57,6 +61,14 @@ try:
                     stage='inbox'
                     page.goto(ORIGIN+'/recommendations',wait_until='domcontentloaded');hydrate(page)
                     inbox=page.locator('.mm-recommendation-inbox'); expect(inbox).to_be_visible()
+                    expect(page.locator('a[href^="/tv"]')).to_have_count(0)
+                    if locale=='pt-BR' and theme=='dark' and width==320:
+                        stage='tv-disabled-direct'
+                        for path in ('/tv/collections','/tv/collections/'+RANK,'/tv/collections/'+RANK+'/00000000-0000-4000-8000-000000000100','/api/tv/collections','/api/tv/catalog/search?query=QA'):
+                            denied=ctx.request.get(ORIGIN+path,max_redirects=0);assert denied.status==404,(path,denied.status)
+                        denied=ctx.request.post(ORIGIN+'/api/recommendations',headers={'Origin':ORIGIN,'Content-Type':'application/json','X-CSRF-Token':login.json()['csrfToken']},data={'recipient_id':'73000000-0000-4000-8000-000000000002','media_type':'TV','tmdb_id':123,'title':'Series QA','poster_path':None,'message':None})
+                        assert denied.status==503 and denied.json().get('data',{}).get('code')=='recommendation.tv_disabled',denied.status
+                    stage='inbox'
                     card=inbox.locator('.mm-recommendation-card');expect(card).to_have_count(1)
                     expect(card).to_contain_text('Marina QA');expect(card).to_contain_text('Entre estrelas')
                     expect(card.locator('.mm-identity-badge-art')).to_have_count(2)
@@ -123,6 +135,25 @@ try:
                     expect(page.locator('dialog.mm-summary-dialog')).to_be_visible();expect(dialog.get_by_text('Marina QA',exact=False)).to_be_visible()
                     shot(page,locale,theme,width,'compose-discover',dialog)
                     page.keyboard.press('Escape');expect(dialog).not_to_be_visible();expect(page.locator('dialog.mm-summary-dialog')).to_be_visible();expect(button).to_be_focused()
+                    stage='tv-disabled-history'
+                    assert ctx.request.post(API+'/qa/recommendations/seed-tv-history').status==204
+                    page.goto(ORIGIN+'/recommendations',wait_until='domcontentloaded');hydrate(page)
+                    historical=page.locator('.mm-recommendation-card');expect(historical).to_have_count(1)
+                    expect(historical).to_contain_text('Série de arquivo QA')
+                    expect(historical.locator('a[href="https://www.themoviedb.org/tv/123"]')).to_be_visible()
+                    expect(historical.locator('.mm-recommendation-media-actions button')).to_have_count(0)
+                    with page.expect_response(lambda r:r.url.endswith('/read') and r.request.method=='POST') as read:
+                        historical.locator('.mm-recommendation-mark-read').click()
+                    assert read.value.status==204
+                    historical.locator('.mm-recommendation-reply-button').click()
+                    form=historical.locator('.mm-recommendation-reply');form.locator('textarea').fill('Histórico preservado.')
+                    with page.expect_response(lambda r:r.url.endswith('/respond') and r.request.method=='POST') as reply:
+                        form.locator('button[type=submit]').click()
+                    assert reply.value.status==200
+                    expect(historical.locator('.mm-recommendation-response')).to_contain_text('Histórico preservado.')
+                    shot(page,locale,theme,width,'tv-disabled-history',page.locator('.mm-recommendation-inbox'))
+                    assert not tv_browser_requests,tv_browser_requests
+                    assert ctx.request.get(API+'/qa/recommendations/tv-metrics').json()=={'tvRequests':0,'tvSends':0}
                     ctx.close()
         browser.close()
     assert not errors,errors

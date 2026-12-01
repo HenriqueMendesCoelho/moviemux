@@ -18,32 +18,38 @@ test.each([
   'retains shared links and locales in %s, retired links only when off',
   (locale, messages, labels) => {
     for (const active of [false, true]) {
-      vi.stubGlobal('useRuntimeConfig', () => ({ public: { legacyFilmHandoffEnabled: active } }));
-      for (const admin of [false, true]) {
-        auth.isAdmin = admin;
-        const wrapper = mount(BoardLinks, {
-          global: {
-            plugins: [createI18n({ legacy: false, locale, messages: { [locale]: messages } })],
-            stubs: {
-              NuxtLink: { props: ['to'], template: '<a :data-route="to.name"><slot /></a>' },
+      for (const tvEnabled of [undefined, false, true]) {
+        vi.stubGlobal('useRuntimeConfig', () => ({
+          public: { legacyFilmHandoffEnabled: active, tvEnabled },
+        }));
+        for (const admin of [false, true]) {
+          auth.isAdmin = admin;
+          const wrapper = mount(BoardLinks, {
+            global: {
+              plugins: [createI18n({ legacy: false, locale, messages: { [locale]: messages } })],
+              stubs: {
+                NuxtLink: { props: ['to'], template: '<a :data-route="to.name"><slot /></a>' },
+              },
             },
-          },
-        });
-        const names = wrapper.findAll('a').map((node) => node.attributes('data-route'));
-        expect(names).toEqual([
-          'tv-collections',
-          'collection-start',
-          ...(!active ? ['home'] : []),
-          'movie-discover',
-          'movie-watchlist-list',
-          'recommendations',
-          ...(!active ? ['movie-charts', 'add'] : ['collection-statistics-start']),
-          ...(admin ? ['adm'] : []),
-        ]);
-        expect(wrapper.get('[data-route="collection-start"]').text()).toBe(labels[0]);
-        expect(wrapper.get('[data-route="movie-discover"]').text()).toBe(labels[1]);
-        expect(wrapper.get('[data-route="tv-collections"]').text()).toBe(labels[2]);
-        wrapper.unmount();
+          });
+          const names = wrapper.findAll('a').map((node) => node.attributes('data-route'));
+          expect(names).toEqual([
+            ...(tvEnabled ? ['tv-collections'] : []),
+            'collection-start',
+            ...(!active ? ['home'] : []),
+            'movie-discover',
+            'movie-watchlist-list',
+            'recommendations',
+            ...(!active ? ['movie-charts', 'add'] : ['collection-statistics-start']),
+            ...(admin ? ['adm'] : []),
+          ]);
+          expect(wrapper.get('[data-route="collection-start"]').text()).toBe(labels[0]);
+          expect(wrapper.get('[data-route="movie-discover"]').text()).toBe(labels[1]);
+          if (tvEnabled)
+            expect(wrapper.get('[data-route="tv-collections"]').text()).toBe(labels[2]);
+          else expect(wrapper.find('[data-route="tv-collections"]').exists()).toBe(false);
+          wrapper.unmount();
+        }
       }
     }
   },

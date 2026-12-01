@@ -50,6 +50,8 @@ const seededRec = (): FixtureRecommendation => ({
   responded_at: null,
 });
 let recommendations: FixtureRecommendation[] = [seededRec()];
+let qaTvUpstreamRequests = 0,
+  qaTvSendAttempts = 0;
 
 const qaCelebration = process.env.QA_BADGE_CELEBRATION === 'true';
 let qaAcknowledgedLevel: number | null = null;
@@ -347,6 +349,7 @@ const server = createServer(async (req, res) => {
   }
   const url = new URL(req.url || '/', origin);
   const path = url.pathname;
+  if (qaRecommendations && (path === '/tv' || path.startsWith('/tv/'))) qaTvUpstreamRequests++;
   if (
     realtimeFixtures &&
     req.method === 'GET' &&
@@ -423,8 +426,34 @@ const server = createServer(async (req, res) => {
   }
   if (path === '/qa/recommendations/reset' && qaRecommendations && req.method === 'POST') {
     recommendations = [seededRec()];
+    qaTvUpstreamRequests = qaTvSendAttempts = 0;
     for (const list of lists)
       list.movies_wishlists = list.movies_wishlists.filter((item) => item.tmdb_id !== 104);
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+  if (qaRecommendations && path === '/qa/recommendations/tv-metrics' && req.method === 'GET') {
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ tvRequests: qaTvUpstreamRequests, tvSends: qaTvSendAttempts }));
+    return;
+  }
+  if (
+    qaRecommendations &&
+    path === '/qa/recommendations/seed-tv-history' &&
+    req.method === 'POST'
+  ) {
+    recommendations = [
+      {
+        ...seededRec(),
+        recommendation_id: recId(3),
+        media_type: 'TV',
+        tmdb_id: 123,
+        title: 'Série de arquivo QA',
+        poster_path: null,
+        message: 'Recomendação histórica.',
+      },
+    ];
     res.writeHead(204);
     res.end();
     return;
@@ -449,6 +478,7 @@ const server = createServer(async (req, res) => {
         next_cursor: null,
       });
     if (path === '/recommendations' && req.method === 'POST') {
+      if (body.media_type === 'TV') qaTvSendAttempts++;
       if (body.recipient_id !== recId(2)) return send(404, {});
       const item: FixtureRecommendation = {
         recommendation_id: recId(recommendations.length + 10),

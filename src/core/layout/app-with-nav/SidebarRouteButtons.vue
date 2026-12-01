@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 import { computed } from 'vue';
+import { isTvEnabled } from '~/core/tv-availability';
 import { useRecommendationUnread } from '~/modules/recommendations/unread';
 import { rankingIdPattern } from '~/modules/ranking/services/RankingService';
 const { t } = useI18n();
@@ -12,6 +13,7 @@ const user = useUserStore();
 const { count: recommendationCount } = useRecommendationUnread();
 const route = useRoute();
 const legacyBoardAvailable = useLegacyBoardAvailable();
+const tvEnabled = isTvEnabled(useRuntimeConfig().public.tvEnabled);
 const statisticsDestination = computed(() => {
   const collection = route.path?.split('/')[3] || '';
   if (rankingIdPattern.test(collection) && route.path?.startsWith('/movies/collections/'))
@@ -61,6 +63,7 @@ const links = [
   },
 ].filter(
   (link) =>
+    (tvEnabled || link.name !== 'tv-collections') &&
     (legacyBoardAvailable || !isLegacyBoardPage(link.name)) &&
     (!legacyBoardAvailable || link.name !== 'collection-statistics-start'),
 );
