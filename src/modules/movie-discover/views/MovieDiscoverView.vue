@@ -125,9 +125,10 @@
       <MovieDiscoverCardImage
         v-for="movie in movies"
         :key="movie.id"
-        v-model="watchlists"
+        :model-value="watchlists"
         :movie="movie"
         :adding="adding"
+        :pending-membership="watchlistStore.pendingMembership"
         @add-to-watchlist="addMovieToWatchlist($event.id, $event.movieId)"
         @call-tmdb="relatedMovies($event, movie.id)"
         @copy-url="copyMovie"
@@ -165,6 +166,7 @@
             :watchlists="watchlists"
             :movie="summaryId"
             :disabled="adding"
+            :pending-membership="watchlistStore.pendingMembership"
             @add-movie="addFromSummary" /></BasePopupDisclosure></template
     ></BaseDialogFormMovieSummary>
   </BaseContainerMain>
@@ -175,7 +177,6 @@ const { t, te } = useI18n();
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { MovieResultResponseTmdb } from 'src/core/types/movie/MovieType';
-import type { WatchlistType } from 'src/core/types/movie-watchlist/WatchlistType';
 import 'src/core/ui/filter-toolbar.css';
 import BaseSelect from 'src/core/components/BaseSelect.vue';
 import BaseToolbarSearch from '~/core/components/BaseToolbarSearch.vue';
@@ -190,7 +191,7 @@ import { useMovieRequests } from 'src/modules/movie/composables/useMovieRequests
 import { useInfinitePaging } from 'src/modules/movie/composables/useInfinitePaging';
 import { useStyleStore } from 'src/core/stores/StyleStore';
 import { useUserStore } from 'src/core/stores/UserStore';
-import MovieWatchlistService from 'src/modules/movie-watchlist/services/MovieWatchlistService';
+import { useMovieWatchlistStore } from 'src/modules/movie-watchlist/stores/MovieWatchlistStore';
 import KitService from 'src/core/services/KitService';
 import MovieService from 'src/modules/movie/services/MovieService';
 import { showError, showSuccess } from 'src/core/utils/NotificationUtils';
@@ -217,8 +218,13 @@ const movies = ref<MovieResultResponseTmdb['results']>([]),
   suggestions = ref<MovieResultResponseTmdb['results']>([]);
 const suggestionsOpen = ref(false),
   selectedSuggestion = ref(-1);
-const watchlists = ref<WatchlistType[]>([]),
-  page = ref(0),
+const watchlistStore = useMovieWatchlistStore();
+const watchlists = computed(() =>
+  user.user.isLoged
+    ? watchlistStore.watchlists.filter((list) => list.user.id === user.user.id)
+    : [],
+);
+const page = ref(0),
   lastPage = ref(0),
   loading = ref(false),
   error = ref('');
@@ -299,7 +305,7 @@ watch(
     clearTimeout(debounce);
     movies.value = [];
     suggestions.value = [];
-    watchlists.value = [];
+    watchlistStore.syncScope();
     loading.value = false;
     adding.value = false;
     page.value = 0;
@@ -318,13 +324,7 @@ async function initialize() {
   await Promise.all([loadMovies(false), loadWatchlists(), loadGenres()]);
 }
 async function loadWatchlists() {
-  const current = requests.begin('watchlists');
-  try {
-    const result = await MovieWatchlistService.listWatchlists();
-    if (current()) watchlists.value = result;
-  } catch {
-    if (current()) showError(() => t('catalog.listsFailed'));
-  }
+  await watchlistStore.getWatchlists();
 }
 async function loadGenres() {
   const current = requests.begin('genres');
@@ -476,13 +476,13 @@ async function closeSummary() {
 }
 async function addFromSummary(id: string) {
   const movie = summaryId.value;
-  summaryLists.value?.close?.(true);
   await addMovieToWatchlist(id, movie);
 }
 async function addMovieToWatchlist(id: string, movieId: number) {
   const list = watchlists.value.find((list) => list.id === id);
   if (
     adding.value ||
+    watchlistStore.pendingMembership[id] ||
     !user.user.isLoged ||
     !list ||
     list.user.id !== user.user.id ||
@@ -493,9 +493,8 @@ async function addMovieToWatchlist(id: string, movieId: number) {
   const current = requests.begin('watchlist-mutation');
   adding.value = true;
   try {
-    const result = await MovieWatchlistService.addMovieToWatchlist(id, movieId);
-    if (!current()) return;
-    watchlists.value = watchlists.value.map((list) => (list.id === id ? result : list));
+    const confirmed = await watchlistStore.addMovie(id, movieId);
+    if (!current() || !confirmed) return;
     showSuccess(() => t('catalog.addedToList'));
   } catch {
     if (current()) showError(() => t('catalog.addFailed'));

@@ -259,6 +259,9 @@ const lists = [
     user: { id: user.id, name: user.name },
   },
 ];
+const watchlistFeedbackFixture = process.env.QA_WATCHLIST_FEEDBACK === 'true';
+let watchlistFeedbackWrites = 0;
+const watchlistFeedbackInitial = structuredClone(lists[0]!);
 let invites = [{ code: 'MOVIEMUX-DEMO' }];
 const token = (actor = user) =>
   `${Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url')}.${Buffer.from(JSON.stringify({ sub: actor.email, id: actor.id, name: actor.name, aud: ['https://www.moviemux.com/api'], roles: actor.roles, exp: Math.floor(Date.now() / 1000) + 86400 })).toString('base64url')}.qa-fixture-not-a-real-signature`;
@@ -407,6 +410,26 @@ const server = createServer(async (req, res) => {
   }
   const url = new URL(req.url || '/', origin);
   const path = url.pathname;
+  if (
+    watchlistFeedbackFixture &&
+    path === '/qa/watchlist-feedback/reset' &&
+    req.method === 'POST'
+  ) {
+    lists.splice(0, lists.length, structuredClone(watchlistFeedbackInitial));
+    watchlistFeedbackWrites = 0;
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+  if (
+    watchlistFeedbackFixture &&
+    path === '/qa/watchlist-feedback/metrics' &&
+    req.method === 'GET'
+  ) {
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ writes: watchlistFeedbackWrites }));
+    return;
+  }
   if (qaRecommendations && (path === '/tv' || path.startsWith('/tv/'))) qaTvUpstreamRequests++;
   if (
     realtimeFixtures &&
@@ -1463,6 +1486,15 @@ const server = createServer(async (req, res) => {
       if (list) Object.assign(list, body);
       data = list;
     } else if (req.method === 'PATCH') {
+      if (watchlistFeedbackFixture) {
+        watchlistFeedbackWrites++;
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        if (Number(body.tmdbId) === 105) {
+          res.writeHead(503, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ message: 'Synthetic rejected write' }));
+          return;
+        }
+      }
       const m = movies.find((m) => m.tmdb_id === Number(body.tmdbId));
       if (list && m && !list.movies_wishlists.some((x) => x.tmdb_id === m.tmdb_id))
         list.movies_wishlists.push({

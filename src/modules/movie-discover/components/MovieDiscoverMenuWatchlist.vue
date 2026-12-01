@@ -7,20 +7,24 @@
       type="button"
       class="mm-button"
       :disabled="disableList(list)"
-      :title="
-        list.movies_wishlists?.length >= 100
-          ? t('catalog.listFull')
-          : disableList(list)
-            ? t('catalog.alreadyAdded')
-            : ''
-      "
+      :aria-busy="Boolean(pendingMembership[list.id])"
       @click="emit('addMovie', list.id)"
     >
-      {{ list.name }} <span v-if="disableList(list)">✓</span>
+      <span class="mm-watchlist-name">{{ list.name }}</span>
+      <span v-if="alreadyAdded(list)" class="mm-watchlist-added"
+        >✓ {{ t('catalog.alreadyAdded') }}</span
+      >
+      <span v-else-if="list.movies_wishlists?.length >= 100" class="mm-watchlist-added">{{
+        t('catalog.listFull')
+      }}</span>
+      <span v-else-if="pendingMembership[list.id]" class="mm-watchlist-added">{{
+        t('catalog.savingToList')
+      }}</span>
     </button>
   </div>
 </template>
 <script setup lang="ts">
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 const { t } = useI18n();
 import { useUserStore } from 'src/core/stores/UserStore';
@@ -30,16 +34,22 @@ const props = defineProps<{
   movie: MovieResultResponseTmdb['results'][number] | number;
   watchlists: WatchlistType[];
   disabled?: boolean;
+  pendingMembership?: Record<string, boolean>;
 }>();
 const user = useUserStore();
+const pendingMembership = computed(() => props.pendingMembership ?? {});
 const emit = defineEmits<{ addMovie: [id: string] }>();
-function disableList(list: WatchlistType) {
+function alreadyAdded(list: WatchlistType) {
   const id = typeof props.movie === 'number' ? props.movie : props.movie.id;
+  return list.movies_wishlists?.some((movie) => movie.tmdb_id === id);
+}
+function disableList(list: WatchlistType) {
   return (
     props.disabled ||
+    pendingMembership.value[list.id] ||
     !user.user.isLoged ||
     list.user.id !== user.user.id ||
-    list.movies_wishlists?.some((movie) => movie.tmdb_id === id) ||
+    alreadyAdded(list) ||
     list.movies_wishlists?.length >= 100
   );
 }
@@ -52,5 +62,25 @@ function disableList(list: WatchlistType) {
 }
 .mm-watchlist-menu button {
   text-align: left;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  min-height: 44px;
+  gap: 4px 8px;
+}
+.mm-watchlist-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mm-watchlist-added {
+  white-space: nowrap;
+  flex: 0 0 auto;
+  font-size: 0.75rem;
+  color: var(--mm-muted);
 }
 </style>

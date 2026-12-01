@@ -110,6 +110,17 @@ defineExpose({ loadMovie: () => summary.value?.getMovie() });
     font-size: 0.75rem;
     min-height: 44px;
     padding: 0.4rem 0.6rem;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+  .mm-summary-dialog :deep(.mm-modal-header > button:not(:last-child)),
+  .mm-summary-dialog :deep(.mm-modal-header > .mm-popup-disclosure) {
+    flex: 0 0 auto;
+    max-width: 100%;
+  }
+  .mm-summary-dialog :deep(.mm-popup-disclosure-trigger span) {
+    white-space: nowrap;
+    overflow-wrap: normal;
   }
 }
 
