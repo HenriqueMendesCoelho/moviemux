@@ -577,6 +577,41 @@ async function reconcile() {
   color: var(--mm-link);
   margin-top: 5px;
 }
+.mm-catalog-picker-dialog :deep(.mm-tmdb-picker) {
+  margin-block: 20px 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.mm-catalog-picker-dialog :deep(.mm-tmdb-picker h2) {
+  margin-block: 0 10px;
+  font-size: 1rem;
+}
+@media (max-width: 560px) {
+  .mm-catalog-picker-dialog .mm-catalog-results li,
+  .mm-catalog-picker-dialog :deep(.mm-tmdb-results li) {
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr);
+    gap: 8px 12px;
+  }
+  .mm-catalog-picker-dialog .mm-catalog-copy,
+  .mm-catalog-picker-dialog :deep(.mm-tmdb-label) {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .mm-catalog-picker-dialog .mm-catalog-copy:first-child {
+    grid-column: 1 / -1;
+  }
+  .mm-catalog-picker-dialog .mm-catalog-results li > .mm-button,
+  .mm-catalog-picker-dialog :deep(.mm-tmdb-results li > .mm-button) {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+    justify-self: stretch;
+    white-space: normal;
+  }
+}
 .mm-catalog-actions {
   display: flex;
   flex-wrap: wrap;

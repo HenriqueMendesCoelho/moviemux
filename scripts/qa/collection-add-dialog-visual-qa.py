@@ -45,6 +45,10 @@ def shot(page,prefix,phase):
         assert close and close['y']>=rect['top']-1 and close['y']+close['height']<=rect['bottom']+1,close
         dialog(page).evaluate('e=>e.scrollTop=0')
     page.screenshot(path=OUT/f'{prefix}-{phase}.png',animations='disabled')
+def assert_mobile_result(page,selector,label,width):
+    if width>560:return
+    sizes=dialog(page).locator(selector).first.evaluate(r"""(e,label)=>{const r=e.getBoundingClientRect(),t=e.querySelector(label).getBoundingClientRect(),a=e.querySelector('.mm-button').getBoundingClientRect();return {row:r.width,title:t.width,titleBottom:t.bottom,actionY:a.y,actionW:a.width,actionH:a.height}}""",label)
+    assert sizes['title']>=sizes['row']-60 and sizes['actionY']>=sizes['titleBottom']-0.5 and sizes['actionW']>=sizes['row']-2 and sizes['actionH']>=43.5,sizes
 def clean_picker(page):
     expect(form(page).locator('input')).to_have_value('')
     expect(dialog(page).locator('.mm-catalog-results')).to_have_count(0)
@@ -96,7 +100,7 @@ try:
                         expect(dialog(page).locator('.mm-entry-note-draft textarea')).to_be_visible()
                         # Provider search shares the same query; wait it settles before attach.
                         expect(attach).to_be_enabled();dialog(page).locator('.mm-entry-note-draft textarea').fill('Note synthetic catalog')
-                        shot(page,pre,'catalog-results')
+                        assert_mobile_result(page,'.mm-catalog-results li','.mm-catalog-copy',width);shot(page,pre,'catalog-results')
                         attach.click();expect(dialog(page).locator('.mm-catalog-search input')).to_be_disabled()
                         x(page);expect(dialog(page)).to_be_visible();expect(confirm(page)).to_have_count(0)
                         expect(dialog(page).get_by_text(catalog['added'],exact=True)).to_be_visible()
@@ -107,7 +111,8 @@ try:
                         search(page,'Sol');expect(dialog(page).locator('.mm-catalog-results').get_by_text('Sol',exact=True)).to_be_visible()
                         expect(dialog(page).locator('.mm-tmdb-results button')).to_have_count(1)
                         provider=dialog(page).locator('.mm-tmdb-results').get_by_role('button',name=tmdb['addNamed'].replace('{title}','Sol — uma nova aventura'));expect(provider).to_be_enabled()
-                        dialog(page).locator('.mm-entry-note-draft textarea').fill('Note synthetic provider');provider.click()
+                        assert_mobile_result(page,'.mm-tmdb-results li','.mm-tmdb-label',width)
+                        dialog(page).locator('.mm-entry-note-draft textarea').fill('Note synthetic provider');shot(page,pre,'provider-results');provider.click()
                         expect(dialog(page).get_by_text(catalog['added'],exact=True)).to_be_visible();clean_picker(page)
                         expect(recent).to_contain_text('Sol — uma nova aventura');assert writes[-1]['body']['entry_description']=='Note synthetic provider'
                         page.keyboard.press('Escape');closed(page);expect(search_field).to_have_value('Sol');assert sorting.inner_text()==expected_sort and genre.inner_text()==expected_genre
