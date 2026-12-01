@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AccountAvatar from '~/core/components/AccountAvatar.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
@@ -209,18 +210,6 @@ onBeforeUnmount(() => {
   clearInterval(timer);
   reset();
 });
-
-function initials(name: string) {
-  return (
-    name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((word) => Array.from(word)[0])
-      .join('')
-      .toLocaleUpperCase(locale.value) || '?'
-  );
-}
 
 function date(value: string) {
   return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(
@@ -464,9 +453,11 @@ async function addWatchlist(listId: string) {
         >
           <div class="mm-recommendation-card-top">
             <div class="mm-recommendation-identity">
-              <span class="mm-avatar mm-recommendation-avatar" aria-hidden="true">{{
-                initials(item.counterpart.display_name)
-              }}</span>
+              <AccountAvatar
+                class="mm-recommendation-avatar"
+                :name="item.counterpart.display_name"
+                :avatar-url="item.counterpart.avatar_url"
+              />
               <div class="mm-recommendation-person">
                 <span class="mm-recommendation-name">
                   <span class="mm-muted">{{

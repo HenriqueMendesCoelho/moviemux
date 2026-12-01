@@ -1,5 +1,6 @@
 /** Local, deterministic QA fixtures only. Never deploy this server or use its tokens in production. */
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 const port = Number(process.env.QA_API_PORT || 3001);
 const origin = `http://127.0.0.1:${port}`;
 const now = new Date().toISOString();
@@ -15,10 +16,20 @@ const qaLegacy = new Map<string, boolean>([
 ]);
 let qaNavigationCount = 0;
 const qaRecommendations = process.env.QA_RECOMMENDATIONS === 'true';
+const qaAvatars = process.env.QA_PROFILE_AVATAR === 'true';
+const avatarId = (n: number) => '/avatars/75000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const peerAvatar = qaAvatars ? avatarId(1) : null;
+let ownAvatar: string | null = null;
+let avatarVersion = 1;
+let avatarCalls = 0;
+let avatarWrites = 0;
+const avatarJpegOne = qaAvatars ? readFileSync(process.env.QA_AVATAR_JPEG_ONE!) : null;
+const avatarJpegTwo = qaAvatars ? readFileSync(process.env.QA_AVATAR_JPEG_TWO!) : null;
+
 const recId = (n: number) => '73000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const recPeer = {
   display_name: 'Marina QA',
-  avatar_url: null,
+  avatar_url: peerAvatar,
   progression_badge: { highest_level_badge: 10, legacy_badge: true },
 };
 type FixtureRecommendation = {
@@ -26,7 +37,7 @@ type FixtureRecommendation = {
   direction: 'INCOMING' | 'OUTGOING';
   counterpart: {
     display_name: string;
-    avatar_url: null;
+    avatar_url: string | null;
     progression_badge: { highest_level_badge: number | null; legacy_badge: boolean } | null;
   };
   media_type: 'MOVIE' | 'TV';
@@ -68,7 +79,7 @@ type FixtureFriend = {
   friendship_id: string;
   recipient_id: string;
   display_name: string;
-  avatar_url: null;
+  avatar_url: string | null;
   progression_badge: { highest_level_badge: number | null; legacy_badge: boolean } | null;
   created_at: string;
   view: 'FRIENDS' | 'INCOMING' | 'OUTGOING' | 'BLOCKED' | 'CANDIDATES' | 'HIDDEN';
@@ -86,7 +97,7 @@ function seedFriends(): FixtureFriend[] {
     friendship_id: friendId(index + 1),
     recipient_id: friendId(index + 101),
     display_name: display_name!,
-    avatar_url: null,
+    avatar_url: index === 0 || index === 5 ? peerAvatar : null,
     progression_badge:
       index === 1 || index === 6 ? { highest_level_badge: 10, legacy_badge: true } : null,
     created_at: now,
@@ -407,6 +418,62 @@ const server = createServer(async (req, res) => {
   }
   const url = new URL(req.url || '/', origin);
   const path = url.pathname;
+  if (qaAvatars && path === '/qa/avatar/reset' && req.method === 'POST') {
+    ownAvatar = null;
+    avatarVersion = 1;
+    avatarCalls = avatarWrites = 0;
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+  if (qaAvatars && path === '/qa/avatar/metrics' && req.method === 'GET') {
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ calls: avatarCalls, writes: avatarWrites }));
+    return;
+  }
+  if (qaAvatars && (path === '/user/avatar' || path.startsWith('/avatars/'))) {
+    avatarCalls++;
+    const json = (status: number, value: unknown) => {
+      res.statusCode = status;
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Cache-Control', 'no-store, private');
+      res.end(JSON.stringify(value));
+    };
+    if (!req.headers.authorization?.startsWith('Bearer ')) return json(401, {});
+    if (path === '/user/avatar' && req.method === 'GET')
+      return json(200, { enabled: true, avatar_url: ownAvatar });
+    if (path === '/user/avatar' && req.method === 'PUT') {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req)
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      const original = Buffer.concat(chunks);
+      if (original.length > 1_000_000) return json(413, { code: 'avatar.too_large' });
+      if (
+        !original.length ||
+        !['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif', 'image/bmp'].includes(
+          String(req.headers['content-type']),
+        )
+      )
+        return json(400, { code: 'avatar.invalid_image' });
+      avatarWrites++;
+      ownAvatar = avatarId(++avatarVersion);
+      return json(200, { enabled: true, avatar_url: ownAvatar });
+    }
+    if (path === '/user/avatar' && req.method === 'DELETE') {
+      avatarWrites++;
+      ownAvatar = null;
+      return json(200, { enabled: true, avatar_url: null });
+    }
+    if (req.method === 'GET' && (path === ownAvatar || path === peerAvatar)) {
+      const bytes = path === peerAvatar || avatarVersion % 2 === 0 ? avatarJpegOne : avatarJpegTwo;
+      res.setHeader('Content-Type', 'image/jpeg');
+      res.setHeader('Cache-Control', 'no-store, private');
+      res.end(bytes);
+      return;
+    }
+    return json(404, {});
+  }
+
   if (qaRecommendations && (path === '/tv' || path.startsWith('/tv/'))) qaTvUpstreamRequests++;
   if (
     realtimeFixtures &&

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AccountAvatar from '~/core/components/AccountAvatar.vue';
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
@@ -117,17 +118,6 @@ async function sendRequest() {
     if (current(started, key, attempt)) sending.value = false;
   }
 }
-function initials(name: string) {
-  return (
-    name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => Array.from(part)[0] || '')
-      .join('')
-      .toUpperCase() || '?'
-  );
-}
 </script>
 
 <template>
@@ -170,9 +160,11 @@ function initials(name: string) {
     </p>
     <article v-if="result" class="mm-username-lookup-result">
       <div class="mm-username-lookup-identity">
-        <span class="mm-avatar mm-username-avatar" aria-hidden="true">{{
-          initials(result.display_name)
-        }}</span>
+        <AccountAvatar
+          class="mm-username-avatar"
+          :name="result.display_name"
+          :avatar-url="result.avatar_url"
+        />
         <div>
           <strong
             >{{ result.display_name }} <AccountIdentityBadges :badge="result.progression_badge"

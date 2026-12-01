@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AccountAvatar from '~/core/components/AccountAvatar.vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { isTvEnabled } from '~/core/tv-availability';
 import { useI18n } from 'vue-i18n';
@@ -147,15 +148,6 @@ async function send() {
     if (started === epoch) sending.value = false;
   }
 }
-function initials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => Array.from(part)[0] ?? '')
-    .join('')
-    .toUpperCase();
-}
 </script>
 <template>
   <button
@@ -202,9 +194,11 @@ function initials(name: string) {
               :value="recipient.recipient_id"
               required
             />
-            <span class="mm-avatar-initials" aria-hidden="true">{{
-              initials(recipient.display_name)
-            }}</span>
+            <AccountAvatar
+              class="mm-avatar-initials"
+              :name="recipient.display_name"
+              :avatar-url="recipient.avatar_url"
+            />
             <span class="mm-recipient-name"
               >{{ recipient.display_name }}
               <AccountIdentityBadges :badge="recipient.progression_badge"

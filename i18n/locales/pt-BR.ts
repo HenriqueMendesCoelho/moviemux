@@ -1,3 +1,4 @@
+import profileAvatar from './pt-BR/profile-avatar.json';
 import friendships from './pt-BR/friendships.json';
 import recommendations from './pt-BR/recommendations.json';
 import progression from './pt-BR/progression.json';
@@ -29,6 +30,7 @@ import rankingVisibility from './pt-BR/ranking-visibility.json';
 import rankingRatingCopy from './pt-BR/ranking-rating-copy.json';
 import rankingIntegrations from './pt-BR/ranking-integrations.json';
 export default {
+  profileAvatar,
   friendships,
   recommendations,
   progression,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AccountAvatar from '~/core/components/AccountAvatar.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
@@ -194,17 +195,6 @@ onBeforeUnmount(() => {
   reset();
 });
 
-function initials(name: string) {
-  return (
-    name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => Array.from(part)[0] || '')
-      .join('')
-      .toLocaleUpperCase(locale.value) || '?'
-  );
-}
 function formatDate(raw: string) {
   return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' }).format(new Date(raw));
 }
@@ -400,9 +390,11 @@ async function act(action: Action, row: Row) {
             class="mm-panel mm-glass-panel mm-friend-card"
           >
             <div class="mm-friend-identity">
-              <span class="mm-avatar mm-friend-avatar" aria-hidden="true">{{
-                initials(row.display_name)
-              }}</span>
+              <AccountAvatar
+                class="mm-friend-avatar"
+                :name="row.display_name"
+                :avatar-url="row.avatar_url"
+              />
               <div class="mm-friend-person">
                 <h3>
                   {{ row.display_name }} <AccountIdentityBadges :badge="row.progression_badge" />

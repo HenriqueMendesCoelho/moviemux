@@ -1,10 +1,11 @@
+import { avatarProjection } from '../profile/avatar/contract';
 import { readBadgeProjection, type BadgeProjection } from '../progression/utils/badgeProjection';
 
 export type RecommendationDirection = 'INCOMING' | 'OUTGOING';
 export type RecommendationMediaType = 'MOVIE' | 'TV';
 export interface RecommendationIdentity {
   display_name: string;
-  avatar_url: null;
+  avatar_url: string | null;
   progression_badge: BadgeProjection | null;
 }
 export interface RecommendationRecipient extends RecommendationIdentity {
@@ -98,17 +99,12 @@ function identity(value: unknown, recipient: boolean): RecommendationIdentity | 
     'progression_badge',
     ...(recipient ? ['recipient_id'] : []),
   ]);
-  if (
-    !data ||
-    !plain(data.display_name, 160) ||
-    data.display_name.includes('@') ||
-    data.avatar_url !== null
-  )
-    return;
+  if (!data || !plain(data.display_name, 160) || data.display_name.includes('@')) return;
   const badge =
     data.progression_badge === null ? null : readBadgeProjection(data.progression_badge);
-  if (badge === undefined) return;
-  return { display_name: data.display_name, avatar_url: null, progression_badge: badge };
+  const avatar = avatarProjection(data.avatar_url);
+  if (badge === undefined || avatar === undefined) return;
+  return { display_name: data.display_name, avatar_url: avatar, progression_badge: badge };
 }
 
 export function readRecommendationRecipient(value: unknown): RecommendationRecipient | undefined {

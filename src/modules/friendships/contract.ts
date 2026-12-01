@@ -1,3 +1,4 @@
+import { avatarProjection } from '../profile/avatar/contract';
 import { readBadgeProjection } from '../progression/utils/badgeProjection';
 import {
   isRecommendationId,
@@ -71,7 +72,7 @@ export function readFriendshipItem(value: unknown): FriendshipItem | undefined {
   return {
     friendship_id: data.friendship_id,
     display_name: identity.display_name,
-    avatar_url: null,
+    avatar_url: identity.avatar_url,
     progression_badge: identity.progression_badge,
     created_at: data.created_at,
   };
@@ -163,17 +164,17 @@ export function readFriendshipUsernameResult(value: unknown): FriendshipUsername
     typeof data.display_name !== 'string' ||
     !data.display_name.trim() ||
     Array.from(data.display_name).length > 160 ||
-    /[@\p{Cc}\p{Cs}]/u.test(data.display_name) ||
-    data.avatar_url !== null
+    /[@\p{Cc}\p{Cs}]/u.test(data.display_name)
   )
     return;
   const badge =
     data.progression_badge === null ? null : readBadgeProjection(data.progression_badge);
-  if (badge === undefined) return;
+  const avatar = avatarProjection(data.avatar_url);
+  if (badge === undefined || avatar === undefined) return;
   return {
     username: data.username,
     display_name: data.display_name,
-    avatar_url: null,
+    avatar_url: avatar,
     progression_badge: badge,
   };
 }
