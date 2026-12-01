@@ -653,6 +653,7 @@ async function addWatchlist(listId: string) {
         :movie="watchlistMovie"
         :watchlists="watchlists"
         :disabled="watchlistAdding"
+        :pending-membership="watchlistStore.pendingMembership"
         @add-movie="addWatchlist"
       />
       <p v-if="watchlistFeedback" role="status">{{ t('recommendations.' + watchlistFeedback) }}</p>

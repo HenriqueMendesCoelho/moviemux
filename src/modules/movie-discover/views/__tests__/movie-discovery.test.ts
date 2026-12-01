@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { reactive } from 'vue';
+import { createPinia } from 'pinia';
 import { shallowMount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import MovieDiscoverView from '../MovieDiscoverView.vue';
 import type { MovieResultResponseTmdb } from 'src/core/types/movie/MovieType';
@@ -67,6 +68,7 @@ function pending<T>() {
 async function create() {
   const wrapper = shallowMount(MovieDiscoverView, {
     global: {
+      plugins: [createPinia()],
       stubs: { BaseToolbarSearch: false, BaseContainerMain: { template: '<main><slot /></main>' } },
     },
   });

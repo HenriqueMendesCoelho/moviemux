@@ -42,14 +42,22 @@
             v-for="list in _wishlists"
             :key="list.id"
             type="button"
-            :disabled="loading || disabled || store.pendingMembership[list.id] || disableList(list)"
+            :disabled="
+              loading ||
+              disabled ||
+              store.pendingMembership[list.id] ||
+              disableList(list) ||
+              list.movies_wishlists.length >= 100
+            "
             @click="addMovieToWishlist(list.id, movie.tmdb_id)"
           >
             <BaseIcon :name="disableList(list) ? 'check' : 'plus'" />
             {{ list.name
             }}<span v-if="disableList(list)" class="mm-sr-only">
               {{ t('library.alreadyHere') }}</span
-            >
+            ><span v-else-if="list.movies_wishlists.length >= 100" class="mm-sr-only">{{
+              t('catalog.listFull')
+            }}</span>
           </button>
         </template>
         <button
@@ -130,7 +138,13 @@ function disableList(list: WatchlistType) {
 async function addMovieToWishlist(wishlistId: string, tmdbId: number) {
   if (loading.value || props.disabled || !user.user.isLoged) return;
   const target = _wishlists.value.find((list) => list.id === wishlistId);
-  if (!target || target.user.id !== user.user.id || disableList(target)) return;
+  if (
+    !target ||
+    target.user.id !== user.user.id ||
+    disableList(target) ||
+    target.movies_wishlists.length >= 100
+  )
+    return;
   const account = user.user.id;
   const session = user.user;
   loading.value = true;

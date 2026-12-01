@@ -37,6 +37,7 @@
             :movie="movie"
             :watchlists="watchlists"
             :disabled="adding"
+            :pending-membership="pendingMembership"
             @add-movie="requestAdd"
           />
         </template>
@@ -59,6 +60,7 @@ import MovieDiscoverContextMenu from './MovieDiscoverContextMenu.vue';
 const props = defineProps<{
   movie: MovieResultResponseTmdb['results'][number];
   adding?: boolean;
+  pendingMembership?: Record<string, boolean>;
 }>();
 const watchlists = defineModel<WatchlistType[]>({ default: () => [] });
 const emit = defineEmits<{
