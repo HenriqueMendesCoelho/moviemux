@@ -65,9 +65,11 @@ test('shared toggle synchronizes mounted routes, reload and account change', asy
     await a.get('button').trigger('click');
     expect(a.get('button').attributes('aria-pressed')).toBe('true');
     expect(b.get('button').attributes('aria-pressed')).toBe('true');
+    expect(localStorage.getItem('moviemux:film-card-density:fixture-a')).toBe('compact');
     a.unmount();
     const c = mount(Harness);
     try {
+      await c.vm.$nextTick();
       expect(c.get('button').attributes('aria-pressed')).toBe('true');
       state.user = { id: 'fixture-b', isLoged: true };
       await c.vm.$nextTick();
