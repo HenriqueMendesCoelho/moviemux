@@ -39,3 +39,99 @@ test('an already-loaded empty table retains empty geometry during background rea
   expect(w.find('.mm-rating-table').exists()).toBe(false);
   w.unmount();
 });
+
+function transportFailure(status?: number, data?: unknown, code?: string) {
+  return { isAxiosError: true, code, ...(status ? { response: { status, data } } : {}) };
+}
+const revealedEmpty = { round_id: scope.roundId, revealed: true, items: [], total: 0 };
+function mountTable() {
+  kit.user = reactive({ user: { generation: 'a', isLoged: true } });
+  kit.page.mockReset();
+  return {
+    global: { plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })] },
+    props: { scope, revision: 0 },
+  };
+}
+
+test('first transport failure recovers same scope exactly once without manual refresh', async () => {
+  const options = mountTable();
+  kit.page.mockRejectedValueOnce(transportFailure(502, { message: 'API unavailable' }));
+  kit.page.mockResolvedValueOnce(revealedEmpty);
+  const w = mount(Table, options);
+  await flushPromises();
+  expect(w.find('.mm-review-skeleton').exists()).toBe(true);
+  expect(w.find('[role="alert"]').exists()).toBe(false);
+  await vi.waitFor(() => expect(w.find('.mm-empty').exists()).toBe(true), { timeout: 1500 });
+  expect(kit.page).toHaveBeenCalledTimes(2);
+  expect(kit.page.mock.calls[0].slice(0, 2)).toEqual(kit.page.mock.calls[1].slice(0, 2));
+  w.unmount();
+});
+
+test('persistent failure stops after one retry; manual action remains available', async () => {
+  const options = mountTable();
+  kit.page.mockRejectedValue(transportFailure(undefined, undefined, 'ERR_NETWORK'));
+  const w = mount(Table, options);
+  await vi.waitFor(() => expect(w.find('[role="alert"]').exists()).toBe(true), { timeout: 1500 });
+  expect(kit.page).toHaveBeenCalledTimes(2);
+  kit.page.mockResolvedValueOnce(revealedEmpty);
+  await w.get('[role="alert"] button').trigger('click');
+  await flushPromises();
+  expect(kit.page).toHaveBeenCalledTimes(3);
+  expect(w.find('.mm-empty').exists()).toBe(true);
+  w.unmount();
+});
+
+test.each([
+  transportFailure(400),
+  transportFailure(429),
+  transportFailure(502, { message: 'Invalid review response' }),
+  transportFailure(502, { statusMessage: 'Unexpected API redirect' }),
+  new Error('Invalid review projection'),
+])('does not retry nontransient/validation error %s', async (failure) => {
+  const options = mountTable();
+  kit.page.mockRejectedValueOnce(failure);
+  const w = mount(Table, options);
+  await flushPromises();
+  expect(w.find('[role="alert"]').exists()).toBe(true);
+  expect(kit.page).toHaveBeenCalledTimes(1);
+  w.unmount();
+});
+
+test.each([401, 403, 404])(
+  'denied initial scope %s clears and emits without retry',
+  async (status) => {
+    const options = mountTable();
+    kit.page.mockRejectedValueOnce(transportFailure(status));
+    const w = mount(Table, options);
+    await flushPromises();
+    expect(w.emitted('scopeLost')).toEqual([[status]]);
+    expect(kit.page).toHaveBeenCalledTimes(1);
+    w.unmount();
+  },
+);
+
+test('scope change cancels scheduled transient retry and loses no new projection', async () => {
+  const options = mountTable();
+  const newerScope = { ...scope, roundId: '44444444-4444-4444-8444-444444444444' };
+  kit.page.mockRejectedValueOnce(transportFailure(503));
+  kit.page.mockResolvedValueOnce({ ...revealedEmpty, round_id: newerScope.roundId });
+  const w = mount(Table, options);
+  await flushPromises();
+  await w.setProps({ scope: newerScope });
+  await flushPromises();
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  expect(kit.page).toHaveBeenCalledTimes(2);
+  expect(kit.page.mock.calls[1][0]).toEqual(newerScope);
+  expect(w.find('.mm-empty').exists()).toBe(true);
+  w.unmount();
+});
+
+test('unmount aborts scheduled retry', async () => {
+  const options = mountTable();
+  kit.page.mockRejectedValueOnce(transportFailure(504));
+  const w = mount(Table, options);
+  await flushPromises();
+  w.unmount();
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  expect(kit.page).toHaveBeenCalledTimes(1);
+});

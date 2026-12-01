@@ -8,6 +8,7 @@ import BaseSelect from '~/core/components/BaseSelect.vue';
 import type { RoundScope } from '../services/RankingRoundService';
 import service from '../services/CollectionRoundReviewsService';
 import type { Review, ReviewOrder } from '../utils/collectionRoundReviewsContract';
+import { retryInitialReviewRead, waitForReviewRecovery } from '../utils/reviewReadRecovery';
 const props = defineProps<{ scope: RoundScope; revision: number }>();
 const emit = defineEmits<{ scopeLost: [status: number]; concealed: [revealed: false | null] }>();
 const { t, n, locale } = useI18n();
@@ -20,6 +21,7 @@ const items = ref<Review[]>([]),
   loading = ref(false),
   error = ref(false),
   initialized = ref(false);
+let initialReadStarted = false;
 let generation = 0,
   request: AbortController | undefined;
 const pageCount = computed(() => Math.max(1, Math.ceil(total.value / Number(pageSize.value))));
@@ -57,6 +59,7 @@ function clear() {
   loading.value = false;
   error.value = false;
   initialized.value = false;
+  initialReadStarted = false;
 }
 async function load() {
   const started = generation;
@@ -64,12 +67,20 @@ async function load() {
   const req = new AbortController();
   request = req;
   loading.value = true;
+  const mayRecover = !initialReadStarted && !initialized.value;
+  initialReadStarted = true;
+  const currentScope = { ...props.scope };
+  const query = { page: page.value, size: Number(pageSize.value), sort: order.value };
+  const read = () => service.page(currentScope, query, req.signal);
   try {
-    const result = await service.page(
-      props.scope,
-      { page: page.value, size: Number(pageSize.value), sort: order.value },
-      req.signal,
-    );
+    let result;
+    try {
+      result = await read();
+    } catch (err) {
+      if (!mayRecover || !retryInitialReviewRead(err) || req.signal.aborted) throw err;
+      if (!(await waitForReviewRecovery(req.signal)) || started !== generation) return;
+      result = await read();
+    }
     if (started !== generation || req.signal.aborted) return;
     if (result.revealed !== true) {
       clear();
