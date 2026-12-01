@@ -99,8 +99,16 @@ test('keeps missing-date fallback and context actions with an authored title pay
 
 test('keeps membership action disabled during an in-progress addition', async () => {
   const wrapper = setup();
-  await wrapper.setProps({ adding: true });
-  expect((await menuButton(wrapper, 'My list ✓')).disabled).toBe(true);
+  await wrapper.setProps({ adding: true, pendingMembership: { 'list-a': true } });
+  await wrapper.get('.mm-context-trigger').trigger('click');
+  await flushPromises();
+  const button = document.querySelector<HTMLButtonElement>(
+    '[role="menu"] .mm-watchlist-menu button',
+  )!;
+  expect(button.disabled).toBe(true);
+  expect(button.getAttribute('aria-busy')).toBe('true');
+  expect(button.textContent).toContain('Salvando na lista…');
+  expect(button.textContent).not.toContain('✓');
   expect(wrapper.attributes('aria-busy')).toBe('true');
 });
 

@@ -46,13 +46,25 @@ describe('wishlist API omitted-array contract', () => {
 
   it('normalizes create responses before the new list is added to the store', async () => {
     http.post.mockResolvedValue({ data: emptyResponse() });
-    http.patch.mockResolvedValue({ data: emptyResponse() });
+    http.patch.mockResolvedValue({
+      data: { ...emptyResponse(), movies_wishlists: [{ tmdb_id: 42 }] },
+    });
     const created = await MovieWatchlistService.createWatchlist('Empty list');
     expect(created.movies_wishlists).toEqual([]);
     const store = useMovieWatchlistStore();
     store.watchlists.push(created);
     expect(await store.addMovie(created.id, 42)).toBe(true);
+    expect(store.watchlists[0]?.movies_wishlists).toEqual([{ tmdb_id: 42 }]);
+  });
+
+  it('does not confirm an add response with omitted membership', async () => {
+    http.get.mockResolvedValue({ data: [emptyResponse()] });
+    http.patch.mockResolvedValue({ data: emptyResponse() });
+    const store = useMovieWatchlistStore();
+    expect(await store.getWatchlists()).toBe(true);
+    await expect(store.addMovie('list-a', 42)).rejects.toThrow('Unconfirmed');
     expect(store.watchlists[0]?.movies_wishlists).toEqual([]);
+    expect(http.patch).toHaveBeenCalledTimes(1);
   });
 
   it('normalizes search and update without changing update payloads', async () => {

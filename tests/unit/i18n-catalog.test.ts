@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { shallowMount, flushPromises } from '@vue/test-utils';
 import { nextTick, reactive } from 'vue';
 import { createI18n } from 'vue-i18n';
+import { createPinia } from 'pinia';
 import pt from '../../i18n/locales/pt-BR/catalog.json';
 import en from '../../i18n/locales/en/catalog.json';
 import MovieDiscoverView from '../../src/modules/movie-discover/views/MovieDiscoverView.vue';
@@ -56,7 +57,9 @@ describe('catalog interface localization', () => {
     mocks.getMoviesGenres.mockResolvedValue([{ id: 1, tmdb_id: 28, name: 'Ação' }]);
     mocks.listWatchlists.mockResolvedValue([]);
     const plugin = i18n();
-    const wrapper = shallowMount(MovieDiscoverView, { global: { plugins: [plugin], stubs } });
+    const wrapper = shallowMount(MovieDiscoverView, {
+      global: { plugins: [plugin, createPinia()], stubs },
+    });
     await flushPromises();
     await wrapper.get('#discover-search').setValue('Cidade de Deus');
     expect(wrapper.text()).toContain('Descobrir filmes');
@@ -84,7 +87,9 @@ describe('catalog interface localization', () => {
     mocks.getMoviesGenres.mockResolvedValue([]);
     mocks.listWatchlists.mockResolvedValue([]);
     const plugin = i18n();
-    const wrapper = shallowMount(MovieDiscoverView, { global: { plugins: [plugin], stubs } });
+    const wrapper = shallowMount(MovieDiscoverView, {
+      global: { plugins: [plugin, createPinia()], stubs },
+    });
     await flushPromises();
     wrapper
       .findComponent({ name: 'MovieDiscoverCardImage' })
