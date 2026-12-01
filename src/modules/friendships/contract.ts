@@ -1,3 +1,4 @@
+import { readBadgeProjection } from '../progression/utils/badgeProjection';
 import {
   isRecommendationId,
   isRecommendationLimit,
@@ -118,4 +119,61 @@ export function readFriendshipRequest(value: unknown): { recipient_id: string } 
 export function readFriendshipReceipt(value: unknown): FriendshipRequestReceipt | undefined {
   const data = record(value, ['friendship_id']);
   if (data && isFriendshipId(data.friendship_id)) return { friendship_id: data.friendship_id };
+}
+
+export interface FriendshipUsernameState {
+  username: string | null;
+  can_change_at: string | null;
+}
+export interface FriendshipUsernameResult extends FriendshipIdentity {
+  username: string;
+}
+const usernamePattern = /^[a-z0-9][a-z0-9_.]{1,28}[a-z0-9]$/;
+export function normalizeFriendshipUsername(value: unknown): string | undefined {
+  if (typeof value !== 'string') return;
+  const input = value.trim().replace(/^@/, '');
+  // Reject non-ASCII before folding, rather than allowing Unicode aliases.
+  if (!/^[A-Za-z0-9][A-Za-z0-9_.]{1,28}[A-Za-z0-9]$/.test(input)) return;
+  const username = input.toLowerCase();
+  if (usernamePattern.test(username)) return username;
+}
+export function readFriendshipUsernameRequest(value: unknown): { username: string } | undefined {
+  const data = record(value, ['username']);
+  const username = normalizeFriendshipUsername(data?.username);
+  if (username !== undefined) return { username };
+}
+export function readFriendshipUsernameState(value: unknown): FriendshipUsernameState | undefined {
+  const data = record(value, ['username', 'can_change_at']);
+  if (
+    !data ||
+    (data.username !== null &&
+      (typeof data.username !== 'string' || !usernamePattern.test(data.username))) ||
+    (data.can_change_at !== null && !timestamp(data.can_change_at)) ||
+    (data.username === null) !== (data.can_change_at === null)
+  )
+    return;
+  return { username: data.username, can_change_at: data.can_change_at };
+}
+export function readFriendshipUsernameResult(value: unknown): FriendshipUsernameResult | undefined {
+  const data = record(value, ['username', 'display_name', 'avatar_url', 'progression_badge']);
+  if (
+    !data ||
+    typeof data.username !== 'string' ||
+    !usernamePattern.test(data.username) ||
+    typeof data.display_name !== 'string' ||
+    !data.display_name.trim() ||
+    Array.from(data.display_name).length > 160 ||
+    /[@\p{Cc}\p{Cs}]/u.test(data.display_name) ||
+    data.avatar_url !== null
+  )
+    return;
+  const badge =
+    data.progression_badge === null ? null : readBadgeProjection(data.progression_badge);
+  if (badge === undefined) return;
+  return {
+    username: data.username,
+    display_name: data.display_name,
+    avatar_url: null,
+    progression_badge: badge,
+  };
 }

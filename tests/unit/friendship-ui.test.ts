@@ -16,6 +16,10 @@ const kit = vi.hoisted(() => ({
   remove: vi.fn(),
   block: vi.fn(),
   unblock: vi.fn(),
+  username: vi.fn(),
+  setUsername: vi.fn(),
+  lookupUsername: vi.fn(),
+  requestByUsername: vi.fn(),
   user: { user: { id: 'viewer', generation: 'first', isLoged: true } },
 }));
 vi.mock('~/modules/friendships/service', () => ({ FriendshipService: kit }));
@@ -60,6 +64,7 @@ beforeEach(() => {
   kit.remove.mockResolvedValue(undefined);
   kit.block.mockResolvedValue(undefined);
   kit.unblock.mockResolvedValue(undefined);
+  kit.username.mockResolvedValue({ username: null, can_change_at: null });
 });
 afterEach(() => {
   document.body.innerHTML = '';

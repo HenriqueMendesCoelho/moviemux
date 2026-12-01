@@ -56,6 +56,13 @@ const seededRec = (): FixtureRecommendation => ({
 let recommendations: FixtureRecommendation[] = [seededRec()];
 
 const qaFriendships = process.env.QA_FRIENDSHIPS === 'true';
+const qaFriendshipUsername = process.env.QA_FRIENDSHIPS_USERNAME === 'true';
+let ownUsername: { username: string | null; can_change_at: string | null } = {
+  username: null,
+  can_change_at: null,
+};
+const outsideUsername = 'outsideqa';
+
 const friendId = (n: number) => '74000000-0000-4000-8000-' + String(n).padStart(12, '0');
 type FixtureFriend = {
   friendship_id: string;
@@ -74,12 +81,14 @@ function seedFriends(): FixtureFriend[] {
     ['Pedro QA', 'OUTGOING'],
     ['Lia QA', 'BLOCKED'],
     ['Ana QA', 'CANDIDATES'],
+    ...(qaFriendshipUsername ? [['Rafael Fora QA', 'HIDDEN']] : []),
   ].map(([display_name, view], index) => ({
     friendship_id: friendId(index + 1),
     recipient_id: friendId(index + 101),
     display_name: display_name!,
     avatar_url: null,
-    progression_badge: index === 1 ? { highest_level_badge: 10, legacy_badge: true } : null,
+    progression_badge:
+      index === 1 || index === 6 ? { highest_level_badge: 10, legacy_badge: true } : null,
     created_at: now,
     view: view as FixtureFriend['view'],
   }));
@@ -501,9 +510,45 @@ const server = createServer(async (req, res) => {
   }
   if (qaFriendships && path === '/qa/friendships/reset' && req.method === 'POST') {
     friendships = seedFriends();
+    ownUsername = { username: null, can_change_at: null };
     recommendations = [seededRec()];
     res.writeHead(204).end();
     return;
+  }
+  // Own unset handle is also returned for existing profile QA contexts,
+  // without enabling any synthetic discovery or mutation outside this fixture.
+  if (
+    path === '/friendships/username/me' ||
+    (qaFriendshipUsername &&
+      ['/friendships/lookup', '/friendships/requests/by-username'].includes(path))
+  ) {
+    const send = (status: number, value?: unknown) => {
+      res.statusCode = status;
+      res.setHeader('content-type', 'application/json');
+      res.end(value === undefined ? undefined : JSON.stringify(value));
+    };
+    if (!req.headers.authorization?.startsWith('Bearer ')) return send(401, {});
+    if (path === '/friendships/username/me' && req.method === 'GET') return send(200, ownUsername);
+    if (!qaFriendshipUsername) return send(404, {});
+    const username = typeof body.username === 'string' ? body.username : '';
+    if (!/^[a-z0-9][a-z0-9_.]{1,28}[a-z0-9]$/.test(username)) return send(400, {});
+    if (path === '/friendships/username/me' && req.method === 'PUT') {
+      if (username === ownUsername.username) return send(200, ownUsername);
+      if (username === outsideUsername || ownUsername.can_change_at) return send(409, {});
+      ownUsername = { username, can_change_at: new Date(Date.now() + 30 * 86400000).toISOString() };
+      return send(200, ownUsername);
+    }
+    const outside = friendships.find((friend) => friend.display_name === 'Rafael Fora QA');
+    if (username !== outsideUsername || !outside || req.method !== 'POST') return send(404, {});
+    if (path === '/friendships/lookup' && outside.view === 'HIDDEN')
+      return send(200, { username, ...friendIdentity(outside) });
+    if (path === '/friendships/requests/by-username' && outside.view === 'OUTGOING')
+      return send(200, { friendship_id: outside.friendship_id });
+    if (path === '/friendships/requests/by-username' && outside.view === 'HIDDEN') {
+      outside.view = 'OUTGOING';
+      return send(201, { friendship_id: outside.friendship_id });
+    }
+    return send(404, {});
   }
   if (qaFriendships && path.startsWith('/friendships')) {
     const send = (status: number, value?: unknown) => {

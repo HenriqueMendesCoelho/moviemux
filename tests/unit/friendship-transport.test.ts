@@ -26,6 +26,9 @@ import {
   readFriendshipPage,
   readFriendshipReceipt,
   readFriendshipRequest,
+  normalizeFriendshipUsername,
+  readFriendshipUsernameState,
+  readFriendshipUsernameResult,
 } from '../../src/modules/friendships/contract';
 
 const recipient = '28a4a317-4772-4f87-9ee2-60b4c68311bb';
@@ -301,4 +304,237 @@ describe('shared minimal friendship contract', () => {
     expect(readFriendshipReceipt({ friendship_id: id })).toEqual({ friendship_id: id });
     expect(readFriendshipReceipt({ friendship_id: id, recipient_id: recipient })).toBeUndefined();
   });
+});
+
+describe('opt-in exact private username routes', () => {
+  const username = 'movie.fan_21';
+  const state = { username, can_change_at: '2027-01-01T22:30:00Z' };
+  const match = { username, ...identity };
+  test('normalizes only bounded ASCII whole handles', () => {
+    for (const input of ['  @Movie.Fan_21  ', 'MOVIE.FAN_21', username])
+      expect(normalizeFriendshipUsername(input)).toBe(username);
+    expect(normalizeFriendshipUsername('A12')).toBe('a12');
+    expect(normalizeFriendshipUsername('a'.repeat(30))).toBe('a'.repeat(30));
+    for (const input of [
+      'ab',
+      'a'.repeat(31),
+      '_abc',
+      'abc_',
+      '.abc',
+      'abc.',
+      'a b',
+      '@@abc',
+      'name@example.invalid',
+      'Kab',
+      '😀ab',
+      'abc/def',
+      'abc%20def',
+      null,
+      1,
+    ])
+      expect(normalizeFriendshipUsername(input)).toBeUndefined();
+    expect(readFriendshipUsernameState({ username: null, can_change_at: null })).toEqual({
+      username: null,
+      can_change_at: null,
+    });
+    expect(readFriendshipUsernameState(state)).toEqual(state);
+    expect(readFriendshipUsernameState({ ...state, username: '@Movie.Fan_21' })).toBeUndefined();
+    expect(readFriendshipUsernameState({ ...state, username: null })).toBeUndefined();
+    expect(readFriendshipUsernameState({ ...state, can_change_at: null })).toBeUndefined();
+    expect(readFriendshipUsernameResult(match)).toEqual(match);
+    expect(readFriendshipUsernameResult({ ...match, account_id: id })).toBeUndefined();
+  });
+  test('own GET and PUT plus exact authenticated POST lookup/request, never a query', async () => {
+    reply({ username: null, can_change_at: null });
+    await expect(request('/friendships/username/me').promise).resolves.toEqual({
+      username: null,
+      can_change_at: null,
+    });
+    reply(state);
+    const updated = request(
+      '/friendships/username/me',
+      'PUT',
+      JSON.stringify({ username: ' @Movie.Fan_21 ' }),
+      jsonHeaders,
+    );
+    await expect(updated.promise).resolves.toEqual(state);
+    expect(updated.responseHeaders.get('cache-control')).toBe('no-store, private');
+    expect(fetcher.mock.calls.at(-1)![1]).toMatchObject({
+      method: 'PUT',
+      body: JSON.stringify({ username }),
+    });
+    reply(match);
+    const found = request(
+      '/friendships/lookup',
+      'POST',
+      JSON.stringify({ username: '@MOVIE.FAN_21' }),
+      jsonHeaders,
+    );
+    await expect(found.promise).resolves.toEqual(match);
+    expect(found.responseHeaders.get('cache-control')).toBe('no-store, private');
+    expect(fetcher.mock.calls.at(-1)![0].href).toBe(
+      'http://127.0.0.1:18081/api/monolith/friendships/lookup',
+    );
+    expect(fetcher.mock.calls.at(-1)![1]).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify({ username }),
+      headers: {
+        authorization: 'Bearer fixture-token',
+        accept: 'application/json',
+        'content-type': 'application/json',
+      },
+    });
+    for (const status of [201, 200]) {
+      reply({ friendship_id: id }, status);
+      await expect(
+        request(
+          '/friendships/requests/by-username',
+          'POST',
+          JSON.stringify({ username }),
+          jsonHeaders,
+        ).promise,
+      ).resolves.toEqual({ friendship_id: id });
+      expect(kit.setStatus).toHaveBeenLastCalledWith(expect.anything(), status);
+    }
+  });
+  test('no public or GET lookup, prefix queries, raw IDs or broad requests', async () => {
+    for (const [path, method] of [
+      ['/friendships/lookup', 'GET'],
+      ['/friendships/lookup?username=a12', 'GET'],
+      ['/friendships/username/' + id, 'GET'],
+      ['/friendships/requests/by-username', 'GET'],
+      ['/friendships/username/me', 'POST'],
+      ['/friendships/lookup/a12', 'POST'],
+    ])
+      await expect(request(path!, method!).promise).rejects.toMatchObject({ status: 404 });
+    await expect(request('/friendships/username/me?username=a12').promise).rejects.toMatchObject({
+      status: 400,
+    });
+    await expect(
+      request('/friendships/lookup?username=a12', 'POST', JSON.stringify({ username }), jsonHeaders)
+        .promise,
+    ).rejects.toMatchObject({ status: 400 });
+    for (const body of [
+      '{"username":"ab"}',
+      '{"username":"name@example.invalid"}',
+      '{"username":"abc*"}',
+      '{"username":"_abc"}',
+      '{"username":"abc."}',
+      JSON.stringify({ username, account_id: id }),
+      JSON.stringify({ recipient_id: recipient }),
+      '{"username":"abc","usernam\u0065":"def"}',
+      '{"username":"abc"}{}',
+    ])
+      for (const path of [
+        '/friendships/lookup',
+        '/friendships/requests/by-username',
+        '/friendships/username/me',
+      ])
+        await expect(
+          request(path, path.endsWith('/me') ? 'PUT' : 'POST', body, jsonHeaders).promise,
+        ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      request('/friendships/lookup', 'POST', JSON.stringify({ username }), {
+        'content-type': 'text/plain',
+      }).promise,
+    ).rejects.toMatchObject({ status: 400 });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  test('strict own state and minimal lookup receipt reject mismatched or broader identities', async () => {
+    for (const invalid of [
+      { ...match, username: 'other.handle' },
+      { ...match, email: 'private@example.invalid' },
+      { ...match, account_id: id },
+      { ...match, avatar_url: 'https://fixture.invalid/photo.png' },
+      { ...match, progression_badge: { highest_level_badge: 50, legacy_badge: true, total_xp: 1 } },
+      { ...match, username: '@Movie.Fan_21' },
+    ]) {
+      reply(invalid);
+      await expect(
+        request('/friendships/lookup', 'POST', JSON.stringify({ username }), jsonHeaders).promise,
+      ).rejects.toMatchObject({ status: 502 });
+    }
+    reply({ ...state, username: 'other.handle' });
+    await expect(
+      request('/friendships/username/me', 'PUT', JSON.stringify({ username }), jsonHeaders).promise,
+    ).rejects.toMatchObject({ status: 502 });
+    reply({ ...state, can_change_at: 'tomorrow' });
+    await expect(request('/friendships/username/me').promise).rejects.toMatchObject({
+      status: 502,
+    });
+    reply({ friendship_id: id, username }, 201);
+    await expect(
+      request(
+        '/friendships/requests/by-username',
+        'POST',
+        JSON.stringify({ username }),
+        jsonHeaders,
+      ).promise,
+    ).rejects.toMatchObject({ status: 502 });
+  });
+  test('authenticated lookup errors are sanitized and same-session checked', async () => {
+    kit.session.mockRejectedValueOnce({ status: 401 });
+    await expect(
+      request('/friendships/lookup', 'POST', JSON.stringify({ username }), jsonHeaders).promise,
+    ).rejects.toMatchObject({ status: 401 });
+    expect(fetcher).not.toHaveBeenCalled();
+    for (const status of [400, 404, 409, 429]) {
+      reply(
+        { code: 'backend.secret', display_name: 'Private', email: 'private@example.invalid' },
+        status,
+      );
+      await expect(
+        request('/friendships/lookup', 'POST', JSON.stringify({ username }), jsonHeaders).promise,
+      ).rejects.toMatchObject({ status, message: 'Friendship unavailable' });
+    }
+    reply(match);
+    kit.active.mockReturnValueOnce(false);
+    await expect(
+      request('/friendships/lookup', 'POST', JSON.stringify({ username }), jsonHeaders).promise,
+    ).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+test('preserves only confirmed exact domain error codes for matching route/status, never extra identities', async () => {
+  const body = JSON.stringify({ username: 'movie.fan' });
+  for (const code of ['friendship.username_unavailable', 'friendship.username_cooldown']) {
+    reply({ code }, 409);
+    await expect(
+      request('/friendships/username/me', 'PUT', body, jsonHeaders).promise,
+    ).rejects.toMatchObject({ status: 409, data: { code } });
+  }
+  reply({ code: 'friendship.lookup_limit' }, 429);
+  await expect(
+    request('/friendships/lookup', 'POST', body, jsonHeaders).promise,
+  ).rejects.toMatchObject({ status: 429, data: { code: 'friendship.lookup_limit' } });
+  for (const code of [
+    'friendship.incoming_pending',
+    'friendship.cooldown',
+    'friendship.invalid_transition',
+  ]) {
+    reply({ code }, 409);
+    await expect(
+      request('/friendships/requests/by-username', 'POST', body, jsonHeaders).promise,
+    ).rejects.toMatchObject({ status: 409, data: { code } });
+  }
+  for (const code of ['friendship.rate_limit', 'friendship.pending_limit']) {
+    reply({ code }, 429);
+    await expect(
+      request('/friendships/requests/by-username', 'POST', body, jsonHeaders).promise,
+    ).rejects.toMatchObject({ status: 429, data: { code } });
+  }
+  reply({ code: 'friendship.not_found' }, 404);
+  await expect(
+    request('/friendships/lookup', 'POST', body, jsonHeaders).promise,
+  ).rejects.toMatchObject({ status: 404, data: { code: 'friendship.not_found' } });
+  for (const malformed of [
+    { code: 'friendship.username_cooldown' },
+    { code: 'friendship.lookup_limit', display_name: 'Private identity' },
+    { code: 'friendship.other' },
+  ]) {
+    reply(malformed, 429);
+    await expect(
+      request('/friendships/lookup', 'POST', body, jsonHeaders).promise,
+    ).rejects.not.toHaveProperty('data');
+  }
 });

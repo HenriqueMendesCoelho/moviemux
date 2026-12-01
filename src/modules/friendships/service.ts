@@ -7,6 +7,9 @@ import {
   readFriendshipCandidates,
   readFriendshipPage,
   readFriendshipReceipt,
+  normalizeFriendshipUsername,
+  readFriendshipUsernameState,
+  readFriendshipUsernameResult,
   type FriendshipAction,
   type FriendshipView,
 } from './contract';
@@ -26,7 +29,41 @@ async function transition(id: string, action: FriendshipAction) {
   const result = await http.post(root + '/' + id + '/' + action);
   if (result.status !== 204) throw new Error('Unconfirmed friendship action');
 }
+function usernameBody(input: string) {
+  const username = normalizeFriendshipUsername(input);
+  if (!username) throw new Error('Invalid username');
+  return { username };
+}
 export const FriendshipService = {
+  async username() {
+    const result = await http.get(root + '/username/me');
+    if (result.status !== 200) throw new Error('Unconfirmed username state');
+    return confirmed(readFriendshipUsernameState(result.data));
+  },
+  async setUsername(input: string) {
+    const body = usernameBody(input);
+    const result = await http.put(root + '/username/me', body);
+    const state = confirmed(readFriendshipUsernameState(result.data));
+    if (result.status !== 200 || state.username !== body.username)
+      throw new Error('Unconfirmed username update');
+    return state;
+  },
+  async lookupUsername(input: string) {
+    const body = usernameBody(input);
+    const result = await http.post(root + '/lookup', body);
+    const identity = confirmed(readFriendshipUsernameResult(result.data));
+    if (result.status !== 200 || identity.username !== body.username)
+      throw new Error('Unconfirmed username lookup');
+    return identity;
+  },
+  async requestByUsername(input: string) {
+    const body = usernameBody(input);
+    const result = await http.post(root + '/requests/by-username', body);
+    if (result.status !== 200 && result.status !== 201)
+      throw new Error('Unconfirmed friendship request');
+    return confirmed(readFriendshipReceipt(result.data));
+  },
+
   async candidates(after?: string, limit = FRIENDSHIP_DEFAULT_LIMIT) {
     const result = await http.get(root + '/candidates', { params: paging(after, limit) });
     return confirmed(readFriendshipCandidates(result.data, limit, after));

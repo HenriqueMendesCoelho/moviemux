@@ -35,6 +35,7 @@
     <section v-else ref="panel" tabindex="-1" class="mm-card mm-profile-panel mm-glass-panel">
       <template v-if="tab === 'myData'">
         <PanelProfile />
+        <OwnFriendshipUsername class="mm-profile-username" />
         <RankingInvitationAddress class="mm-profile-invitation-address" />
       </template>
       <PanelSecurityProfile v-else />
@@ -47,6 +48,7 @@ const { t } = useI18n();
 import { ref, watch, nextTick } from 'vue';
 import BaseContainerMain from 'src/core/components/BaseContainerMain.vue';
 import RankingInvitationAddress from '~/modules/ranking/components/RankingInvitationAddress.vue';
+import OwnFriendshipUsername from '~/modules/friendships/components/OwnFriendshipUsername.vue';
 import ProfileProgression from '~/modules/progression/components/ProfileProgression.vue';
 import SelfIdentityBadges from '~/modules/progression/components/SelfIdentityBadges.vue';
 import PanelProfile from '../components/PanelProfile.vue';
@@ -112,6 +114,9 @@ watch(tab, async () => {
   border-radius: var(--mm-radius, 18px);
   box-shadow: var(--mm-shadow-panel, none);
   min-width: 0;
+}
+.mm-profile-username {
+  margin-top: 1.5rem;
 }
 .mm-profile-invitation-address {
   margin-top: 2rem;

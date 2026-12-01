@@ -8,6 +8,8 @@ import BaseModal from '~/core/components/BaseModal.vue';
 import AccountIdentityBadges from '~/modules/progression/components/AccountIdentityBadges.vue';
 import type { FriendshipCandidate, FriendshipItem, FriendshipView } from '../contract';
 import { FriendshipService } from '../service';
+import OwnFriendshipUsername from '../components/OwnFriendshipUsername.vue';
+import FriendshipUsernameLookup from '../components/FriendshipUsernameLookup.vue';
 
 type Tab = FriendshipView | 'CANDIDATES';
 type Row = FriendshipItem | FriendshipCandidate;
@@ -306,6 +308,7 @@ async function act(action: Action, row: Row) {
         </button>
       </header>
 
+      <OwnFriendshipUsername />
       <div
         class="mm-panel mm-glass-panel mm-friends-tabs"
         role="tablist"
@@ -342,6 +345,7 @@ async function act(action: Action, row: Row) {
           <h2>{{ t('friendships.' + activeLabel) }}</h2>
           <p class="mm-muted">{{ t('friendships.' + activeLabel + 'Description') }}</p>
         </div>
+        <FriendshipUsernameLookup v-if="view === 'CANDIDATES'" @requested="refresh" />
         <p v-if="actionNotice" role="status" class="mm-friends-feedback">
           {{ t('friendships.' + actionNotice) }}
         </p>

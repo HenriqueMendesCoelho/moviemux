@@ -11,6 +11,9 @@ import {
   readFriendshipPage,
   readFriendshipReceipt,
   readFriendshipRequest,
+  readFriendshipUsernameRequest,
+  readFriendshipUsernameState,
+  readFriendshipUsernameResult,
   type FriendshipAction,
   type FriendshipView,
 } from '../../modules/friendships/contract';
@@ -18,11 +21,28 @@ import {
 export const FRIENDSHIP_BODY_LIMIT = 1024;
 const RESPONSE_LIMIT = 128 * 1024;
 export type FriendshipOperation =
-  { kind: 'candidates' | 'list' | 'request' } | { kind: FriendshipAction; id: string };
+  | {
+      kind:
+        | 'candidates'
+        | 'list'
+        | 'request'
+        | 'username-read'
+        | 'username-write'
+        | 'lookup'
+        | 'request-username';
+    }
+  | { kind: FriendshipAction; id: string };
 export function friendshipOperation(path: string, method: string): FriendshipOperation | undefined {
   if (method === 'GET' && path === '/friendships/candidates') return { kind: 'candidates' };
   if (method === 'GET' && path === '/friendships') return { kind: 'list' };
   if (method === 'POST' && path === '/friendships/requests') return { kind: 'request' };
+  if (path === '/friendships/username/me') {
+    if (method === 'GET') return { kind: 'username-read' };
+    if (method === 'PUT') return { kind: 'username-write' };
+  }
+  if (method === 'POST' && path === '/friendships/lookup') return { kind: 'lookup' };
+  if (method === 'POST' && path === '/friendships/requests/by-username')
+    return { kind: 'request-username' };
   const match = /^\/friendships\/([^/]+)\/([^/]+)$/.exec(path);
   if (method === 'POST' && match && isFriendshipId(match[1]) && isFriendshipAction(match[2]))
     return { kind: match[2], id: match[1] };
@@ -145,7 +165,8 @@ function parseFriendshipJson(raw: string): unknown {
   skip();
   if (pos === raw.length) return result;
 }
-export const friendshipBodyless = (operation: FriendshipOperation) => operation.kind !== 'request';
+export const friendshipBodyless = (operation: FriendshipOperation) =>
+  !['request', 'username-write', 'lookup', 'request-username'].includes(operation.kind);
 export function friendshipBody(
   operation: FriendshipOperation,
   raw: string,
@@ -157,7 +178,11 @@ export function friendshipBody(
   }
   if (contentType !== 'application/json' || !raw || Buffer.byteLength(raw) > FRIENDSHIP_BODY_LIMIT)
     return invalidFriendship();
-  const body = readFriendshipRequest(parseFriendshipJson(raw));
+  const value = parseFriendshipJson(raw);
+  const body =
+    operation.kind === 'request'
+      ? readFriendshipRequest(value)
+      : readFriendshipUsernameRequest(value);
   if (!body) return invalidFriendship();
   return JSON.stringify(body);
 }
@@ -166,11 +191,29 @@ export function friendshipResponse(
   status: number,
   raw: string,
   page: Paging,
+  body?: string,
 ): unknown {
   if (Buffer.byteLength(raw) > RESPONSE_LIMIT) return invalidResponse();
-  if (operation.kind === 'request') {
+  if (operation.kind === 'request' || operation.kind === 'request-username') {
     if (status !== 200 && status !== 201) return invalidResponse();
     return readFriendshipReceipt(parseFriendshipJson(raw)) ?? invalidResponse();
+  }
+  if (
+    operation.kind === 'username-read' ||
+    operation.kind === 'username-write' ||
+    operation.kind === 'lookup'
+  ) {
+    if (status !== 200) return invalidResponse();
+    const rawValue = parseFriendshipJson(raw);
+    if (operation.kind === 'username-read')
+      return readFriendshipUsernameState(rawValue) ?? invalidResponse();
+    const submitted = readFriendshipUsernameRequest(parseFriendshipJson(body ?? ''));
+    const value =
+      operation.kind === 'lookup'
+        ? readFriendshipUsernameResult(rawValue)
+        : readFriendshipUsernameState(rawValue);
+    if (!submitted || !value || value.username !== submitted.username) return invalidResponse();
+    return value;
   }
   if (operation.kind === 'list' || operation.kind === 'candidates') {
     if (status !== 200) return invalidResponse();
@@ -201,6 +244,50 @@ async function readBounded(response: Response, limit: number): Promise<string> {
     chunks.push(value);
   }
   return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
+}
+
+function verifiedErrorCode(
+  operation: FriendshipOperation,
+  status: number,
+  raw: string,
+): string | undefined {
+  const value = parseFriendshipJson(raw);
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    Object.keys(value).length !== 1 ||
+    !Object.hasOwn(value, 'code')
+  )
+    return;
+  const code = (value as { code?: unknown }).code;
+  if (typeof code !== 'string') return;
+  if (status === 400 && code === 'friendship.invalid_request') return code;
+  if (status === 404 && code === 'friendship.not_found') return code;
+  if (
+    operation.kind === 'username-write' &&
+    status === 409 &&
+    ['friendship.username_unavailable', 'friendship.username_cooldown'].includes(code)
+  )
+    return code;
+  if (operation.kind === 'lookup' && status === 429 && code === 'friendship.lookup_limit')
+    return code;
+  if (
+    (operation.kind === 'request' || operation.kind === 'request-username' || 'id' in operation) &&
+    status === 409 &&
+    [
+      'friendship.incoming_pending',
+      'friendship.cooldown',
+      'friendship.invalid_transition',
+    ].includes(code)
+  )
+    return code;
+  if (
+    (operation.kind === 'request' || operation.kind === 'request-username') &&
+    status === 429 &&
+    ['friendship.rate_limit', 'friendship.pending_limit'].includes(code)
+  )
+    return code;
 }
 
 export async function friendshipUpstream(
@@ -239,7 +326,14 @@ export async function friendshipUpstream(
     throw createError({ status: 502, message: 'API unavailable' });
   }
   if (!response.ok) {
-    await response.body?.cancel().catch(() => {});
+    let code: string | undefined;
+    if ([400, 404, 409, 429].includes(response.status)) {
+      try {
+        code = verifiedErrorCode(operation, response.status, await readBounded(response, 1024));
+      } catch {
+        /* generic sanitized error */
+      }
+    } else await response.body?.cancel().catch(() => {});
     const status = [400, 401, 403, 404, 409, 429].includes(response.status) ? response.status : 502;
     throw createError({
       status,
@@ -249,6 +343,7 @@ export async function friendshipUpstream(
           : status === 403
             ? 'Access denied'
             : 'Friendship unavailable',
+      ...(code ? { data: { code } } : {}),
     });
   }
   let raw: string;
@@ -259,6 +354,6 @@ export async function friendshipUpstream(
   }
   return {
     status: response.status,
-    data: friendshipResponse(operation, response.status, raw, page),
+    data: friendshipResponse(operation, response.status, raw, page, body),
   };
 }

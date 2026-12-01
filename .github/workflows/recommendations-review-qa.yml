@@ -8,12 +8,13 @@ on:
       - feat/review-recommendation-realtime
       - feat/review-friendships
       - feat/review-series-ratings
+      - feat/review-friendship-handles
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
-    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings'
+    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -55,7 +56,7 @@ jobs:
           retention-days: 7
   browser:
     needs: verify
-    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings'
+    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -78,6 +79,7 @@ jobs:
           - recommendations
           - recommendation-realtime
           - friendships
+          - friendship-username
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -130,6 +132,7 @@ jobs:
             recommendations) python scripts/qa/recommendation-visual-qa.py ;;
             recommendation-realtime) python scripts/qa/recommendation-realtime-qa.py ;;
             friendships) python scripts/qa/friendships-visual-qa.py ;;
+            friendship-username) python scripts/qa/friendship-username-visual-qa.py ;;
             *) exit 1 ;;
           esac
       - name: Upload exact-candidate browser evidence
