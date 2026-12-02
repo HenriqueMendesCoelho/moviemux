@@ -93,34 +93,36 @@ onBeforeUnmount(clear);
   >
     {{ name }} <BaseIcon name="chevron-down" />
   </button>
-  <BaseModal v-model="open" :title="t('rankings.switchCollection')">
-    <label
-      >{{ t('rankings.searchCollections')
-      }}<input v-model="query" type="search" class="mm-switch-search"
-    /></label>
-    <p v-if="loading" role="status">{{ t('rankings.loading') }}</p>
-    <div v-if="error" role="alert">
-      {{ t('rankings.loadError') }}
-      <button class="mm-button" @click="load">{{ t('rankings.retry') }}</button>
-    </div>
-    <p v-if="!visible.length && !loading && !error">{{ t('rankings.noMatchingCollections') }}</p>
-    <ul class="mm-switch-list">
-      <li v-for="item in visible" :key="item.ranking_id">
-        <NuxtLink
-          :to="'/movies/collections/' + item.ranking_id"
-          :aria-current="item.ranking_id === rankingId ? 'page' : undefined"
-          @click="open = false"
-        >
-          <span>{{ item.name || t('rankings.unnamed') }}</span>
-          <small v-if="item.ranking_id === favorite">{{ t('rankings.favoriteLabel') }}</small>
-          <BaseIcon v-if="item.ranking_id === rankingId" name="check" />
-        </NuxtLink>
-      </li>
-    </ul>
-    <NuxtLink to="/movies/collections" class="mm-button" @click="open = false">{{
-      t('rankings.title')
-    }}</NuxtLink>
-  </BaseModal>
+  <Teleport to="#teleports">
+    <BaseModal v-model="open" :title="t('rankings.switchCollection')" class="mm-switcher-dialog">
+      <label
+        >{{ t('rankings.searchCollections')
+        }}<input v-model="query" type="search" class="mm-switch-search"
+      /></label>
+      <p v-if="loading" role="status">{{ t('rankings.loading') }}</p>
+      <div v-if="error" role="alert">
+        {{ t('rankings.loadError') }}
+        <button class="mm-button" @click="load">{{ t('rankings.retry') }}</button>
+      </div>
+      <p v-if="!visible.length && !loading && !error">{{ t('rankings.noMatchingCollections') }}</p>
+      <ul class="mm-switch-list">
+        <li v-for="item in visible" :key="item.ranking_id">
+          <NuxtLink
+            :to="'/movies/collections/' + item.ranking_id"
+            :aria-current="item.ranking_id === rankingId ? 'page' : undefined"
+            @click="open = false"
+          >
+            <span>{{ item.name || t('rankings.unnamed') }}</span>
+            <small v-if="item.ranking_id === favorite">{{ t('rankings.favoriteLabel') }}</small>
+            <BaseIcon v-if="item.ranking_id === rankingId" name="check" />
+          </NuxtLink>
+        </li>
+      </ul>
+      <NuxtLink to="/movies/collections" class="mm-button" @click="open = false">{{
+        t('rankings.title')
+      }}</NuxtLink>
+    </BaseModal>
+  </Teleport>
 </template>
 <style scoped>
 .mm-switcher {
@@ -147,9 +149,29 @@ onBeforeUnmount(clear);
   outline: var(--mm-focus-width) solid var(--mm-focus-ring);
   outline-offset: var(--mm-focus-offset);
 }
+.mm-switcher-dialog {
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: normal;
+}
+.mm-switcher-dialog :deep(.mm-modal-header h2) {
+  font-size: 1.5rem;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.mm-switcher-dialog label {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
 .mm-switch-search {
   width: 100%;
-  padding: 12px;
+  min-height: 44px;
+  padding: 10px 12px;
+  font-size: 0.9375rem;
+  font-weight: 400;
   color: var(--mm-text);
   background: var(--mm-surface);
   border: 1px solid var(--mm-border);
@@ -175,6 +197,9 @@ onBeforeUnmount(clear);
   border-radius: 10px;
   text-decoration: none;
   color: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.4;
 }
 .mm-switch-list a:hover,
 .mm-switch-list a[aria-current='page'] {
@@ -186,5 +211,17 @@ onBeforeUnmount(clear);
 }
 .mm-switch-list small {
   color: var(--mm-link);
+  font-size: 0.75rem;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+.mm-switch-list a :deep(svg) {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+.mm-switcher-dialog :deep(> .mm-modal-content > .mm-button) {
+  min-height: 44px;
+  font-size: 0.875rem;
 }
 </style>
