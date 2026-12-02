@@ -1,0 +1,37 @@
+name: MovieMux collection card removal (isolated)
+on:
+  push:
+    branches: [fix/restore-collection-card-removal]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/fix/restore-collection-card-removal'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test && pnpm lint && pnpm typecheck && pnpm build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - run: python scripts/qa/collection-card-removal-visual-qa.py
+      - name: Record immutable evidence
+        if: always()
+        run: mkdir -p qa-artifacts/collection-card-removal && git rev-parse HEAD > qa-artifacts/collection-card-removal/source.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collection-card-removal-evidence
+          path: |
+            qa-artifacts/collection-card-removal/
+          retention-days: 7

@@ -27,6 +27,7 @@ import BaseSelect from '~/core/components/BaseSelect.vue';
 import BaseMultiSelect from '~/core/components/BaseMultiSelect.vue';
 import '~/core/ui/filter-toolbar.css';
 import CollectionPosterCard from '../components/CollectionPosterCard.vue';
+import RankingEntryRecovery from '../components/RankingEntryRecovery.vue';
 import CollectionSwitcher from '../components/CollectionSwitcher.vue';
 import CollectionFloatingActions from '../components/CollectionFloatingActions.vue';
 import CollectionAddDialog from '../components/CollectionAddDialog.vue';
@@ -46,7 +47,48 @@ const name = ref<string | null>(null),
   canAdd = ref(false),
   canCopyRatings = ref(false),
   canManage = ref(false),
+  canRemove = ref(false),
   quickActionsReady = ref(false);
+const removeEntry = ref<{ id: string; title: string } | null>(null);
+const removal = ref<InstanceType<typeof RankingEntryRecovery>>();
+const removalState = ref<'idle' | 'draft' | 'pending'>('idle');
+const removalOpening = ref(false);
+const removalAllowed = computed(
+  () => authorized.value && quickActionsReady.value && canRemove.value,
+);
+async function requestCardRemoval(film: LibraryCard) {
+  const opener = document.activeElement;
+  if (
+    !removalAllowed.value ||
+    removalOpening.value ||
+    removalState.value !== 'idle' ||
+    !(opener instanceof HTMLElement)
+  )
+    return;
+  removalOpening.value = true;
+  removeEntry.value = {
+    id: film.entry_id,
+    title: entryTitle(film, locale.value, t('rankingDetail.untitled')),
+  };
+  try {
+    await nextTick();
+    if (removalAllowed.value) await removal.value?.requestRemove(opener);
+  } finally {
+    removalOpening.value = false;
+  }
+}
+function removalChanged(kind: 'remove' | 'restore', id: string) {
+  if (kind !== 'remove') return;
+  const wasVisible = cards.value.some((item) => item.entry_id === id);
+  cards.value = cards.value.filter((item) => item.entry_id !== id);
+  recent.value = recent.value.filter((item) => item.entry_id !== id);
+  if (wasVisible) total.value = Math.max(0, total.value - 1);
+  void refreshRetained();
+}
+function removalSessionLost() {
+  clear();
+  error.value = true;
+}
 const route = useRoute();
 const router = useRouter();
 const addDialog = ref<InstanceType<typeof CollectionAddDialog>>();
@@ -280,6 +322,11 @@ async function pollVisibleLibrary() {
       summary.capabilities.includes('READ') &&
       summary.capabilities.includes('RATE_OWN');
     canManage.value = summary.can_manage_settings === true;
+    canRemove.value =
+      !summary.archived &&
+      summary.capabilities.some(
+        (capability) => capability === 'REMOVE_ENTRY' || capability === 'REMOVE_OWN_ENTRY',
+      );
     quickActionsReady.value = true;
     void refreshRecent();
     const result = await library.browse(
@@ -363,6 +410,9 @@ function clear() {
   canAdd.value = false;
   canCopyRatings.value = false;
   canManage.value = false;
+  canRemove.value = false;
+  removeEntry.value = null;
+  removalState.value = 'idle';
   quickActionsReady.value = false;
   name.value = null;
   cards.value = [];
@@ -389,6 +439,12 @@ async function init() {
     canCopyRatings.value =
       authorized.value && !summary.archived && summary.capabilities.includes('RATE_OWN');
     canManage.value = authorized.value && summary.can_manage_settings === true;
+    canRemove.value =
+      authorized.value &&
+      !summary.archived &&
+      summary.capabilities.some(
+        (capability) => capability === 'REMOVE_ENTRY' || capability === 'REMOVE_OWN_ENTRY',
+      );
     quickActionsReady.value = authorized.value;
     name.value = summary.name;
     if (!authorized.value) {
@@ -486,6 +542,11 @@ async function refreshRetained(change?: CollectionEntryChange) {
     canAdd.value = summary.capabilities.includes('ADD_ENTRY');
     canCopyRatings.value = !summary.archived && summary.capabilities.includes('RATE_OWN');
     canManage.value = summary.can_manage_settings === true;
+    canRemove.value =
+      !summary.archived &&
+      summary.capabilities.some(
+        (capability) => capability === 'REMOVE_ENTRY' || capability === 'REMOVE_OWN_ENTRY',
+      );
     quickActionsReady.value = true;
     const recentConfirmed = await refreshRecent(
       true,
@@ -712,6 +773,17 @@ watch(locale, () => {
       <button class="mm-button" @click="init">{{ t('catalog.retry') }}</button>
     </div>
     <template v-if="authorized">
+      <RankingEntryRecovery
+        v-if="removalAllowed"
+        ref="removal"
+        :ranking-id="rankingId"
+        :entry="removeEntry"
+        compact
+        @changed="removalChanged"
+        @reconcile="refreshRetained()"
+        @session-lost="removalSessionLost"
+        @interaction="removalState = $event"
+      />
       <div v-if="canCopyRatings" class="tw:flex tw:justify-end tw:mb-3">
         <NuxtLink
           class="mm-button tw:!inline-flex tw:items-center tw:gap-2"
@@ -758,6 +830,8 @@ watch(locale, () => {
             :key="film.entry_id"
             :film="film"
             :ranking-id="rankingId"
+            :can-remove="removalAllowed && removalState === 'idle' && !removalOpening"
+            @remove="requestCardRemoval"
             recent
           />
         </div>
@@ -902,6 +976,8 @@ watch(locale, () => {
             :key="film.entry_id"
             :film="film"
             :ranking-id="rankingId"
+            :can-remove="removalAllowed && removalState === 'idle' && !removalOpening"
+            @remove="requestCardRemoval"
           />
         </div>
         <p v-if="!loading && !error && !cards.length" class="mm-empty">
