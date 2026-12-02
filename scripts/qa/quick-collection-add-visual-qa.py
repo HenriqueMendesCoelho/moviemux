@@ -30,7 +30,12 @@ def geometry(d):
       const rect=n=>n?.getBoundingClientRect();
       const inside=(r,c)=>!!r&&!!c&&r.top>=c.top-1&&r.bottom<=c.bottom+1&&r.left>=c.left-1&&r.right<=c.right+1;
       const clip=n=>{const r=rect(n);return {top:r.top+n.clientTop,bottom:r.top+n.clientTop+n.clientHeight,left:r.left+n.clientLeft,right:r.left+n.clientLeft+n.clientWidth}};
+      const rows=list?Array.from(list.querySelectorAll('.mm-quick-destination')):[];
+      const textRects=row=>{const range=document.createRange();range.selectNodeContents(row.querySelector('span'));return Array.from(range.getClientRects());};
+      const textInsideRows=rows.every(row=>textRects(row).every(r=>inside(r,clip(row)))&&Array.from(row.querySelectorAll('input,svg')).every(n=>inside(rect(n),clip(row))));
+      const rowsSeparated=rows.every((row,i)=>i===0||rect(rows[i-1]).bottom<=rect(row).top+1);
       return {header:inside(rect(header),rect(el)),footer:!footer||inside(rect(footer),rect(el)),
+        textInsideRows,rowsSeparated,selectedLines:selected?textRects(selected).length:0,selectedHeight:selected?rect(selected).height:0,
         bodyNoOverflow:body.scrollWidth<=body.clientWidth+2,
         listNoHorizontal:!list||list.scrollWidth<=list.clientWidth+2,
         listScroll:list?.scrollTop??0,listOverflow:!!list&&list.scrollHeight>list.clientHeight+1,
@@ -47,7 +52,7 @@ def assert_selection(d,short=False):
         if g['selectedInList'] and g['selectedInBody']:break
         time.sleep(.05)
     assert g['selectedInList'] and g['selectedInBody'],g
-    assert g['header'] and g['footer'] and g['bodyNoOverflow'] and g['listNoHorizontal'],g
+    assert g['header'] and g['footer'] and g['bodyNoOverflow'] and g['listNoHorizontal'] and g['textInsideRows'] and g['rowsSeparated'],g
     if short:assert g['allRowsVisible'] and not g['listOverflow'],g
     return g
 def choose(d,title):
@@ -63,7 +68,7 @@ def shot(page,d,prefix,name,width,height):
     rect=d.bounding_box();assert rect and rect['x']>=0 and rect['y']>=0 and rect['x']+rect['width']<=width+1 and rect['y']+rect['height']<=height+1,rect
     assert d.evaluate('el=>el.scrollWidth<=el.clientWidth+2')
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+2')
-    g=geometry(d);assert g['header'] and g['footer'] and g['bodyNoOverflow'] and g['listNoHorizontal'],g
+    g=geometry(d);assert g['header'] and g['footer'] and g['bodyNoOverflow'] and g['listNoHorizontal'] and g['textInsideRows'] and g['rowsSeparated'],g
     for btn in d.locator('.mm-quick-actions .mm-button,.mm-quick-scores button').all():
         size=btn.evaluate("e=>({text:e.innerText,height:e.getBoundingClientRect().height,scroll:e.scrollWidth,client:e.clientWidth})")
         assert size['height']>=43 and size['scroll']<=size['client']+2,size
@@ -118,7 +123,7 @@ try:
                         radios=d.locator('.mm-quick-destination input');radios.first.focus();page.keyboard.press('Space')
                         for _ in range(8):page.keyboard.press('ArrowDown')
                         expect(radios.last).to_be_checked()
-                        g=assert_selection(d);assert g['listOverflow'] and g['listScroll']>0 and g['selectedFocused'],g
+                        g=assert_selection(d);assert g['listOverflow'] and g['listScroll']>0 and g['selectedFocused'] and g['selectedLines']>=2 and g['selectedHeight']>44,g
                         expect(d.locator('.mm-quick-scroll-hint')).to_have_text(labels['scrollCollections'])
                         shot(page,d,pre,'long-list-selection',width,height)
                         d.get_by_role('button',name=labels['cancel'],exact=True).click();expect(d).to_have_count(0)
@@ -180,7 +185,7 @@ try:
                         m=metrics(ctx);assert m['attaches']==3 and m['ratings']==3 and m['entries'][2]['score'] is None and m['reveals']==0 and m['watchlistWrites']==0,m
                         d.get_by_role('button',name=labels['done'],exact=True).click();expect(d).to_have_count(0)
                         assert not errors,errors
-                        results.append({'locale':locale,'theme':theme,'width':width,'zero':True,'duplicate':True,'partial':True,'ratingOnlyRetry':True,'addOnlyPermission':True,'readOnlyExcluded':True,'semanticActions':True,'shortListRowsFullyVisible':True,'longListSelectionVisible':True,'stickyHeaderFooter':True,'cancelWithoutWrite':True,'noRevealOrWatchlistWrite':True,'passed':True})
+                        results.append({'locale':locale,'theme':theme,'width':width,'zero':True,'duplicate':True,'partial':True,'ratingOnlyRetry':True,'addOnlyPermission':True,'readOnlyExcluded':True,'semanticActions':True,'shortListRowsFullyVisible':True,'longListSelectionVisible':True,'longNameTextContained':True,'rowsSeparated':True,'stickyHeaderFooter':True,'cancelWithoutWrite':True,'noRevealOrWatchlistWrite':True,'passed':True})
                     except Exception as e:
                         page.screenshot(path=OUT/f'{pre}-failure.png');(OUT/f'{pre}-failure-aria.txt').write_text(page.locator('body').aria_snapshot());results.append({'locale':locale,'theme':theme,'width':width,'passed':False,'error':str(e)});raise
                     finally:ctx.close()

@@ -1,5 +1,5 @@
 """Real Chromium collection card recovery action, synthetic loopback only."""
-import json, os, secrets, subprocess, time, urllib.request
+import json, os, re, secrets, subprocess, time, urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
@@ -25,10 +25,23 @@ def assert_removal_style(panel,theme,width,label,phase):
     g=panel.evaluate("""el=>{const item=el.querySelector('button.mm-context-danger'),icons=Array.from(el.querySelectorAll('.mm-context-items button svg,.mm-context-items a svg')),r=item.getBoundingClientRect(),icon=item.querySelector('svg'),ir=icon?.getBoundingClientRect();return {color:getComputedStyle(item).color,iconColor:icon&&getComputedStyle(icon).stroke,iconWidth:ir?.width,iconHeight:ir?.height,aligned:!!ir&&icons.length===3&&icons.every(x=>Math.abs(x.getBoundingClientRect().left-ir.left)<1),centered:!!ir&&Math.abs((r.top+r.bottom)/2-(ir.top+ir.bottom)/2)<1,touch:r.height,glass:getComputedStyle(el).backdropFilter}}""")
     expected='rgb(138, 53, 69)' if theme=='light' else 'rgb(231, 166, 176)'
     assert g['color']==expected and g['iconColor']==expected and g['iconWidth']==20 and g['iconHeight']==20 and g['aligned'] and g['centered'] and g['touch']>=43 and 'blur' in g['glass'],g
+    def assert_red_background(stage):
+        v=remove.evaluate("""e=>({color:getComputedStyle(e).backgroundColor,hover:e.matches(':hover'),focused:document.activeElement===e})""")
+        channels=re.findall(r'[0-9.]+',v['color'])
+        assert len(channels)==4 and tuple(int(n) for n in channels[:3])==(204,69,91) and abs(float(channels[3])-0.12)<=0.005,{'stage':stage,'actual':v}
+        return v
     if width>=761:
         remove.hover()
-        assert remove.evaluate("e=>getComputedStyle(e).backgroundColor")=='rgba(204, 69, 91, 0.12)'
+        expect(remove).to_be_focused()
+        g['hover']=assert_red_background('hover');assert g['hover']['hover'],g
     panel.screenshot(path=OUT/f'{label}-{phase}-menu-detail.png',animations='disabled')
+    if width>=761:
+        panel.locator('[role=menuitem]').first.hover()
+        panel.locator('[role=menuitem]').first.press('End')
+        expect(remove).to_be_focused()
+        g['focus']=assert_red_background('keyboard focus');assert g['focus']['focused'] and not g['focus']['hover'],g
+    return g
+
 def menu(page, selector):
     trigger=page.locator(selector).first.locator('.mm-context-trigger')
     expect(trigger).to_be_visible();trigger.click()
@@ -53,7 +66,7 @@ try:
                     context.add_cookies([{'name':'moviemux-language','value':'pt-BR','url':ORIGIN},{'name':'theme','value':theme,'url':ORIGIN}])
                     assert context.request.post(ORIGIN+'/api/login',headers={'Origin':ORIGIN},data={'email':'demo@moviemux.test','password':'fictional-test-only'}).ok
                     page=context.new_page()
-                    previews=[];writes=[];removed=set();errors=[]
+                    previews=[];writes=[];removed=set();errors=[];styles=[]
                     page.on('pageerror',lambda error:errors.append(str(error)))
                     def summary(route):
                         upstream=route.fetch();data=upstream.json()
@@ -94,7 +107,7 @@ try:
                             expect(remove).to_have_count(0);assert not previews and not writes
                         else:
                             expect(remove).to_be_visible()
-                            assert_removal_style(panel,theme,width,label,'grid')
+                            styles.append(assert_removal_style(panel,theme,width,label,'grid'))
                             page.screenshot(path=OUT/f'{label}-grid-menu.png',animations='disabled')
                             remove.click()
                             if mode=='own':
@@ -118,7 +131,7 @@ try:
                                 expect(page.get_by_text('Filme removido.',exact=False)).to_be_visible()
                                 trigger,panel=menu(page,'.mm-recent-strip .mm-poster-card')
                                 expect(panel.get_by_text('Remover filme',exact=True)).to_be_visible()
-                                assert_removal_style(panel,theme,width,label,'recent')
+                                styles.append(assert_removal_style(panel,theme,width,label,'recent'))
                                 page.screenshot(path=OUT/f'{label}-recent-menu.png',animations='disabled')
                                 recent_href=page.locator('.mm-recent-strip .mm-poster-card').first.locator('a').first.get_attribute('href')
                                 recent_entry=recent_href.rsplit('/',1)[-1]
@@ -127,7 +140,7 @@ try:
                                 expect(page.locator('.mm-poster-card a[href="'+recent_href+'"]')).to_have_count(0)
                                 assert writes==[entry,recent_entry],writes
                         assert not errors,errors
-                        results.append({'theme':theme,'width':width,'mode':mode,'previews':len(previews),'writes':len(writes),'semanticIcon':mode in ('owner','own'),'passed':True})
+                        results.append({'theme':theme,'width':width,'mode':mode,'previews':len(previews),'writes':len(writes),'semanticIcon':mode in ('owner','own'),'styles':styles,'passed':True})
                     except Exception as error:
                         page.screenshot(path=OUT/f'{label}-failure.png');results.append({'label':label,'error':str(error),'passed':False});raise
                     finally:

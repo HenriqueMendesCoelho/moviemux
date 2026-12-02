@@ -565,7 +565,8 @@ async function reconcileRating(retry = false) {
   min-height: 44px;
 }
 .mm-quick-destinations {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
   max-block-size: 15rem;
   overflow-y: auto;
@@ -591,6 +592,7 @@ async function reconcileRating(retry = false) {
 }
 .mm-quick-destination {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 10px;
   min-height: 44px;
