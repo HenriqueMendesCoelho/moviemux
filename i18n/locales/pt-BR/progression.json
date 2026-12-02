@@ -64,5 +64,9 @@
     "legend": "Lenda do cinema"
   },
   "galleryTitle": "Galeria de conquistas",
-  "galleryHint": "Veja todas as insígnias e conquistas"
+  "galleryHint": "Veja todas as insígnias e conquistas",
+  "manageMedals": "Gerenciar medalhas",
+  "medalAccount": "Conta selecionada",
+  "medalSearch": "Buscar medalhas",
+  "medalEmpty": "Nenhuma medalha encontrada."
 }

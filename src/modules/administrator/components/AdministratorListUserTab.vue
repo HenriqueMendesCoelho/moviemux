@@ -73,13 +73,13 @@
                 >
                   {{ t('account.delete') }}
                 </button>
+                <AdminLegacyControl
+                  :account-id="user.id"
+                  :account-name="user.name"
+                  :disabled="busy"
+                  @changed="load"
+                />
               </div>
-              <AdminLegacyControl
-                class="tw:mt-2"
-                :account-id="user.id"
-                :account-name="user.name"
-                @changed="load"
-              />
             </td>
           </tr>
         </tbody>
@@ -106,7 +106,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 const { t, locale } = useI18n();
-import { computed, onMounted, ref, useId, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import AccountAvatar from '~/core/components/AccountAvatar.vue';
 import AccountIdentityBadges from '~/modules/progression/components/AccountIdentityBadges.vue';
 import { avatarForVisibleName } from '~/modules/profile/avatar/visibleProjection';
@@ -125,6 +125,28 @@ const error = computed(() => errorMessage.value());
 const filter = ref('');
 const searchId = useId();
 const store = useUserStore();
+const actorScope = computed(() =>
+  store.user.isLoged && store.isAdmin && store.user.id && store.user.generation
+    ? `${store.user.id}:${store.user.generation}`
+    : '',
+);
+let epoch = 0;
+let disposed = false;
+watch(
+  actorScope,
+  () => {
+    epoch++;
+    users.value = [];
+    busy.value = false;
+    errorMessage.value = () => '';
+    if (actorScope.value) void load();
+  },
+  { flush: 'sync' },
+);
+onBeforeUnmount(() => {
+  disposed = true;
+  epoch++;
+});
 const visibleUsers = computed(() =>
   users.value.filter((user) =>
     `${user.name} ${user.email}`.toLocaleLowerCase().includes(filter.value.toLocaleLowerCase()),
@@ -147,15 +169,19 @@ function formatDate(value?: Date | string) {
   return value ? new Date(value).toLocaleString(locale.value) : t('account.notRecorded');
 }
 async function load() {
-  if (busy.value) return;
+  if (busy.value || !actorScope.value) return;
+  const version = ++epoch,
+    actor = actorScope.value;
+  const current = () => !disposed && epoch === version && actorScope.value === actor;
   busy.value = true;
   errorMessage.value = () => '';
   try {
-    users.value = await UserService.listUsersAdm();
+    const result = await UserService.listUsersAdm();
+    if (current()) users.value = result;
   } catch {
-    errorMessage.value = () => t('account.usersLoadFailed');
+    if (current()) errorMessage.value = () => t('account.usersLoadFailed');
   } finally {
-    busy.value = false;
+    if (current()) busy.value = false;
   }
 }
 async function copy(email: string) {
@@ -169,20 +195,26 @@ async function copy(email: string) {
 async function remove(user: User) {
   if (
     busy.value ||
+    !actorScope.value ||
     user.id === store.user.id ||
     !window.confirm(t('account.deleteUserConfirm', { name: user.name, email: user.email }))
   )
     return;
+  const version = ++epoch,
+    actor = actorScope.value;
+  const current = () => !disposed && epoch === version && actorScope.value === actor;
   busy.value = true;
   errorMessage.value = () => '';
   try {
     await UserService.deleteUser(user.id);
-    users.value = users.value.filter((item) => item.id !== user.id);
-    showSuccess(() => t('account.userDeleted'));
+    if (current()) {
+      users.value = users.value.filter((item) => item.id !== user.id);
+      showSuccess(() => t('account.userDeleted'));
+    }
   } catch {
-    errorMessage.value = () => t('account.userDeleteFailed');
+    if (current()) errorMessage.value = () => t('account.userDeleteFailed');
   } finally {
-    busy.value = false;
+    if (current()) busy.value = false;
   }
 }
 </script>

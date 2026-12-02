@@ -38,7 +38,12 @@ const mocks = vi.hoisted(() => ({
 vi.mock('src/core/services/UserService', () => ({ default: mocks }));
 vi.mock('src/core/utils/NotificationUtils', () => ({ showSuccess: mocks.success }));
 vi.mock('src/core/stores/UserStore', () => ({
-  useUserStore: () => ({ user: { id: 'current-admin' }, login: mocks.login, logout: mocks.logout }),
+  useUserStore: () => ({
+    user: { id: 'current-admin', isLoged: true, generation: 'admin-session' },
+    isAdmin: true,
+    login: mocks.login,
+    logout: mocks.logout,
+  }),
 }));
 
 vi.mock('vue-router', () => ({

@@ -1124,15 +1124,13 @@ const server = createServer(async (req, res) => {
     path === '/qa/watchlist-intersection/reset' &&
     req.method === 'POST'
   ) {
-    lists[0]!.movies_wishlists = movies
-      .slice(0, 4)
-      .map((m) => ({
-        tmdb_id: m.tmdb_id,
-        title: m.portuguese_title,
-        title_english: m.english_title,
-        url_image: m.url_image,
-        release_date: m.release_date,
-      }));
+    lists[0]!.movies_wishlists = movies.slice(0, 4).map((m) => ({
+      tmdb_id: m.tmdb_id,
+      title: m.portuguese_title,
+      title_english: m.english_title,
+      url_image: m.url_image,
+      release_date: m.release_date,
+    }));
     res.statusCode = 204;
     res.end();
     return;
@@ -1665,14 +1663,26 @@ const server = createServer(async (req, res) => {
         roles: ['USER'],
       },
     ];
-  else if (path.startsWith('/restricted/user/'))
-    data = {
-      ...user,
-      ...badgeFixture(90, true),
-      ...scopedAvatar,
-      email: decodeURIComponent(path.split('/')[3] || user.email),
-    };
-  else if (path === '/user' || path.startsWith('/user/update')) {
+  else if (path.startsWith('/restricted/user/')) {
+    const email = decodeURIComponent(path.split('/')[3] || user.email);
+    data =
+      email === 'other@moviemux.test'
+        ? {
+            ...user,
+            ...badgeFixture(20, qaLegacy.get(qaProgressOther) === true),
+            ...scopedAvatar,
+            id: qaProgressOther,
+            name: 'Outro cinéfilo',
+            email,
+            roles: ['USER'],
+          }
+        : {
+            ...user,
+            ...badgeFixture(90, qaLegacy.get(qaProgressAccount) === true),
+            ...scopedAvatar,
+            email,
+          };
+  } else if (path === '/user' || path.startsWith('/user/update')) {
     if (req.method === 'GET' && profileDelay)
       await new Promise((resolve) => setTimeout(resolve, profileDelay));
     if (req.method === 'PATCH') Object.assign(user, body);
