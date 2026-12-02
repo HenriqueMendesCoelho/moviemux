@@ -106,7 +106,7 @@ defineExpose({ allowDismiss });
     class="mm-collection-add-dialog"
     @hide="emit('hide')"
   >
-    <template v-if="visible">
+    <div v-if="visible" class="mm-collection-add-body">
       <p v-if="success" class="mm-collection-add-success" role="status">
         {{ t('rankingCatalogPicker.' + success) }}
       </p>
@@ -129,47 +129,39 @@ defineExpose({ allowDismiss });
         >{{ t('rankingDetail.manualCatalog') }}</NuxtLink
       >
       <BaseConfirmDialog ref="confirmDialog" @ok="settle(true)" @cancel="settle(false)" />
-    </template>
+    </div>
   </BaseModal>
 </template>
 
 <style scoped>
+.mm-collection-add-dialog {
+  overflow: hidden;
+}
 .mm-collection-add-dialog :deep(> .mm-modal-content) {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: calc(90dvh - 2px);
   padding: clamp(16px, 3vw, 24px);
 }
+.mm-collection-add-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Give keyboard focus outlines room without introducing a separate surface. */
+  margin: -3px;
+  padding: 3px;
+}
 .mm-collection-add-dialog :deep(> .mm-modal-content > .mm-modal-header) {
-  position: sticky;
-  top: 0;
-  z-index: 2;
+  flex: 0 0 auto;
   flex-wrap: nowrap;
   gap: 8px;
-  margin: -4px 0 12px;
-  padding-block: 4px;
-  background: var(--mm-overlay-bg);
-  border-radius: var(--mm-control-radius);
+  margin: 0 0 12px;
+  background: transparent;
 }
 .mm-collection-add-dialog :deep(> .mm-modal-content > .mm-modal-header h2) {
   flex: 1 1 0;
   font-size: clamp(1.2rem, 5vw, 1.65rem);
-}
-@supports (backdrop-filter: blur(12px)) {
-  .mm-collection-add-dialog :deep(> .mm-modal-content > .mm-modal-header) {
-    background: var(--mm-popup-strong-glass);
-    backdrop-filter: blur(12px);
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .mm-collection-add-dialog :deep(> .mm-modal-content > .mm-modal-header) {
-    background: var(--mm-overlay-bg);
-    backdrop-filter: none;
-  }
-}
-@media (forced-colors: active) {
-  .mm-collection-add-dialog :deep(> .mm-modal-content > .mm-modal-header) {
-    background: Canvas;
-    color: CanvasText;
-    backdrop-filter: none;
-  }
 }
 .mm-collection-add-success {
   margin: 0 0 12px;

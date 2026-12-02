@@ -16,12 +16,13 @@ on:
       - feat/consistent-film-card-density
       - feat/review-mobile-film-workflows
       - feat/review-v39-mobile
+      - fix/collection-add-modal-header
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
-    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles' || github.ref == 'refs/heads/fix/post-release-ui-regressions' || github.ref == 'refs/heads/feat/profile-photo-integrated' || github.ref == 'refs/heads/feat/review-watchlist-collection-intersection' || github.ref == 'refs/heads/feat/review-avatar-watchlist' || github.ref == 'refs/heads/feat/consistent-film-card-density' || github.ref == 'refs/heads/feat/review-mobile-film-workflows' || github.ref == 'refs/heads/feat/review-v39-mobile'
+    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles' || github.ref == 'refs/heads/fix/post-release-ui-regressions' || github.ref == 'refs/heads/feat/profile-photo-integrated' || github.ref == 'refs/heads/feat/review-watchlist-collection-intersection' || github.ref == 'refs/heads/feat/review-avatar-watchlist' || github.ref == 'refs/heads/feat/consistent-film-card-density' || github.ref == 'refs/heads/feat/review-mobile-film-workflows' || github.ref == 'refs/heads/feat/review-v39-mobile' || github.ref == 'refs/heads/fix/collection-add-modal-header'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -63,7 +64,7 @@ jobs:
           retention-days: 7
   browser:
     needs: verify
-    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles' || github.ref == 'refs/heads/fix/post-release-ui-regressions' || github.ref == 'refs/heads/feat/profile-photo-integrated' || github.ref == 'refs/heads/feat/review-watchlist-collection-intersection' || github.ref == 'refs/heads/feat/review-avatar-watchlist' || github.ref == 'refs/heads/feat/consistent-film-card-density' || github.ref == 'refs/heads/feat/review-mobile-film-workflows' || github.ref == 'refs/heads/feat/review-v39-mobile'
+    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles' || github.ref == 'refs/heads/fix/post-release-ui-regressions' || github.ref == 'refs/heads/feat/profile-photo-integrated' || github.ref == 'refs/heads/feat/review-watchlist-collection-intersection' || github.ref == 'refs/heads/feat/review-avatar-watchlist' || github.ref == 'refs/heads/feat/consistent-film-card-density' || github.ref == 'refs/heads/feat/review-mobile-film-workflows' || github.ref == 'refs/heads/feat/review-v39-mobile' || github.ref == 'refs/heads/fix/collection-add-modal-header'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:

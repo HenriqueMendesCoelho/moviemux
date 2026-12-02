@@ -1,12 +1,12 @@
 name: MovieMux contextual collection add (isolated)
 on:
   push:
-    branches: [feat/collection-add-dialog, feat/review-mobile-film-workflows, feat/review-v39-mobile]
+    branches: [feat/collection-add-dialog, feat/review-mobile-film-workflows, feat/review-v39-mobile, fix/collection-add-modal-header]
 permissions:
   contents: read
 jobs:
   verify:
-    if: github.ref == 'refs/heads/feat/collection-add-dialog' || github.ref == 'refs/heads/feat/review-mobile-film-workflows' || github.ref == 'refs/heads/feat/review-v39-mobile'
+    if: github.ref == 'refs/heads/feat/collection-add-dialog' || github.ref == 'refs/heads/feat/review-mobile-film-workflows' || github.ref == 'refs/heads/feat/review-v39-mobile' || github.ref == 'refs/heads/fix/collection-add-modal-header'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
