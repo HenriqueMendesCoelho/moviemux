@@ -5,29 +5,26 @@
     :disabled="disabled || busy"
     @click="openReview"
   >
-    {{ t('library.intersectionAction') }}
+    <BaseIcon name="check" />{{ t('library.intersectionAction') }}
   </button>
   <BaseModal
     :model-value="open"
     :title="t('library.intersectionTitle')"
-    wide
+    class="mm-intersection-modal"
     @update:model-value="setOpen"
   >
     <section v-if="open" class="mm-intersection-dialog">
-      <p>{{ t('library.intersectionHelp', { name: wishlist.name }) }}</p>
-      <label for="intersection-collection">{{ t('library.intersectionCollection') }}</label>
-      <select
-        id="intersection-collection"
+      <p class="mm-intersection-help">
+        {{ t('library.intersectionHelp', { name: wishlist.name }) }}
+      </p>
+      <BaseSelect
         v-model="collection"
-        class="mm-input"
+        :label="t('library.intersectionCollection')"
+        :options="collectionOptions"
         :disabled="busy || directoryLoading"
+        inline
         @change="review"
-      >
-        <option value="">{{ t('library.intersectionChoose') }}</option>
-        <option v-for="item in collections" :key="item.ranking_id" :value="item.ranking_id">
-          {{ item.name || item.ranking_id }}
-        </option>
-      </select>
+      />
       <button
         v-if="directoryCursor"
         type="button"
@@ -35,7 +32,7 @@
         :disabled="busy || directoryLoading"
         @click="loadCollections(directoryCursor)"
       >
-        {{ t('library.intersectionMoreCollections') }}
+        <BaseIcon name="chevron-down" />{{ t('library.intersectionMoreCollections') }}
       </button>
       <p v-if="directoryLoading" role="status">{{ t('library.intersectionLoading') }}</p>
       <p v-if="problem" class="mm-error" role="alert">{{ t(problem) }}</p>
@@ -46,7 +43,7 @@
         :disabled="busy"
         @click="retryReview"
       >
-        {{ t('library.intersectionRefresh') }}
+        <BaseIcon name="refresh" />{{ t('library.intersectionRefresh') }}
       </button>
       <div v-if="collection && !needsReview" class="mm-intersection-results">
         <p v-if="busy && !ids.length" role="status">{{ t('library.intersectionLoading') }}</p>
@@ -62,7 +59,7 @@
               :disabled="busy || confirming || selected.length >= 100"
               @click="selectVisible"
             >
-              {{ t('library.intersectionSelectVisible') }}
+              <BaseIcon name="check" />{{ t('library.intersectionSelectVisible') }}
             </button>
             <button
               type="button"
@@ -70,11 +67,15 @@
               :disabled="busy || confirming || !selected.length"
               @click="selected = []"
             >
-              {{ t('library.intersectionClear') }}
+              <BaseIcon name="close" />{{ t('library.intersectionClear') }}
             </button>
           </div>
           <ul class="mm-intersection-list">
-            <li v-for="movie in movies" :key="movie.tmdb_id">
+            <li
+              v-for="movie in movies"
+              :key="movie.tmdb_id"
+              :class="{ 'mm-intersection-picked': selected.includes(movie.tmdb_id) }"
+            >
               <label
                 ><input
                   type="checkbox"
@@ -86,8 +87,21 @@
                     confirming ||
                     (selected.length >= 100 && !selected.includes(movie.tmdb_id))
                   "
-                /><span>{{ movie.title || movie.title_english || movie.tmdb_id }}</span></label
-              >
+                />
+                <BaseCardImage
+                  class="mm-intersection-poster"
+                  :src="tmdbImageUrl(imageBase, movie.url_image, 'w92')"
+                  alt=""
+                  :animate="false"
+                  width="40px"
+                  height="60px"
+                  sizes="40px"
+                  aria-hidden="true"
+                />
+                <span class="mm-intersection-film-title">{{
+                  movie.title || movie.title_english || movie.tmdb_id
+                }}</span>
+              </label>
             </li>
           </ul>
           <button
@@ -97,7 +111,7 @@
             :disabled="busy || confirming"
             @click="loadMatches(cursor)"
           >
-            {{ t('library.intersectionMoreMovies') }}
+            <BaseIcon name="chevron-down" />{{ t('library.intersectionMoreMovies') }}
           </button>
           <div v-if="!confirming" class="mm-actions">
             <button
@@ -106,7 +120,7 @@
               :disabled="busy || !selected.length"
               @click="confirming = true"
             >
-              {{ t('library.intersectionReviewSelection') }}
+              <BaseIcon name="chevron-right" />{{ t('library.intersectionReviewSelection') }}
             </button>
           </div>
           <div
@@ -130,14 +144,14 @@
             </p>
             <div class="mm-actions">
               <button type="button" class="mm-button" :disabled="busy" @click="confirming = false">
-                {{ t('library.cancel') }}</button
+                <BaseIcon name="close" />{{ t('library.cancel') }}</button
               ><button
                 type="button"
                 class="mm-button mm-button-danger mm-intersection-remove"
                 :disabled="busy || !selected.length"
                 @click="remove"
               >
-                {{ t('library.remove') }}
+                <BaseIcon name="check" />{{ t('library.remove') }}
               </button>
             </div>
           </div>
@@ -150,11 +164,17 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import BaseModal from '~/core/components/BaseModal.vue';
+import BaseSelect from '~/core/components/BaseSelect.vue';
+import BaseCardImage from '~/core/components/BaseCardImage.vue';
+import BaseIcon from '~/core/components/BaseIcon.vue';
+import { useRuntimeConfig } from '#imports';
+import { tmdbImageUrl } from '~/modules/movie/utils/MovieStateUtils';
 import { useUserStore } from '~/core/stores/UserStore';
 import type { WatchlistType } from '~/core/types/movie-watchlist/WatchlistType';
 import RankingService, { type RankingSummary } from '~/modules/ranking/services/RankingService';
 import Service from '../services/WatchlistIntersectionService';
 const { t } = useI18n();
+const imageBase = String(useRuntimeConfig().public.tmdbImageBase).replace(/\/$/, '');
 const props = defineProps<{
   wishlist: WatchlistType;
   disabled?: boolean;
@@ -179,6 +199,13 @@ const collections = ref<RankingSummary[]>([]),
 const ids = ref<number[]>([]),
   selected = ref<number[]>([]),
   cursor = ref<number | null>(null);
+const collectionOptions = computed(() => [
+  { value: '', label: t('library.intersectionChoose') },
+  ...collections.value.map((item) => ({
+    value: item.ranking_id,
+    label: item.name || item.ranking_id,
+  })),
+]);
 const collectionName = computed(
   () =>
     collections.value.find((item) => item.ranking_id === collection.value)?.name ||
@@ -395,6 +422,23 @@ async function remove() {
 }
 </script>
 <style scoped>
+.mm-intersection-modal {
+  width: min(650px, calc(100vw - 24px));
+  font-size: 1rem;
+  line-height: 1.5;
+  letter-spacing: normal;
+}
+.mm-intersection-modal :deep(.mm-modal-content) {
+  padding: 24px;
+}
+.mm-intersection-modal :deep(.mm-modal-header) {
+  margin-bottom: 12px;
+}
+.mm-intersection-modal :deep(.mm-modal-header h2) {
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 700;
+}
 .mm-intersection-trigger {
   margin-bottom: 14px;
   min-height: 44px;
@@ -409,20 +453,21 @@ async function remove() {
   margin: 0;
   overflow-wrap: anywhere;
 }
-.mm-intersection-dialog select {
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  color: var(--mm-text);
-  background: var(--mm-raised);
-  border: 1px solid var(--mm-border);
-  border-radius: 10px;
-  padding: 8px;
+.mm-intersection-help {
+  color: var(--mm-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.mm-intersection-dialog :deep(.mm-select-trigger) {
+  border-radius: 12px;
+  font-size: 0.95rem;
 }
 .mm-intersection-results {
   display: grid;
-  gap: 12px;
+  gap: 14px;
   min-width: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--mm-border);
 }
 .mm-intersection-toolbar,
 .mm-actions {
@@ -433,32 +478,63 @@ async function remove() {
 }
 .mm-intersection-toolbar span {
   flex: 1 0 100%;
+  font-weight: 600;
+  color: var(--mm-link);
+  font-size: 0.85rem;
+}
+.mm-intersection-toolbar button {
+  flex: 0 1 auto;
+}
+.mm-intersection-toolbar,
+.mm-actions {
+  justify-content: flex-start;
+}
+.mm-actions {
+  justify-content: flex-end;
 }
 .mm-intersection-list {
   list-style: none;
   margin: 0;
-  padding: 0;
-  max-height: min(40dvh, 320px);
+  padding: 2px;
+  max-height: min(42dvh, 340px);
   overflow: auto;
+  display: grid;
+  gap: 6px;
+}
+.mm-intersection-list li {
   border: 1px solid var(--mm-border);
   border-radius: 12px;
+  background: color-mix(in srgb, var(--mm-raised) 70%, transparent);
 }
-.mm-intersection-list li + li {
-  border-top: 1px solid var(--mm-border);
+.mm-intersection-list li.mm-intersection-picked {
+  border-color: var(--mm-link);
+  background: color-mix(in srgb, var(--mm-accent) 10%, var(--mm-surface));
 }
 .mm-intersection-list label {
   display: flex;
   gap: 12px;
-  min-height: 44px;
+  min-height: 64px;
   align-items: center;
-  padding: 8px 12px;
+  padding: 6px 10px;
   cursor: pointer;
   overflow-wrap: anywhere;
 }
 .mm-intersection-list input {
-  flex: none;
-  width: 18px;
-  height: 18px;
+  flex-shrink: 0;
+}
+.mm-intersection-poster {
+  flex: 0 0 40px;
+  border-radius: 7px;
+}
+.mm-intersection-poster :deep(.mm-poster-fallback small) {
+  display: none;
+}
+.mm-intersection-film-title {
+  min-width: 0;
+  flex: 1;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.35;
 }
 .mm-intersection-confirm {
   border: 1px solid var(--mm-border);
@@ -466,7 +542,11 @@ async function remove() {
   padding: 12px;
   display: grid;
   gap: 12px;
-  background: var(--mm-raised);
+  background: color-mix(in srgb, var(--mm-raised) 70%, transparent);
+}
+.mm-intersection-review:not(:disabled) {
+  color: var(--mm-link);
+  border-color: var(--mm-link);
 }
 .mm-intersection-remove:not(:disabled) {
   color: var(--mm-danger-text);
@@ -474,6 +554,21 @@ async function remove() {
 }
 .mm-intersection-dialog button {
   min-height: 44px;
-  white-space: normal;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.mm-intersection-dialog button :deep(svg) {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 520px) {
+  .mm-intersection-modal :deep(.mm-modal-content) {
+    padding: 16px;
+  }
+  .mm-intersection-toolbar button,
+  .mm-actions button {
+    flex: 1 1 auto;
+  }
 }
 </style>

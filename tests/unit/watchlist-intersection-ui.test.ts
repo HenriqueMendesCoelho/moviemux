@@ -57,17 +57,25 @@ async function setup() {
   await flushPromises();
 }
 async function select() {
-  await wrapper.get('select').setValue(collection);
+  await wrapper.get('[role="combobox"]').trigger('click');
+  await flushPromises();
+  await wrapper.findAll('[role="option"]')[1]!.trigger('click');
   await flushPromises();
 }
 test('requires owner refresh, shows readable archived collection, confirms exact selected IDs', async () => {
   await setup();
   expect(refresh).toHaveBeenCalledTimes(1);
-  expect(wrapper.findAll('option')).toHaveLength(2);
+  expect(wrapper.find('select').exists()).toBe(false);
+  await wrapper.get('[role="combobox"]').trigger('click');
+  await flushPromises();
+  expect(wrapper.findAll('[role="option"]')).toHaveLength(2);
+  await wrapper.get('[role="combobox"]').trigger('click');
   await select();
   expect(wrapper.findAll('input[type=checkbox]')).toHaveLength(2);
   expect(wrapper.text()).not.toContain('Film 2');
+  expect(wrapper.findAll('.mm-intersection-poster')).toHaveLength(2);
   await wrapper.get('input[type=checkbox]').setValue(true);
+  expect(wrapper.findAll('.mm-intersection-picked')).toHaveLength(1);
   await wrapper.get('.mm-intersection-review').trigger('click');
   expect(mocks.remove).not.toHaveBeenCalled();
   expect(wrapper.get('.mm-intersection-confirm').text()).toContain('Watchlist');

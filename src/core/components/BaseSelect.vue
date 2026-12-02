@@ -1,10 +1,5 @@
 <template>
-  <div
-    ref="root"
-    class="mm-single-select"
-    @keydown.esc.stop.prevent="close(true)"
-    @focusout="onFocusOut"
-  >
+  <div ref="root" class="mm-single-select" @keydown.esc="onEscape" @focusout="onFocusOut">
     <span :id="`${id}-label`" class="mm-select-label">{{ label }}</span>
     <button
       ref="trigger"
@@ -41,8 +36,12 @@
         class="mm-select-panel mm-popup-surface"
         role="listbox"
         :aria-labelledby="`${id}-label`"
-        :class="{ 'mm-select-above': above, 'mm-select-right': alignRight }"
-        :style="{ maxHeight: `${height}px` }"
+        :class="{
+          'mm-select-above': above,
+          'mm-select-right': alignRight,
+          'mm-select-inline': inline,
+        }"
+        :style="inline ? undefined : { maxHeight: `${height}px` }"
         @keydown="typeahead"
       >
         <button
@@ -94,8 +93,13 @@ import {
   watch,
 } from 'vue';
 const props = withDefaults(
-  defineProps<{ label: string; options: { value: string; label: string }[]; disabled?: boolean }>(),
-  { disabled: false },
+  defineProps<{
+    label: string;
+    options: { value: string; label: string }[];
+    disabled?: boolean;
+    inline?: boolean;
+  }>(),
+  { disabled: false, inline: false },
 );
 const model = defineModel<string>({ default: '' });
 const emit = defineEmits<{ change: [value: string] }>();
@@ -120,6 +124,7 @@ const normalize = (value: string) =>
     .replace(/\p{Diacritic}/gu, '')
     .toLocaleLowerCase(locale.value);
 function position() {
+  if (props.inline) return;
   const rect = root.value?.getBoundingClientRect();
   if (!rect) return;
   const viewport = window.visualViewport;
@@ -147,6 +152,12 @@ async function show() {
         props.options.findIndex((option) => option.value === model.value),
       ),
     );
+}
+function onEscape(event: KeyboardEvent) {
+  if (props.inline && !open.value) return;
+  event.preventDefault();
+  event.stopPropagation();
+  close(true);
 }
 function close(restore: boolean) {
   open.value = false;
@@ -279,6 +290,22 @@ onBeforeUnmount(detach);
 .mm-select-panel.mm-select-right {
   left: auto;
   right: 0;
+}
+.mm-select-panel.mm-select-inline {
+  position: relative;
+  top: auto;
+  bottom: auto;
+  left: auto;
+  right: auto;
+  width: 100%;
+  max-width: 100%;
+  max-height: min(240px, 32dvh);
+  margin-top: 8px;
+  box-sizing: border-box;
+}
+.mm-select-inline .mm-select-option > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .mm-select-option {
   display: flex;
