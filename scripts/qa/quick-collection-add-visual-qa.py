@@ -1,0 +1,124 @@
+"""Real Chromium direct collection add, fictional loopback only (no external I/O)."""
+import json, os, secrets, subprocess, time, urllib.request
+from pathlib import Path
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright, expect
+ROOT=Path(__file__).resolve().parents[2];OUT=ROOT/'qa-artifacts'/'quick-collection-add';OUT.mkdir(parents=True,exist_ok=True)
+ORIGIN='http://127.0.0.1:3300';API='http://127.0.0.1:3301'
+env={**os.environ,'HOST':'127.0.0.1','PORT':'3300','QA_API_PORT':'3301','QA_MOVIE_COUNT':'14','QA_QUICK_COLLECTION_ADD':'true','QA_PROGRESSION_LEVEL':'1','NUXT_API_UPSTREAM':API,'NUXT_SOCKET_UPSTREAM':'','NUXT_TRUSTED_ORIGINS':ORIGIN,'NUXT_PUBLIC_TURNSTILE_ENABLED':'false','NUXT_PUBLIC_TMDB_IMAGE_BASE':API+'/t/p','NUXT_PUBLIC_RANKING_TMDB_PICKER_ENABLED':'true','NUXT_APP_SECRET':secrets.token_urlsafe(48),'NUXT_SESSION_COOKIE_SECURE':'false','NODE_ENV':'production'}
+logs=[open(OUT/f'{name}.log','w') for name in ('api','app')]
+processes=[subprocess.Popen(['node',file],cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT) for file,log in zip(('scripts/qa/collections-mock-api.ts','.output/server/index.mjs'),logs)]
+results=[]
+def block(route):
+    u=urlparse(route.request.url)
+    if f'{u.scheme}://{u.netloc}' in (ORIGIN,API,'ws://127.0.0.1:3300') or u.scheme in ('blob','about','data'):route.continue_()
+    elif u.hostname=='fonts.googleapis.com':route.fulfill(status=200,content_type='text/css',body='')
+    else:route.abort()
+def hydrate(page):
+    page.wait_for_function("""() => {const app=document.querySelector('#__nuxt')?.__vue_app__;return Boolean(app)&&app.config.globalProperties?.$nuxt?.isHydrating!==true}""")
+def modal(page):
+    d=page.locator('dialog[open].mm-quick-collection-add');expect(d).to_be_visible()
+    expect(d.locator('.mm-quick-destination')).to_have_count(3)
+    expect(d.get_by_text('QA Arquivada',exact=True)).to_have_count(0);expect(d.get_by_text('QA Somente leitura',exact=True)).to_have_count(0)
+    expect(d.locator('.mm-quick-poster img')).to_be_visible()
+    return d
+def choose(d,title):
+    d.locator('.mm-quick-destination').filter(has_text=title).locator('input').check()
+def open_card(page,selector,labels):
+    card=page.locator(selector).first;expect(card).to_be_visible()
+    card.locator('.mm-context-trigger').click()
+    page.locator('[role=menu]').get_by_role('button',name=labels['title'],exact=True).click()
+    return modal(page)
+def shot(page,d,prefix,name,width,height):
+    rect=d.bounding_box();assert rect and rect['x']>=0 and rect['y']>=0 and rect['x']+rect['width']<=width+1 and rect['y']+rect['height']<=height+1,rect
+    assert d.evaluate('el=>el.scrollWidth<=el.clientWidth+2')
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+2')
+    for btn in d.locator('.mm-quick-actions .mm-button,.mm-quick-scores button').all():
+        assert btn.evaluate("e=>e.getBoundingClientRect().height>=43 && e.scrollWidth<=e.clientWidth+2")
+    # Real glass, no fake opaque surface.
+    assert d.evaluate("e=>getComputedStyle(e).backdropFilter.includes('blur')")
+    d.screenshot(path=OUT/f'{prefix}-{name}.png',animations='disabled')
+def metrics(ctx):return ctx.request.get(API+'/qa/quick-collection/metrics').json()
+try:
+    for _ in range(150):
+        try:urllib.request.urlopen(ORIGIN,timeout=1).close();break
+        except Exception:time.sleep(.2)
+    else:raise RuntimeError('Synthetic app unavailable')
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch()
+        for locale in ('pt-BR','en'):
+            labels=json.loads((ROOT/'i18n'/'locales'/locale/'quick-collection-add.json').read_text())
+            for theme in ('dark','light'):
+                for width,height in ((320,720),(390,844),(430,932),(1440,900)):
+                    pre=f'{locale}-{theme}-{width}'
+                    ctx=browser.new_context(viewport={'width':width,'height':height},has_touch=width<600,color_scheme=theme,service_workers='block',reduced_motion='reduce')
+                    ctx.route('**/*',block);ctx.add_cookies([{'name':'moviemux-language','value':locale,'url':ORIGIN},{'name':'theme','value':theme,'url':ORIGIN}])
+                    assert ctx.request.post(API+'/qa/quick-collection/reset').status==204
+                    assert ctx.request.post(ORIGIN+'/api/login',headers={'Origin':ORIGIN},data={'email':'demo@moviemux.test','password':'fictional-test-only'}).ok
+                    page=ctx.new_page();page.set_default_timeout(15000);errors=[]
+                    page.on('pageerror',lambda e:errors.append(str(e)))
+                    try:
+                        page.goto(ORIGIN+'/movie/watchlist/list-1',wait_until='domcontentloaded');hydrate(page)
+                        cards=page.locator('.mm-poster-card');expect(cards).to_have_count(4)
+                        d=open_card(page,'.mm-poster-card',labels)
+                        choose(d,'QA Sem avaliar');expect(d.locator('.mm-quick-scores')).to_have_count(0)
+                        expect(d.get_by_text(labels['noRatingPermission'])).to_be_visible()
+                        d.locator('input[type=search]').fill('Cinema da galera');expect(d.locator('.mm-quick-destination')).to_have_count(1)
+                        choose(d,'Cinema da galera')
+                        d.locator('textarea').fill('Sessão de QA')
+                        d.locator('.mm-quick-scores').get_by_role('button',name='0',exact=True).click()
+                        expect(d.locator('.mm-quick-scores').get_by_role('button',name='0',exact=True)).to_have_attribute('aria-pressed','true')
+                        shot(page,d,pre,'watchlist-draft',width,height)
+                        d.locator('button[type=submit]').click()
+                        expect(d.get_by_text(labels['added'],exact=True)).to_be_visible()
+                        expect(d.get_by_text(labels['scoreSaved'].replace('{score}','0'),exact=True)).to_be_visible()
+                        shot(page,d,pre,'watchlist-confirmed',width,height)
+                        m=metrics(ctx);assert m['attaches']==1 and m['ratings']==1 and m['entries'][0]['score']==0 and m['entries'][0]['note']=='Sessão de QA',m
+                        d.get_by_role('button',name=labels['done'],exact=True).click();expect(d).to_have_count(0)
+                        expect(cards).to_have_count(4)
+                        d=open_card(page,'.mm-poster-card',labels);choose(d,'Cinema da galera')
+                        d.locator('.mm-quick-scores').get_by_role('button',name='10',exact=True).click()
+                        d.locator('button[type=submit]').click()
+                        expect(d.get_by_text(labels['present'],exact=True)).to_be_visible()
+                        expect(d.get_by_text(labels['existingRating'],exact=True)).to_be_visible()
+                        m=metrics(ctx);assert m['attaches']==1 and m['ratings']==1 and m['entries'][0]['score']==0,m
+                        d.get_by_role('button',name=labels['done'],exact=True).click();expect(d).to_have_count(0)
+                        page.goto(ORIGIN+'/movie/discover?movie=101',wait_until='domcontentloaded');hydrate(page)
+                        summary=page.locator('dialog[open].mm-summary-dialog');expect(summary).to_be_visible()
+                        summary.locator('.mm-summary-info .mm-quick-add-trigger').click();d=modal(page)
+                        choose(d,'Clube de filmes')
+                        d.locator('.mm-quick-scores').get_by_role('button',name='7',exact=True).click()
+                        d.locator('button[type=submit]').click()
+                        expect(d.get_by_text(labels['added'],exact=True)).to_be_visible()
+                        expect(d.get_by_text(labels['ratingFailed'],exact=True)).to_be_visible()
+                        shot(page,d,pre,'discover-partial',width,height)
+                        m=metrics(ctx);assert m['attaches']==2 and m['ratings']==2 and m['entries'][1]['score'] is None,m
+                        d.get_by_role('button',name=labels['checkRating'],exact=True).click()
+                        expect(d.get_by_text(labels['ratingAbsent'],exact=True)).to_be_visible()
+                        assert metrics(ctx)['ratings']==2
+                        d.get_by_role('button',name=labels['retryRating'],exact=True).click()
+                        expect(d.get_by_text(labels['scoreSaved'].replace('{score}','7'),exact=True)).to_be_visible()
+                        shot(page,d,pre,'discover-rating-reconciled',width,height)
+                        m=metrics(ctx);assert m['attaches']==2 and m['ratings']==3 and m['entries'][1]['score']==7 and m['reveals']==0 and m['watchlistWrites']==0,m
+                        d.get_by_role('button',name=labels['done'],exact=True).click();expect(d).to_have_count(0);expect(summary).to_be_visible()
+                        page.goto(ORIGIN+'/movie/discover',wait_until='domcontentloaded');hydrate(page)
+                        d=open_card(page,'.mm-discover-card:has(a[href="/movie/discover?movie=102"])',labels)
+                        choose(d,'QA Sem avaliar');expect(d.locator('.mm-quick-scores')).to_have_count(0)
+                        shot(page,d,pre,'discover-add-only',width,height)
+                        d.locator('button[type=submit]').click()
+                        expect(d.get_by_text(labels['added'],exact=True)).to_be_visible()
+                        m=metrics(ctx);assert m['attaches']==3 and m['ratings']==3 and m['entries'][2]['score'] is None and m['reveals']==0 and m['watchlistWrites']==0,m
+                        d.get_by_role('button',name=labels['done'],exact=True).click();expect(d).to_have_count(0)
+                        assert not errors,errors
+                        results.append({'locale':locale,'theme':theme,'width':width,'zero':True,'duplicate':True,'partial':True,'ratingOnlyRetry':True,'addOnlyPermission':True,'readOnlyExcluded':True,'noRevealOrWatchlistWrite':True,'passed':True})
+                    except Exception as e:
+                        page.screenshot(path=OUT/f'{pre}-failure.png');results.append({'locale':locale,'theme':theme,'width':width,'passed':False,'error':str(e)});raise
+                    finally:ctx.close()
+        browser.close()
+finally:
+    (OUT/'report.json').write_text(json.dumps(results,ensure_ascii=False,indent=2))
+    for proc in processes:proc.terminate()
+    for proc in processes:
+        try:proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:proc.kill()
+    for log in logs:log.close()

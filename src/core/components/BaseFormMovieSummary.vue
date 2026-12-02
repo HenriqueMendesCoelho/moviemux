@@ -94,6 +94,7 @@
         <h3>{{ t('components.synopsis') }}</h3>
         <p class="mm-synopsis">{{ movie.description || t('components.noSynopsis') }}</p>
         <div class="mm-actions">
+          <QuickCollectionAddButton v-if="quickFilm" :film="quickFilm" />
           <RecommendMediaButton
             media-type="MOVIE"
             :tmdb-id="movieId"
@@ -169,6 +170,7 @@ function genreLabel(name: string) {
   return id && te(key) ? t(key) : name;
 }
 import BaseIcon from './BaseIcon.vue';
+import QuickCollectionAddButton from '~/modules/ranking/components/QuickCollectionAddButton.vue';
 import RecommendMediaButton from '~/modules/recommendations/components/RecommendMediaButton.vue';
 import { useUserStore } from 'src/core/stores/UserStore';
 import { tmdbImageUrl, tmdbPosterSrcset } from 'src/modules/movie/utils/MovieStateUtils';
@@ -210,6 +212,22 @@ const movie = ref<Movie>(),
 let request = 0;
 let activeId: number | undefined;
 let mounted = true;
+const quickFilm = computed(() => {
+  const m = movie.value;
+  if (!m || m.tmdb_id !== props.movieId) return undefined;
+  const year = m.release_date?.getUTCFullYear();
+  return {
+    tmdbId: props.movieId,
+    title:
+      (locale.value === 'pt-BR' ? m.portuguese_title : m.english_title) ||
+      m.original_title ||
+      m.portuguese_title ||
+      '',
+    originalTitle: m.original_title,
+    poster: m.url_image,
+    year: year && Number.isFinite(year) ? String(year) : undefined,
+  };
+});
 const releaseDate = computed(() =>
   movie.value?.release_date
     ? new Date(movie.value.release_date).toLocaleDateString(locale.value)

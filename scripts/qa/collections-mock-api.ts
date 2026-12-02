@@ -317,6 +317,47 @@ const qaCollections = [
     can_leave: false,
   },
 ];
+const quickAddFixture = process.env.QA_QUICK_COLLECTION_ADD === 'true';
+const quickReadOnly = qaId(99101),
+  quickArchived = qaId(99102),
+  quickNoRate = qaId(99103);
+const quickEntry = new Map<
+  string,
+  { entry: string; round: string; score: number | null; note: unknown; tmdb: number }
+>();
+let quickAttaches = 0,
+  quickRatings = 0,
+  quickReveals = 0,
+  quickWatchlistWrites = 0,
+  quickFailedRating = false;
+if (quickAddFixture && lists[0]?.movies_wishlists[0])
+  lists[0].movies_wishlists[0].url_image = '/film0.png';
+const quickRows = [
+  ...qaCollections.map((x) => ({ ...x, owned: true, archived: false })),
+  {
+    ...qaCollections[0]!,
+    ranking_id: quickReadOnly,
+    name: 'QA Somente leitura',
+    capabilities: ['READ'],
+    owned: false,
+    archived: false,
+  },
+  {
+    ...qaCollections[0]!,
+    ranking_id: quickArchived,
+    name: 'QA Arquivada',
+    owned: true,
+    archived: true,
+  },
+  {
+    ...qaCollections[0]!,
+    ranking_id: quickNoRate,
+    name: 'QA Sem avaliar',
+    capabilities: ['READ', 'ADD_ENTRY'],
+    owned: false,
+    archived: false,
+  },
+];
 // Detail-only fixtures for independent permission combinations; directory stays unchanged.
 const membershipFixtures = process.env.QA_MEMBERSHIP_ONLY === 'true';
 const initialShare = 'A'.repeat(43);
@@ -618,6 +659,128 @@ const server = createServer(async (req, res) => {
       body = JSON.parse(raw);
     } catch {
       body = Object.fromEntries(new URLSearchParams(raw));
+    }
+  }
+  if (quickAddFixture) {
+    const send = (status: number, data?: unknown) => {
+      res.writeHead(status, { 'Content-Type': 'application/json' });
+      res.end(data === undefined ? undefined : JSON.stringify(data));
+    };
+    if (path === '/qa/quick-collection/reset' && req.method === 'POST') {
+      quickEntry.clear();
+      quickAttaches = quickRatings = quickReveals = quickWatchlistWrites = 0;
+      quickFailedRating = false;
+      return send(204);
+    }
+    if (path === '/qa/quick-collection/metrics' && req.method === 'GET') {
+      return send(200, {
+        attaches: quickAttaches,
+        ratings: quickRatings,
+        reveals: quickReveals,
+        watchlistWrites: quickWatchlistWrites,
+        entries: [...quickEntry.values()],
+      });
+    }
+    if (
+      path.startsWith('/user/wishlist') &&
+      ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method ?? '')
+    )
+      quickWatchlistWrites++;
+    const logical = path.replace(/^\/movies\/collections/, '/rankings');
+    const parts = logical.split('/').filter(Boolean);
+    if (logical === '/rankings' && req.method === 'GET')
+      return send(200, { items: quickRows, next_cursor: null });
+    const rank = quickRows.find((row) => row.ranking_id === parts[1]);
+    if (parts[0] === 'rankings' && rank) {
+      if (parts.length === 2 && req.method === 'GET') return send(200, rank);
+      if (parts[2] === 'entries' && parts[3] === 'catalog' && parts[4] === 'search') {
+        const local = movies[0]!;
+        const match = [local.portuguese_title, local.original_title].some((title) =>
+          title.toLocaleLowerCase().includes(String(body.query).toLocaleLowerCase()),
+        );
+        const prior = quickEntry.get(rank.ranking_id + ':100');
+        return send(200, {
+          items: match
+            ? [
+                {
+                  movie_id: qaId(99200),
+                  title: local.portuguese_title,
+                  release_date: local.release_date,
+                  poster_path: '/film0.png',
+                  already_added: !!prior,
+                  entry_id: prior?.entry ?? null,
+                  tmdb_id: 100,
+                },
+              ]
+            : [],
+          page: Number(body.page),
+          has_more: false,
+        });
+      }
+      if (
+        parts[2] === 'entries' &&
+        parts.length === 4 &&
+        req.method === 'POST' &&
+        ['catalog', 'tmdb'].includes(parts[3] ?? '')
+      ) {
+        quickAttaches++;
+        const movie = parts[3] === 'catalog' ? 100 : Number(body.tmdb_id);
+        const key = rank.ranking_id + ':' + movie;
+        const prior = quickEntry.get(key);
+        if (prior) return send(200, { entry_id: prior.entry });
+        const entry = {
+          entry: qaId(99300 + quickEntry.size),
+          round: qaId(99400 + quickEntry.size),
+          score: null,
+          note: body.entry_description ?? null,
+          tmdb: movie,
+        };
+        quickEntry.set(key, entry);
+        return send(201, { entry_id: entry.entry });
+      }
+      const matching = [...quickEntry.entries()].find(
+        ([key, value]) =>
+          key.startsWith(rank.ranking_id + ':') &&
+          (value.entry === parts[3] || value.round === parts[3] || value.round === parts[5]),
+      );
+      const existing = matching?.[1];
+      if (existing && parts[2] === 'entries' && parts[4] === 'rounds') {
+        if (parts.length === 5 && req.method === 'GET')
+          return send(200, {
+            items: [
+              {
+                round_id: existing.round,
+                number: 1,
+                description: null,
+                created_at: now,
+                updated_at: null,
+                revealed: false,
+              },
+            ],
+            next_cursor: null,
+          });
+        if (parts[6] === 'reviews' && parts[7] === 'me')
+          return send(200, {
+            round_id: existing.round,
+            present: existing.score !== null,
+            score: existing.score,
+            recoverable_until: null,
+          });
+        if (parts[6] === 'reveal') quickReveals++;
+      }
+      if (existing && parts[2] === 'rounds' && parts[4] === 'rating' && parts[5] === 'me') {
+        if (req.method === 'POST') {
+          quickRatings++;
+          if (existing.tmdb === 101 && !quickFailedRating) {
+            quickFailedRating = true;
+            return send(503, { message: 'Synthetic rejected score' });
+          }
+          if (existing.score !== null) return send(409, { code: 'rating.already_exists' });
+          existing.score = Number(body.score);
+          return send(201, { round_id: existing.round, score: existing.score });
+        }
+        return send(200, { round_id: existing.round, score: existing.score });
+      }
     }
   }
   if (path === '/qa/recommendations/reset' && qaRecommendations && req.method === 'POST') {
@@ -1124,15 +1287,13 @@ const server = createServer(async (req, res) => {
     path === '/qa/watchlist-intersection/reset' &&
     req.method === 'POST'
   ) {
-    lists[0]!.movies_wishlists = movies
-      .slice(0, 4)
-      .map((m) => ({
-        tmdb_id: m.tmdb_id,
-        title: m.portuguese_title,
-        title_english: m.english_title,
-        url_image: m.url_image,
-        release_date: m.release_date,
-      }));
+    lists[0]!.movies_wishlists = movies.slice(0, 4).map((m) => ({
+      tmdb_id: m.tmdb_id,
+      title: m.portuguese_title,
+      title_english: m.english_title,
+      url_image: m.url_image,
+      release_date: m.release_date,
+    }));
     res.statusCode = 204;
     res.end();
     return;
@@ -1614,8 +1775,8 @@ const server = createServer(async (req, res) => {
     data = {
       ...m,
       backdrop_path: '/backdrop.png',
-      url_image_portuguese: m.url_image,
-      url_image_english: m.url_image,
+      url_image_portuguese: quickAddFixture ? `/film${m.tmdb_id - 100}.png` : m.url_image,
+      url_image_english: quickAddFixture ? `/film${m.tmdb_id - 100}.png` : m.url_image,
       genres: m.genres.map((g) => g!.name),
     };
   } else if (path.endsWith('/info')) {
