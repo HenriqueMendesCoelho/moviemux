@@ -37,13 +37,17 @@ def shot(page,prefix,phase):
     rect=dialog(page).evaluate('e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,view:innerWidth,height:innerHeight,bg:s.backgroundColor,blur:s.backdropFilter}}')
     assert rect['left']>=0 and rect['right']<=rect['view'] and rect['top']>=0 and rect['bottom']<=rect['height']+1 and 'blur(' in rect['blur'],rect
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
-    header=dialog(page).evaluate(r"""e=>{const h=e.querySelector(':scope > .mm-modal-content > .mm-modal-header'),a=h.querySelector('h2').getBoundingClientRect(),b=h.querySelector('button').getBoundingClientRect();return {title:a.top+a.height/2,close:b.top+b.height/2,w:b.width,h:b.height,sticky:getComputedStyle(h).position,scrollable:e.scrollHeight>e.clientHeight}}""")
-    assert header['w']>=43.5 and header['h']>=43.5 and abs(header['title']-header['close'])<=2 and header['sticky']=='sticky',header
+    header=dialog(page).evaluate(r"""e=>{const h=e.querySelector(':scope > .mm-modal-content > .mm-modal-header'),body=e.querySelector('.mm-collection-add-body'),a=h.querySelector('h2').getBoundingClientRect(),b=h.querySelector('button').getBoundingClientRect(),hs=getComputedStyle(h),br=body.getBoundingClientRect();return {title:a.top+a.height/2,close:b.top+b.height/2,w:b.width,h:b.height,bg:hs.backgroundColor,blur:hs.backdropFilter,radius:hs.borderRadius,bodyTop:br.top,headerBottom:h.getBoundingClientRect().bottom,scrollable:body.scrollHeight>body.clientHeight}}""")
+    assert header['w']>=43.5 and header['h']>=43.5 and abs(header['title']-header['close'])<=2,header
+    assert header['bg']=='rgba(0, 0, 0, 0)' and header['blur']=='none' and header['radius']=='0px' and header['bodyTop']>=header['headerBottom'],header
     if header['scrollable']:
-        dialog(page).evaluate('e=>e.scrollTop=e.scrollHeight')
+        body=dialog(page).locator('.mm-collection-add-body')
+        body.evaluate('e=>e.scrollTop=e.scrollHeight')
+        assert body.evaluate('e=>e.scrollTop')>0
         close=dialog(page).locator(':scope > .mm-modal-content > .mm-modal-header > button').bounding_box()
-        assert close and close['y']>=rect['top']-1 and close['y']+close['height']<=rect['bottom']+1,close
-        dialog(page).evaluate('e=>e.scrollTop=0')
+        assert close and close['y']>=rect['top']-1 and close['y']+close['height']<=rect['bottom']+1 and abs(close['y']+close['height']/2-header['close'])<=1,close
+        page.screenshot(path=OUT/f'{prefix}-{phase}-scrolled.png',animations='disabled')
+        body.evaluate('e=>e.scrollTop=0')
     page.screenshot(path=OUT/f'{prefix}-{phase}.png',animations='disabled')
 def assert_mobile_result(page,selector,label,width):
     if width>560:return

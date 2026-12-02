@@ -12,7 +12,13 @@ import { entryTitle } from '../services/RankingCatalogService';
 import { formatRatingMean } from '../utils/formatRatingMean';
 import { collectionPoster } from '../utils/collectionPoster';
 import type { LibraryCard } from '../utils/collectionLibraryContract';
-const props = defineProps<{ film: LibraryCard; rankingId: string; recent?: boolean }>();
+const props = defineProps<{
+  film: LibraryCard;
+  rankingId: string;
+  recent?: boolean;
+  canRemove?: boolean;
+}>();
+const emit = defineEmits<{ remove: [film: LibraryCard] }>();
 const { t, locale } = useI18n();
 const badgeOpen = ref(false);
 const badgeId = useId();
@@ -98,6 +104,14 @@ const tone = computed(() =>
         <NuxtLink :to="href" :prefetch="false" target="_blank" rel="noopener noreferrer"
           ><BaseIcon name="arrow" />{{ t('catalog.openNewTab') }}</NuxtLink
         >
+        <button
+          v-if="canRemove"
+          type="button"
+          class="mm-danger-action"
+          @click="emit('remove', film)"
+        >
+          {{ t('rankingEntryRecovery.removeConfirm') }}
+        </button>
       </BaseContextMenu>
     </div>
   </article>

@@ -30,6 +30,14 @@
         <button type="button" @click="related('recommendation')">
           {{ t('catalog.recommendations') }}
         </button>
+        <button
+          v-if="validQuickFilm(quickFilm)"
+          type="button"
+          class="mm-quick-add-trigger"
+          @click="openQuickAdd"
+        >
+          {{ t('quickCollectionAdd.title') }}
+        </button>
         <MovieDiscoverContextMenu :movie-id="movie.id" @copy-url="emit('copy-url', $event)" />
         <template v-if="watchlists?.length">
           <p class="mm-menu-group-label">{{ t('catalog.addToList') }}</p>
@@ -44,12 +52,20 @@
       </BaseContextMenu>
     </div>
     <span v-if="adding" role="status">{{ t('catalog.savingToList') }}</span>
+    <QuickCollectionAddDialog
+      v-if="quickMounted"
+      v-model="quickOpen"
+      :film="quickFilm"
+      @hide="quickMounted = false"
+    />
   </article>
 </template>
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 const { t } = useI18n();
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import QuickCollectionAddDialog from '~/modules/ranking/components/QuickCollectionAddDialog.vue';
+import { validQuickFilm } from '~/modules/ranking/services/QuickCollectionAddService';
 import BaseContextMenu from 'src/core/components/BaseContextMenu.vue';
 import { useRuntimeConfig } from '#imports';
 import type { WatchlistType } from 'src/core/types/movie-watchlist/WatchlistType';
@@ -70,6 +86,20 @@ const emit = defineEmits<{
   'add-to-watchlist': [value: { id: string; movieId: number }];
 }>();
 const config = useRuntimeConfig();
+const quickOpen = ref(false),
+  quickMounted = ref(false);
+const quickFilm = computed(() => ({
+  tmdbId: props.movie.id,
+  title: props.movie.title,
+  originalTitle: props.movie.original_title,
+  poster: props.movie.poster_path,
+  year: props.movie.release_date?.slice(0, 4),
+}));
+function openQuickAdd() {
+  quickMounted.value = true;
+  quickOpen.value = true;
+}
+
 const isInAnyWishlist = computed(() =>
   watchlists.value.some((list) =>
     list.movies_wishlists?.some((movie) => movie.tmdb_id === props.movie.id),

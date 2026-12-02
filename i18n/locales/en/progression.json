@@ -64,5 +64,9 @@
     "legend": "Cinematic legend"
   },
   "galleryTitle": "Achievement gallery",
-  "galleryHint": "See all badges and achievements"
+  "galleryHint": "See all badges and achievements",
+  "manageMedals": "Manage medals",
+  "medalAccount": "Selected account",
+  "medalSearch": "Search medals",
+  "medalEmpty": "No medals found."
 }

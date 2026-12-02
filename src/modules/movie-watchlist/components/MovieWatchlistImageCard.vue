@@ -36,6 +36,15 @@
         <button type="button" :disabled="loading || disabled" @click="emit('copy-url')">
           <BaseIcon name="share" />{{ t('library.copyLink') }}
         </button>
+        <button
+          v-if="user.user.isLoged && validQuickFilm(quickFilm)"
+          type="button"
+          class="mm-quick-add-trigger"
+          :disabled="loading || disabled"
+          @click="openQuickAdd"
+        >
+          <BaseIcon name="plus" />{{ t('quickCollectionAdd.title') }}
+        </button>
         <template v-if="_wishlists.length">
           <p class="mm-menu-section" role="presentation">{{ t('library.addAnotherList') }}</p>
           <button
@@ -75,6 +84,12 @@
       </p>
     </div>
     <p v-if="loading" role="status" class="mm-film-saving">{{ t('library.saving') }}</p>
+    <QuickCollectionAddDialog
+      v-if="quickMounted"
+      v-model="quickOpen"
+      :film="quickFilm"
+      @hide="quickMounted = false"
+    />
   </article>
 </template>
 
@@ -82,6 +97,8 @@
 import { useI18n } from 'vue-i18n';
 const { t, locale } = useI18n();
 import { computed, onBeforeUnmount, ref } from 'vue';
+import QuickCollectionAddDialog from '~/modules/ranking/components/QuickCollectionAddDialog.vue';
+import { validQuickFilm } from '~/modules/ranking/services/QuickCollectionAddService';
 import { useRuntimeConfig } from '#imports';
 import { useMovieWatchlistStore } from '../stores/MovieWatchlistStore';
 import { useUserStore } from 'src/core/stores/UserStore';
@@ -119,6 +136,23 @@ const loading = ref(false);
 const store = useMovieWatchlistStore();
 const imageBase = String(useRuntimeConfig().public.tmdbImageBase).replace(/\/$/, '');
 const user = useUserStore();
+const quickOpen = ref(false),
+  quickMounted = ref(false);
+const quickFilm = computed(() => {
+  const year = new Date(props.movie.release_date).getUTCFullYear();
+  return {
+    tmdbId: props.movie.tmdb_id,
+    title: props.movie.title || props.movie.title_english,
+    originalTitle: props.movie.title_english,
+    poster: props.movie.url_image,
+    year: Number.isFinite(year) ? String(year) : undefined,
+  };
+});
+function openQuickAdd() {
+  quickMounted.value = true;
+  quickOpen.value = true;
+}
+
 const _wishlists = computed(() =>
   props.wishlists
     .filter((list) => list.user.id === user.user.id)

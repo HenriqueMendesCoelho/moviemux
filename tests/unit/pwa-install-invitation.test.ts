@@ -57,7 +57,9 @@ test('Home has no custom invitation and module install interception stays disabl
     'BasePwaInstallInvitation',
   );
   expect(existsSync('src/core/components/BasePwaInstallInvitation.vue')).toBe(false);
-  expect(readFileSync('nuxt.config.ts', 'utf8')).toContain('client: { installPrompt: false }');
+  expect(readFileSync('nuxt.config.ts', 'utf8')).toContain(
+    'client: { installPrompt: false, registerPlugin: false }',
+  );
 });
 test('genuine eligibility remains uncanceled and never prompts automatically', () => {
   const { event } = nativeEvent();

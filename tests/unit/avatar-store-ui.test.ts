@@ -11,9 +11,16 @@ const mock = vi.hoisted(() => ({
   upload: vi.fn(),
   remove: vi.fn(),
   preview: vi.fn(),
+  exportCrop: vi.fn(),
+  draw: vi.fn(),
 }));
 vi.mock('../../src/modules/profile/avatar/service', () => ({ AvatarService: mock }));
-vi.mock('../../src/modules/profile/avatar/preview', () => ({ createAvatarPreview: mock.preview }));
+vi.mock('../../src/modules/profile/avatar/preview', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/modules/profile/avatar/preview')>()),
+  createAvatarPreview: mock.preview,
+  exportAvatarCrop: mock.exportCrop,
+  drawAvatarCrop: mock.draw,
+}));
 let pinia: ReturnType<typeof createPinia>;
 const path = '/avatars/28a4a317-4772-4f87-9ee2-60b4c68311bb',
   other = '/avatars/c5495d9c-714a-4a70-a1cd-41d992b24692';
@@ -31,6 +38,8 @@ beforeEach(() => {
   mock.upload.mockReset().mockResolvedValue({ enabled: true, avatar_url: path });
   mock.remove.mockReset().mockResolvedValue({ enabled: true, avatar_url: null });
   mock.preview.mockReset().mockResolvedValue({ kind: 'unavailable' });
+  mock.exportCrop.mockReset();
+  mock.draw.mockReset().mockReturnValue(true);
 });
 afterEach(() => vi.stubGlobal('useRuntimeConfig', useRuntimeConfig));
 test('account avatars render only enabled authenticated exact same-origin paths and fall back on error', async () => {
@@ -102,7 +111,7 @@ test('unknown write requires reread and blocks automatic retry when reread fails
   await store.load();
   expect(store.uncertain).toBe(false);
 });
-test('profile panel visibly bounds original size/type, allows valid unsupported preview and explicit save', async () => {
+test('profile panel visibly bounds original size/type, blocks unsupported preview and only saves explicit JPEG crop', async () => {
   const wrapper = mount(ProfileAvatarPanel, {
     global: { plugins: [pinia], stubs: { BaseConfirmDialog: true } },
   });
@@ -124,11 +133,22 @@ test('profile panel visibly bounds original size/type, allows valid unsupported 
   expect(mock.preview).not.toHaveBeenCalled();
   await select(file);
   expect(wrapper.text()).toContain('Prévia indisponível');
+  expect(wrapper.get('button[type=submit]').attributes('disabled')).toBeDefined();
+  expect(mock.upload).not.toHaveBeenCalled();
+  const image = { width: 600, height: 300, close: vi.fn() };
+  const cropped = new File([new Uint8Array([1, 2, 3])], 'avatar.jpg', { type: 'image/jpeg' });
+  mock.preview.mockResolvedValueOnce({ kind: 'ready', image });
+  mock.exportCrop.mockResolvedValueOnce(cropped);
+  await select(file);
   expect(wrapper.get('button[type=submit]').attributes('disabled')).toBeUndefined();
+  await wrapper.get('input[type=range]').setValue('2');
+  await wrapper.get('canvas').trigger('keydown', { key: 'ArrowRight' });
   expect(mock.upload).not.toHaveBeenCalled();
   await wrapper.get('form').trigger('submit.prevent');
   await flushPromises();
-  expect(mock.upload).toHaveBeenCalledExactlyOnceWith(file, 'image/png');
+  expect(mock.exportCrop).toHaveBeenCalledExactlyOnceWith(image, { zoom: 2, x: 0.1, y: 0 });
+  expect(mock.upload).toHaveBeenCalledExactlyOnceWith(cropped, 'image/jpeg');
+  expect(image.close).toHaveBeenCalledOnce();
   expect(wrapper.text()).toContain('Foto salva');
   expect(wrapper.get('.mm-profile-avatar-current img').attributes('src')).toBe('/api' + path);
   wrapper.unmount();

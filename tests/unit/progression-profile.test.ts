@@ -128,6 +128,9 @@ test('session generation clears XP from the previous account', async () => {
   expect(store.data).toBeUndefined();
 });
 test('admin obtains actual current medal, explicitly confirms, then rechecks state', async () => {
+  const actor = useUserStore();
+  actor.user.id = '614c1002-3cac-4be4-8bb6-6ff252cfe345';
+  actor.user.roles = ['ADM'];
   vi.spyOn(ProgressionService, 'legacy')
     .mockResolvedValueOnce({ granted: false })
     .mockResolvedValueOnce({ granted: true });
@@ -137,13 +140,20 @@ test('admin obtains actual current medal, explicitly confirms, then rechecks sta
     global: { plugins: [pinia] },
   });
   expect(ProgressionService.legacy).not.toHaveBeenCalled();
-  await w.get('button').trigger('click');
+  await w.get('.mm-admin-medal-trigger').trigger('click');
   await flushPromises();
   expect(w.text()).toContain(pt.progression.notGranted);
-  await w.findAll('button')[1]!.trigger('click');
+  await w.get('input[type=search]').setValue('not-a-medal');
+  expect(w.text()).toContain(pt.progression.medalEmpty);
+  expect(w.find('.mm-admin-medal-item').exists()).toBe(false);
+  await w.get('input[type=search]').setValue('legacy');
+  await w.get('.mm-admin-medal-change').trigger('click');
   expect(change).not.toHaveBeenCalled();
   expect(w.get('[role=group]').text()).toContain('Fixture');
-  await w.get('[role=group] button').trigger('click');
+  await w.get('[role=group] button:not(.mm-admin-medal-confirm)').trigger('click');
+  expect(change).not.toHaveBeenCalled();
+  await w.get('.mm-admin-medal-change').trigger('click');
+  await w.get('.mm-admin-medal-confirm').trigger('click');
   await flushPromises();
   expect(change).toHaveBeenCalledWith(uuid, true);
   expect(w.text()).toContain(pt.progression.granted);
@@ -174,6 +184,9 @@ test('only supported committed route identities can yield navigation actions', (
 });
 
 test('a different admin session drops a previous account medal response', async () => {
+  const actor = useUserStore();
+  actor.user.id = '614c1002-3cac-4be4-8bb6-6ff252cfe345';
+  actor.user.roles = ['ADM'];
   let finish!: (value: { granted: boolean }) => void;
   vi.spyOn(ProgressionService, 'legacy').mockReturnValue(
     new Promise((resolve) => {
@@ -184,11 +197,11 @@ test('a different admin session drops a previous account medal response', async 
     props: { accountId: uuid, accountName: 'Fixture' },
     global: { plugins: [pinia] },
   });
-  await w.get('button').trigger('click');
+  await w.get('.mm-admin-medal-trigger').trigger('click');
   useUserStore().user.generation = 'different-admin';
   finish({ granted: true });
   await flushPromises();
-  expect(w.get('button').attributes('aria-expanded')).toBe('false');
+  expect(w.get('.mm-admin-medal-trigger').attributes('aria-expanded')).toBe('false');
   expect(w.text()).not.toContain(pt.progression.granted);
   w.unmount();
 });
@@ -325,5 +338,54 @@ test('ungranted Legacy special achievement stays mysterious until an authoritati
   await useProgressionStore().load();
   await flushPromises();
   expect(w.get('.xp-legacy').text()).toBe(pt.progression.locked);
+  w.unmount();
+});
+
+test('manual medal manager cannot open without authorized admin and valid target', async () => {
+  const actor = useUserStore();
+  actor.user.id = '614c1002-3cac-4be4-8bb6-6ff252cfe345';
+  actor.user.roles = ['USER'];
+  const read = vi.spyOn(ProgressionService, 'legacy').mockResolvedValue({ granted: false });
+  const w = mount(AdminLegacyControl, {
+    props: { accountId: uuid, accountName: 'Fixture' },
+    global: { plugins: [pinia] },
+  });
+  expect(w.find('.mm-admin-medal-trigger').exists()).toBe(false);
+  expect(read).not.toHaveBeenCalled();
+  actor.user.roles = ['ADM'];
+  await flushPromises();
+  await w.get('.mm-admin-medal-trigger').trigger('click');
+  await flushPromises();
+  expect(read).toHaveBeenCalledTimes(1);
+  actor.user.roles = ['USER'];
+  await flushPromises();
+  expect(w.find('.mm-admin-medal-dialog').exists()).toBe(false);
+  expect(w.find('.mm-admin-medal-trigger').exists()).toBe(false);
+  w.unmount();
+});
+test('uncertain medal write or mismatching authoritative receipt requires fresh status before another write', async () => {
+  const actor = useUserStore();
+  actor.user.id = '614c1002-3cac-4be4-8bb6-6ff252cfe345';
+  actor.user.roles = ['ADM'];
+  vi.spyOn(ProgressionService, 'legacy')
+    .mockResolvedValueOnce({ granted: false })
+    .mockResolvedValueOnce({ granted: false })
+    .mockResolvedValueOnce({ granted: true });
+  const mutate = vi.spyOn(ProgressionService, 'setLegacy').mockResolvedValue(undefined);
+  const w = mount(AdminLegacyControl, {
+    props: { accountId: uuid, accountName: 'Fixture' },
+    global: { plugins: [pinia] },
+  });
+  await w.get('.mm-admin-medal-trigger').trigger('click');
+  await flushPromises();
+  await w.get('.mm-admin-medal-change').trigger('click');
+  await w.get('.mm-admin-medal-confirm').trigger('click');
+  await flushPromises();
+  expect(w.find('.mm-admin-medal-change').exists()).toBe(false);
+  expect(w.get('[role=alert]').text()).toContain(pt.progression.legacyFailed);
+  expect(mutate).toHaveBeenCalledTimes(1);
+  await w.get('.mm-admin-medal-item button').trigger('click');
+  await flushPromises();
+  expect(w.get('.mm-admin-medal-change').text()).toBe(pt.progression.revoke);
   w.unmount();
 });

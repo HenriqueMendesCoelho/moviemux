@@ -4,17 +4,24 @@ import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
 import AccountAvatar from '~/core/components/AccountAvatar.vue';
 import BaseConfirmDialog from '~/core/components/BaseConfirmDialog.vue';
-import { AVATAR_ACCEPT, validateAvatarFile, type AvatarMime } from './contract';
+import { AVATAR_ACCEPT, validateAvatarFile } from './contract';
 import { useOwnAvatarStore } from './store';
-import { createAvatarPreview } from './preview';
+import {
+  createAvatarPreview,
+  cropGeometry,
+  defaultAvatarCrop,
+  drawAvatarCrop,
+  exportAvatarCrop,
+} from './preview';
 const { t } = useI18n(),
   user = useUserStore(),
   avatar = useOwnAvatarStore();
 const selected = shallowRef<File>(),
-  mime = ref<AvatarMime>(),
-  previewUrl = ref<string>();
-const previewing = ref(false),
-  previewMissing = ref(false),
+  image = shallowRef<ImageBitmap>(),
+  canvas = ref<HTMLCanvasElement>(),
+  crop = ref(defaultAvatarCrop());
+const encoding = ref(false),
+  previewing = ref(false),
   message = ref(''),
   failure = ref('');
 const input = ref<HTMLInputElement>(),
@@ -23,7 +30,8 @@ const canSave = computed(() =>
   Boolean(
     avatar.data?.enabled &&
     selected.value &&
-    mime.value &&
+    image.value &&
+    !encoding.value &&
     !previewing.value &&
     !avatar.writing &&
     !avatar.uncertain,
@@ -32,15 +40,17 @@ const canSave = computed(() =>
 let epoch = 0,
   confirmationEpoch = -1;
 function releasePreview() {
-  if (previewUrl.value) URL.revokeObjectURL(previewUrl.value);
-  previewUrl.value = undefined;
+  image.value?.close();
+  image.value = undefined;
+  crop.value = defaultAvatarCrop();
+  drag = undefined;
 }
 function clearSelection(resetInput = true) {
   epoch++;
   releasePreview();
   selected.value = undefined;
-  mime.value = undefined;
-  previewing.value = previewMissing.value = false;
+  encoding.value = false;
+  previewing.value = false;
   if (resetInput && input.value) input.value.value = '';
 }
 function reset() {
@@ -63,19 +73,23 @@ async function choose(event: Event) {
     return;
   }
   selected.value = file;
-  mime.value = validated.mime;
   previewing.value = true;
   const started = epoch;
   const result = await createAvatarPreview(file);
-  if (started !== epoch) return;
+  if (started !== epoch) {
+    if (result.kind === 'ready') result.image.close();
+    return;
+  }
   previewing.value = false;
   if (result.kind === 'dimensions') {
     clearSelection();
     failure.value = 'profileAvatar.invalidDimensions';
     return;
   }
-  if (result.kind === 'ready') previewUrl.value = URL.createObjectURL(result.blob);
-  else previewMissing.value = true;
+  if (result.kind === 'ready') image.value = result.image;
+  else {
+    failure.value = 'profileAvatar.previewUnavailableHelp';
+  }
 }
 function outcome(result: Awaited<ReturnType<typeof avatar.upload>>, reason: 'save' | 'remove') {
   if (result === 'stale' || result === 'blocked') return;
@@ -97,11 +111,67 @@ function outcome(result: Awaited<ReturnType<typeof avatar.upload>>, reason: 'sav
           : 'profileAvatar.invalidImage';
   }
 }
+watch(
+  [canvas, image, crop],
+  () => {
+    if (canvas.value && image.value) drawAvatarCrop(canvas.value, image.value, crop.value);
+  },
+  { flush: 'post', deep: true },
+);
+const clamp = (value: number) => Math.max(-1, Math.min(1, value));
+function move(dx: number, dy: number) {
+  if (!image.value || encoding.value || avatar.writing || avatar.uncertain) return;
+  crop.value = { ...crop.value, x: clamp(crop.value.x + dx), y: clamp(crop.value.y + dy) };
+}
+let drag: { id: number; x: number; y: number } | undefined;
+function startDrag(event: PointerEvent) {
+  if (!image.value || encoding.value || avatar.writing || avatar.uncertain || !event.isPrimary)
+    return;
+  drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+}
+function dragCrop(event: PointerEvent) {
+  if (!drag || drag.id !== event.pointerId || !image.value) return;
+  const { size } = cropGeometry(image.value.width, image.value.height, crop.value);
+  const width = (event.currentTarget as HTMLElement).getBoundingClientRect().width;
+  const dx = ((drag.x - event.clientX) * size) / width;
+  const dy = ((drag.y - event.clientY) * size) / width;
+  move(
+    image.value.width > size ? (2 * dx) / (image.value.width - size) : 0,
+    image.value.height > size ? (2 * dy) / (image.value.height - size) : 0,
+  );
+  drag.x = event.clientX;
+  drag.y = event.clientY;
+}
+function endDrag() {
+  drag = undefined;
+}
+function cropKeys(event: KeyboardEvent) {
+  const keys: Record<string, [number, number]> = {
+    ArrowLeft: [-0.1, 0],
+    ArrowRight: [0.1, 0],
+    ArrowUp: [0, -0.1],
+    ArrowDown: [0, 0.1],
+  };
+  const delta = keys[event.key];
+  if (delta) {
+    event.preventDefault();
+    move(...delta);
+  }
+}
 async function save() {
-  if (!canSave.value || !selected.value || !mime.value) return;
+  if (!canSave.value || !image.value) return;
   const started = epoch;
   message.value = failure.value = '';
-  const result = await avatar.upload(selected.value, mime.value);
+  encoding.value = true;
+  const file = await exportAvatarCrop(image.value, { ...crop.value });
+  if (started !== epoch) return;
+  encoding.value = false;
+  if (!file) {
+    failure.value = 'profileAvatar.cropFailed';
+    return;
+  }
+  const result = await avatar.upload(file, 'image/jpeg');
   if (started === epoch) outcome(result, 'save');
 }
 async function remove() {
@@ -167,7 +237,7 @@ async function refresh() {
               :accept="AVATAR_ACCEPT"
               :aria-label="t('profileAvatar.choose')"
               aria-describedby="avatar-file-help"
-              :disabled="avatar.writing || avatar.uncertain"
+              :disabled="encoding || avatar.writing || avatar.uncertain"
               @change="choose"
             />
             <span class="mm-button mm-button-ghost mm-avatar-file-label" aria-hidden="true">{{
@@ -179,34 +249,108 @@ async function refresh() {
           </span>
         </label>
         <div v-if="selected" class="mm-avatar-preview-row">
-          <div v-if="previewUrl" class="mm-avatar-preview">
-            <img :src="previewUrl" :alt="t('profileAvatar.preview')" />
+          <div v-if="image" class="mm-avatar-crop-editor">
+            <div class="mm-avatar-crop-stage">
+              <canvas
+                ref="canvas"
+                class="mm-avatar-preview mm-avatar-crop-canvas"
+                width="256"
+                height="256"
+                tabindex="0"
+                role="img"
+                :aria-label="t('profileAvatar.preview')"
+                aria-describedby="avatar-crop-hint"
+                @pointerdown="startDrag"
+                @pointermove="dragCrop"
+                @pointerup="endDrag"
+                @pointercancel="endDrag"
+                @lostpointercapture="endDrag"
+                @keydown="cropKeys"
+              />
+            </div>
+            <div class="mm-avatar-preview-copy">
+              <strong>{{ t('profileAvatar.preview') }}</strong>
+              <small id="avatar-crop-hint" class="mm-muted">{{
+                t('profileAvatar.cropHint')
+              }}</small>
+              <label class="mm-avatar-zoom">
+                <span
+                  >{{ t('profileAvatar.zoom') }} <strong>{{ crop.zoom.toFixed(1) }}×</strong></span
+                >
+                <input
+                  v-model.number="crop.zoom"
+                  type="range"
+                  min="1"
+                  max="3"
+                  step="0.1"
+                  :disabled="encoding || avatar.writing || avatar.uncertain"
+                />
+              </label>
+              <div class="mm-avatar-adjust" :aria-label="t('profileAvatar.position')">
+                <button
+                  type="button"
+                  class="mm-button"
+                  :aria-label="t('profileAvatar.left')"
+                  :disabled="encoding || avatar.writing || avatar.uncertain"
+                  @click="move(-0.1, 0)"
+                >
+                  ←
+                </button>
+                <button
+                  type="button"
+                  class="mm-button"
+                  :aria-label="t('profileAvatar.up')"
+                  :disabled="encoding || avatar.writing || avatar.uncertain"
+                  @click="move(0, -0.1)"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  class="mm-button"
+                  :aria-label="t('profileAvatar.down')"
+                  :disabled="encoding || avatar.writing || avatar.uncertain"
+                  @click="move(0, 0.1)"
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  class="mm-button"
+                  :aria-label="t('profileAvatar.right')"
+                  :disabled="encoding || avatar.writing || avatar.uncertain"
+                  @click="move(0.1, 0)"
+                >
+                  →
+                </button>
+              </div>
+              <button
+                type="button"
+                class="mm-button mm-avatar-reset"
+                :disabled="encoding || avatar.writing || avatar.uncertain"
+                @click="crop = defaultAvatarCrop()"
+              >
+                {{ t('profileAvatar.resetCrop') }}
+              </button>
+            </div>
           </div>
-          <div v-else class="mm-avatar-preview mm-muted">
+          <p v-else class="mm-muted" role="status">
             {{
               t(previewing ? 'profileAvatar.previewLoading' : 'profileAvatar.previewUnavailable')
             }}
-          </div>
-          <div class="mm-avatar-preview-copy">
-            <strong>{{ t('profileAvatar.preview') }}</strong>
-            <small class="mm-muted">{{
-              previewMissing
-                ? t('profileAvatar.previewUnavailableHelp')
-                : t('profileAvatar.cropHint')
-            }}</small>
-          </div>
+          </p>
         </div>
         <p v-if="failure" role="alert" class="mm-error">{{ t(failure) }}</p>
         <p v-if="message" role="status" class="mm-muted">{{ t(message) }}</p>
         <div class="mm-actions mm-avatar-actions">
           <button type="submit" class="mm-button mm-button-primary" :disabled="!canSave">
-            {{ t(avatar.writing ? 'profileAvatar.saving' : 'profileAvatar.save') }}
+            {{ t(encoding || avatar.writing ? 'profileAvatar.saving' : 'profileAvatar.save') }}
           </button>
           <button
             v-if="selected"
             type="button"
             class="mm-button"
-            :disabled="avatar.writing"
+            :disabled="encoding || avatar.writing"
             @click="reset"
           >
             {{ t('profileAvatar.cancel') }}
@@ -215,7 +359,7 @@ async function refresh() {
             v-if="avatar.avatarUrl"
             type="button"
             class="mm-button mm-button-ghost"
-            :disabled="avatar.writing || avatar.uncertain"
+            :disabled="encoding || avatar.writing || avatar.uncertain"
             @click="askRemove"
           >
             {{ t('profileAvatar.remove') }}
@@ -319,22 +463,68 @@ async function refresh() {
   border-radius: var(--mm-control-radius);
   background: var(--mm-tint);
 }
-.mm-avatar-preview {
+.mm-avatar-crop-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 256px) minmax(0, 1fr);
+  gap: 1rem;
+  width: 100%;
+  align-items: center;
+}
+.mm-avatar-crop-stage {
+  min-width: 0;
   display: grid;
   place-items: center;
-  overflow: hidden;
-  border: 1px solid var(--mm-border);
-  font-size: 0.72rem;
-  text-align: center;
-  padding: 0.25rem;
 }
-.mm-avatar-preview:has(img) {
-  padding: 0;
+.mm-avatar-preview.mm-avatar-crop-canvas {
+  display: block;
+  width: min(100%, 256px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  outline: 1px solid var(--mm-border);
+  touch-action: none;
+  cursor: grab;
 }
-.mm-avatar-preview img {
+.mm-avatar-crop-canvas:active {
+  cursor: grabbing;
+}
+.mm-avatar-crop-canvas:focus-visible {
+  outline: 2px solid var(--mm-link);
+  outline-offset: 3px;
+}
+.mm-avatar-zoom {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.35rem 0;
+}
+.mm-avatar-zoom > span {
+  display: flex;
+  justify-content: space-between;
+}
+.mm-avatar-zoom input {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  min-height: 44px;
+  accent-color: var(--mm-link);
+}
+.mm-avatar-adjust {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.mm-avatar-adjust button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.3rem;
+}
+.mm-avatar-reset {
+  min-height: 44px;
+  justify-self: start;
+}
+@media (max-width: 700px) {
+  .mm-avatar-crop-editor {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.8rem;
+  }
 }
 .mm-avatar-preview-copy {
   display: grid;
@@ -348,8 +538,7 @@ async function refresh() {
   .mm-avatar-panel-heading {
     gap: 0.7rem;
   }
-  .mm-profile-avatar-current,
-  .mm-avatar-preview {
+  .mm-profile-avatar-current {
     width: 64px;
     height: 64px;
     flex-basis: 64px;

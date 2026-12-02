@@ -8,6 +8,8 @@ describe('private, network-first navigation semantics', () => {
   it('uses the network for online pages and only an offline fallback on failure', async () => {
     vi.stubGlobal('defineNuxtConfig', <T>(config: T) => config);
     const { default: config } = await import('../../nuxt.config');
+    expect(config.pwa?.registerType).toBe('prompt');
+    expect(config.pwa?.client).toEqual({ installPrompt: false, registerPlugin: false });
     const workbox = config.pwa!.workbox!;
     expect(workbox.additionalManifestEntries).toEqual(
       expect.arrayContaining([

@@ -103,7 +103,7 @@ onBeforeUnmount(() => {
   >
     <div v-if="active" class="mm-celebration-content">
       <div class="mm-celebration-art">
-        <AccountIdentityBadges :badge="active" />
+        <AccountIdentityBadges :badge="active" full-artwork />
       </div>
       <p class="mm-eyebrow">{{ t('progression.celebrationEyebrow') }}</p>
       <p class="mm-celebration-caption">{{ t('progression.celebrationDescription') }}</p>

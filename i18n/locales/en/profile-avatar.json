@@ -10,8 +10,8 @@
   "preview": "Photo preview",
   "previewLoading": "Preparing preview…",
   "previewUnavailable": "Preview unavailable",
-  "previewUnavailableHelp": "Your browser could not show a preview. You can save the supported format; the server will validate the image.",
-  "cropHint": "The image center will be cropped into a 256 × 256 square.",
+  "previewUnavailableHelp": "Your browser could not open this image. Choose another file to crop the photo.",
+  "cropHint": "Drag the photo or use the arrows to position it. Adjust zoom to choose the crop.",
   "invalidSize": "Choose an image of up to 1 MB (1,000,000 bytes), greater than zero bytes.",
   "invalidType": "Invalid format. Use JPEG, PNG, WebP, AVIF, BMP or GIF.",
   "invalidDimensions": "Image dimensions are too large: up to 4,096 pixels per side and 16 million pixels.",
@@ -27,5 +27,13 @@
   "removeConfirm": "Remove your profile photo? Your initials will appear again.",
   "chooseFile": "Select file",
   "noFile": "No file selected",
-  "rateLimit": "You reached the limit of 10 attempts per UTC day. Your current photo was kept."
+  "rateLimit": "You reached the limit of 10 attempts per UTC day. Your current photo was kept.",
+  "zoom": "Zoom",
+  "position": "Crop position",
+  "left": "Move crop left",
+  "right": "Move crop right",
+  "up": "Move crop up",
+  "down": "Move crop down",
+  "resetCrop": "Reset crop",
+  "cropFailed": "Could not prepare the crop. Try another image."
 }

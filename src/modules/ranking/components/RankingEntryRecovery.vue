@@ -16,6 +16,7 @@ const props = defineProps<{
   rankingId: string;
   entry?: { id: string; title: string } | null;
   blockWrite?: boolean;
+  compact?: boolean;
 }>();
 const emit = defineEmits<{
   changed: [kind: 'remove' | 'restore', entryId: string];
@@ -103,7 +104,14 @@ function loseScope(session: boolean) {
   if (session) emit('sessionLost');
 }
 async function refresh(more = false) {
-  if (!user.user.isLoged || !expanded.value || denied.value || (more && !cursor.value)) return;
+  if (
+    props.compact ||
+    !user.user.isLoged ||
+    !expanded.value ||
+    denied.value ||
+    (more && !cursor.value)
+  )
+    return;
   const started = epoch;
   const request = new AbortController();
   listing?.abort();
@@ -171,8 +179,10 @@ const canAct = computed(
     user.user.isLoged,
 );
 async function askRemove(event: MouseEvent) {
+  if (event.currentTarget instanceof HTMLElement) await requestRemove(event.currentTarget);
+}
+async function requestRemove(opener: HTMLElement) {
   const entry = props.entry;
-  const opener = event.currentTarget;
   if (!canAct.value || !entry || denied.value || !(opener instanceof HTMLElement)) return;
   const started = epoch;
   const request = new AbortController();
@@ -273,15 +283,19 @@ async function confirm() {
     if (started === epoch) {
       writing.value = false;
       await nextTick();
-      if (started === epoch) heading.value?.focus();
+      if (started === epoch && !props.compact) heading.value?.focus();
     }
   }
 }
+defineExpose({ requestRemove });
 </script>
 <template>
-  <section class="mm-entry-recovery" :aria-busy="loading || writing || checking">
-    <h2 ref="heading" tabindex="-1">{{ t('rankingEntryRecovery.title') }}</h2>
-    <template v-if="!denied">
+  <section
+    :class="compact ? 'mm-entry-recovery-compact' : 'mm-entry-recovery'"
+    :aria-busy="loading || writing || checking"
+  >
+    <h2 v-if="!compact" ref="heading" tabindex="-1">{{ t('rankingEntryRecovery.title') }}</h2>
+    <template v-if="!compact && !denied">
       <p>{{ t('rankingEntryRecovery.hint') }}</p>
       <div class="mm-recovery-actions">
         <button v-if="entry" type="button" class="mm-button" :disabled="!canAct" @click="askRemove">
@@ -302,7 +316,7 @@ async function confirm() {
       {{ t(`rankingEntryRecovery.${message}`, { expires: expires ? date(expires) : '' }) }}
     </p>
     <p v-if="denied" role="alert">{{ t('rankingEntryRecovery.notAvailable') }}</p>
-    <div v-else-if="expanded">
+    <div v-else-if="!compact && expanded">
       <p v-if="loading" role="status">{{ t('rankingEntryRecovery.loading') }}</p>
       <div v-if="listingError" role="alert">
         <p>{{ t(`rankingEntryRecovery.${listingError}`) }}</p>
@@ -350,6 +364,10 @@ async function confirm() {
   </section>
 </template>
 <style scoped>
+.mm-entry-recovery-compact:has(> p) {
+  margin-block: 12px;
+  color: var(--mm-text);
+}
 .mm-entry-recovery {
   min-width: 0;
   overflow-wrap: anywhere;

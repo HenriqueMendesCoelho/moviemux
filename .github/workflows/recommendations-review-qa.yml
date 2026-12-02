@@ -16,12 +16,18 @@ on:
       - feat/consistent-film-card-density
       - feat/review-mobile-film-workflows
       - feat/review-v39-mobile
+      - fix/collection-add-modal-header
+      - fix/restore-collection-card-removal
+      - feat/admin-medal-manager
+      - feat/quick-collection-add
+      - fix/inline-earned-insignia
+      - feat/review-post-release-ui-package
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
-    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles' || github.ref == 'refs/heads/fix/post-release-ui-regressions' || github.ref == 'refs/heads/feat/profile-photo-integrated' || github.ref == 'refs/heads/feat/review-watchlist-collection-intersection' || github.ref == 'refs/heads/feat/review-avatar-watchlist' || github.ref == 'refs/heads/feat/consistent-film-card-density' || github.ref == 'refs/heads/feat/review-mobile-film-workflows' || github.ref == 'refs/heads/feat/review-v39-mobile'
+    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles' || github.ref == 'refs/heads/fix/post-release-ui-regressions' || github.ref == 'refs/heads/feat/profile-photo-integrated' || github.ref == 'refs/heads/feat/review-watchlist-collection-intersection' || github.ref == 'refs/heads/feat/review-avatar-watchlist' || github.ref == 'refs/heads/feat/consistent-film-card-density' || github.ref == 'refs/heads/feat/review-mobile-film-workflows' || github.ref == 'refs/heads/feat/review-v39-mobile' || github.ref == 'refs/heads/fix/collection-add-modal-header' || github.ref == 'refs/heads/fix/restore-collection-card-removal' || github.ref == 'refs/heads/feat/admin-medal-manager' || github.ref == 'refs/heads/feat/quick-collection-add' || github.ref == 'refs/heads/fix/inline-earned-insignia' || github.ref == 'refs/heads/feat/review-post-release-ui-package'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -63,7 +69,7 @@ jobs:
           retention-days: 7
   browser:
     needs: verify
-    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles' || github.ref == 'refs/heads/fix/post-release-ui-regressions' || github.ref == 'refs/heads/feat/profile-photo-integrated' || github.ref == 'refs/heads/feat/review-watchlist-collection-intersection' || github.ref == 'refs/heads/feat/review-avatar-watchlist' || github.ref == 'refs/heads/feat/consistent-film-card-density' || github.ref == 'refs/heads/feat/review-mobile-film-workflows' || github.ref == 'refs/heads/feat/review-v39-mobile'
+    if: github.ref == 'refs/heads/feat/private-recommendations' || github.ref == 'refs/heads/feat/collapsed-achievements' || github.ref == 'refs/heads/feat/review-tv-availability' || github.ref == 'refs/heads/feat/review-recommendation-realtime' || github.ref == 'refs/heads/feat/review-friendships' || github.ref == 'refs/heads/feat/review-series-ratings' || github.ref == 'refs/heads/feat/review-friendship-handles' || github.ref == 'refs/heads/fix/post-release-ui-regressions' || github.ref == 'refs/heads/feat/profile-photo-integrated' || github.ref == 'refs/heads/feat/review-watchlist-collection-intersection' || github.ref == 'refs/heads/feat/review-avatar-watchlist' || github.ref == 'refs/heads/feat/consistent-film-card-density' || github.ref == 'refs/heads/feat/review-mobile-film-workflows' || github.ref == 'refs/heads/feat/review-v39-mobile' || github.ref == 'refs/heads/fix/collection-add-modal-header' || github.ref == 'refs/heads/fix/restore-collection-card-removal' || github.ref == 'refs/heads/feat/admin-medal-manager' || github.ref == 'refs/heads/feat/quick-collection-add' || github.ref == 'refs/heads/fix/inline-earned-insignia' || github.ref == 'refs/heads/feat/review-post-release-ui-package'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -91,6 +97,17 @@ jobs:
           - watchlist-suggestions
           - watchlist-intersection
           - film-card-density
+          - inline-earned-insignia
+          - admin-medal-manager
+          - quick-collection-add
+          - collection-add-dialog
+          - collection-add-refresh
+          - collection-card-removal
+          - collection-switcher
+          - avatar-crop
+          - pwa-update-lifecycle
+          - mobile-primary-targets
+          - watchlist-add-feedback
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -148,6 +165,17 @@ jobs:
             watchlist-suggestions) python scripts/qa/watchlist-suggestions-visual-qa.py ;;
             watchlist-intersection) python scripts/qa/watchlist-intersection-visual-qa.py ;;
             film-card-density) python scripts/qa/film-card-density-visual-qa.py ;;
+            inline-earned-insignia) python scripts/qa/inline-earned-insignia-visual-qa.py ;;
+            admin-medal-manager) python scripts/qa/admin-medal-manager-visual-qa.py ;;
+            quick-collection-add) python scripts/qa/quick-collection-add-visual-qa.py ;;
+            collection-add-dialog) python scripts/qa/collection-add-dialog-visual-qa.py ;;
+            collection-add-refresh) python scripts/qa/collection-add-refresh-visual-qa.py ;;
+            collection-card-removal) python scripts/qa/collection-card-removal-visual-qa.py ;;
+            collection-switcher) python scripts/qa/collection-switcher-typography-qa.py ;;
+            avatar-crop) python scripts/qa/profile-avatar-visual-qa.py ;;
+            pwa-update-lifecycle) QA_PWA_UPDATE_EXPECT=candidate python scripts/qa/pwa-update-lifecycle-qa.py ;;
+            mobile-primary-targets) python scripts/qa/mobile-primary-targets-qa.py ;;
+            watchlist-add-feedback) python scripts/qa/watchlist-feedback-visual-qa.py ;;
             *) exit 1 ;;
           esac
       - name: Upload exact-candidate browser evidence

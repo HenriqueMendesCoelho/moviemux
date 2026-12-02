@@ -6,8 +6,9 @@ import type { BadgeProjection } from '../utils/badgeProjection';
 import BaseTooltip from '~/core/components/BaseTooltip.vue';
 import LevelBadge from './LevelBadge.vue';
 import LegacyMedal from './LegacyMedal.vue';
+import LegacyMedalCompact from './LegacyMedalCompact.vue';
 
-const props = defineProps<{ badge?: BadgeProjection | null }>();
+const props = defineProps<{ badge?: BadgeProjection | null; fullArtwork?: boolean }>();
 const { t } = useI18n();
 const level = shallowRef<BadgeArtwork>();
 let generation = 0;
@@ -52,7 +53,8 @@ const levelLabel = computed(() =>
       :label="t('progression.legacy')"
       :description="t('progression.legacyDescription')"
     >
-      <LegacyMedal :earned="true" />
+      <LegacyMedal v-if="fullArtwork" :earned="true" />
+      <LegacyMedalCompact v-else />
     </BaseTooltip>
   </span>
 </template>

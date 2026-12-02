@@ -33,6 +33,12 @@
       </h3>
       <BaseUserInfoPanel v-model="user" :all-read-only="true" :show-adm-info="true" />
       <div class="mm-actions">
+        <AdminLegacyControl
+          :account-id="user.id"
+          :account-name="user.name"
+          :disabled="busy"
+          @changed="searchUser"
+        />
         <button class="mm-btn" :disabled="busy || isMyself" @click="changeRole('promote')">
           {{ t('account.promote') }}</button
         ><button class="mm-btn" :disabled="busy || isMyself" @click="changeRole('demote')">
@@ -60,7 +66,8 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 const { t } = useI18n();
-import { computed, ref, useId, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
+import AdminLegacyControl from '~/modules/progression/components/AdminLegacyControl.vue';
 import AccountAvatar from '~/core/components/AccountAvatar.vue';
 import AccountIdentityBadges from '~/modules/progression/components/AccountIdentityBadges.vue';
 import { avatarForVisibleName } from '~/modules/profile/avatar/visibleProjection';
@@ -79,27 +86,55 @@ const busy = ref(false);
 const errorMessage = ref<() => string>(() => '');
 const error = computed(() => errorMessage.value());
 const isMyself = computed(() => user.value.id === store.user.id);
+const actorScope = computed(() =>
+  store.user.isLoged && store.isAdmin && store.user.id && store.user.generation
+    ? `${store.user.id}:${store.user.generation}`
+    : '',
+);
+let epoch = 0;
+let disposed = false;
+watch(
+  actorScope,
+  () => {
+    epoch++;
+    user.value = new User();
+    email.value = '';
+    busy.value = false;
+    errorMessage.value = () => '';
+  },
+  { flush: 'sync' },
+);
+onBeforeUnmount(() => {
+  disposed = true;
+  epoch++;
+});
 watch(email, () => {
   user.value = new User();
   errorMessage.value = () => '';
 });
 async function searchUser() {
-  if (busy.value || !email.value) return;
+  if (busy.value || !email.value || !actorScope.value) return;
+  const requestedEmail = email.value,
+    actor = actorScope.value,
+    version = ++epoch;
+  const current = () =>
+    !disposed && epoch === version && actorScope.value === actor && email.value === requestedEmail;
   busy.value = true;
   errorMessage.value = () => '';
   try {
-    const requestedEmail = email.value;
     const result = await UserService.getUserAdm(requestedEmail);
-    if (email.value === requestedEmail) user.value = result;
+    if (current()) user.value = result;
   } catch {
-    errorMessage.value = () => t('account.userNotFound');
-    user.value = new User();
+    if (current()) {
+      errorMessage.value = () => t('account.userNotFound');
+      user.value = new User();
+    }
   } finally {
-    busy.value = false;
+    if (!disposed && epoch === version && actorScope.value === actor) busy.value = false;
   }
 }
 async function changeRole(action: 'promote' | 'demote' | 'block' | 'delete') {
-  if (busy.value || !user.value.id || isMyself.value) return;
+  if (busy.value || !actorScope.value || !user.value.id || isMyself.value) return;
   if (
     !window.confirm(
       t(`account.${action}UserConfirm`, { name: user.value.name, email: user.value.email }),
@@ -108,9 +143,11 @@ async function changeRole(action: 'promote' | 'demote' | 'block' | 'delete') {
     return;
   const targetId = user.value.id;
   const targetEmail = email.value;
-  const actorId = store.user.id;
+  const actor = actorScope.value,
+    version = ++epoch;
+  const current = () => !disposed && epoch === version && actorScope.value === actor;
   const isCurrentTarget = () =>
-    user.value.id === targetId && email.value === targetEmail && store.user.id === actorId;
+    current() && user.value.id === targetId && email.value === targetEmail;
   busy.value = true;
   errorMessage.value = () => '';
   try {
@@ -126,11 +163,11 @@ async function changeRole(action: 'promote' | 'demote' | 'block' | 'delete') {
       const updated = await methods[action](targetId);
       if (isCurrentTarget()) user.value = updated;
     }
-    showSuccess(() => t('account.userUpdated'));
+    if (current()) showSuccess(() => t('account.userUpdated'));
   } catch {
-    errorMessage.value = () => t('account.actionFailed');
+    if (current()) errorMessage.value = () => t('account.actionFailed');
   } finally {
-    busy.value = false;
+    if (current()) busy.value = false;
   }
 }
 </script>
