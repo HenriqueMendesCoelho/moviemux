@@ -21,6 +21,7 @@ const avatarId = (n: number) => '/avatars/75000000-0000-4000-8000-' + String(n).
 const peerAvatar = qaAvatars ? avatarId(1) : null;
 const scopedAvatar = process.env.QA_SCOPED_AVATARS === 'true' ? { avatar_url: peerAvatar } : {};
 let ownAvatar: string | null = null;
+let ownAvatarCrop: Buffer | null = null;
 let avatarVersion = 1;
 let avatarCalls = 0;
 let avatarWrites = 0;
@@ -460,6 +461,7 @@ const server = createServer(async (req, res) => {
   }
   if (qaAvatars && path === '/qa/avatar/reset' && req.method === 'POST') {
     ownAvatar = null;
+    ownAvatarCrop = null;
     avatarVersion = 1;
     avatarCalls = avatarWrites = 0;
     res.writeHead(204);
@@ -527,16 +529,23 @@ const server = createServer(async (req, res) => {
       )
         return json(400, { code: 'avatar.invalid_image' });
       avatarWrites++;
+      ownAvatarCrop = process.env.QA_AVATAR_CROP === 'true' ? original : null;
       ownAvatar = avatarId(++avatarVersion);
       return json(200, { enabled: true, avatar_url: ownAvatar });
     }
     if (path === '/user/avatar' && req.method === 'DELETE') {
       avatarWrites++;
       ownAvatar = null;
+      ownAvatarCrop = null;
       return json(200, { enabled: true, avatar_url: null });
     }
     if (req.method === 'GET' && (path === ownAvatar || path === peerAvatar)) {
-      const bytes = path === peerAvatar || avatarVersion % 2 === 0 ? avatarJpegOne : avatarJpegTwo;
+      const bytes =
+        path === ownAvatar && ownAvatarCrop
+          ? ownAvatarCrop
+          : path === peerAvatar || avatarVersion % 2 === 0
+            ? avatarJpegOne
+            : avatarJpegTwo;
       res.setHeader('Content-Type', 'image/jpeg');
       res.setHeader('Cache-Control', 'no-store, private');
       res.end(bytes);
@@ -1124,15 +1133,13 @@ const server = createServer(async (req, res) => {
     path === '/qa/watchlist-intersection/reset' &&
     req.method === 'POST'
   ) {
-    lists[0]!.movies_wishlists = movies
-      .slice(0, 4)
-      .map((m) => ({
-        tmdb_id: m.tmdb_id,
-        title: m.portuguese_title,
-        title_english: m.english_title,
-        url_image: m.url_image,
-        release_date: m.release_date,
-      }));
+    lists[0]!.movies_wishlists = movies.slice(0, 4).map((m) => ({
+      tmdb_id: m.tmdb_id,
+      title: m.portuguese_title,
+      title_english: m.english_title,
+      url_image: m.url_image,
+      release_date: m.release_date,
+    }));
     res.statusCode = 204;
     res.end();
     return;

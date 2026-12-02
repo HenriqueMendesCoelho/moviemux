@@ -10,8 +10,8 @@
   "preview": "Prévia da foto",
   "previewLoading": "Preparando prévia…",
   "previewUnavailable": "Prévia indisponível",
-  "previewUnavailableHelp": "Seu navegador não conseguiu exibir a prévia. Você pode salvar o formato permitido; o servidor vai validar a imagem.",
-  "cropHint": "O centro da imagem será recortado em um quadrado de 256 × 256.",
+  "previewUnavailableHelp": "Seu navegador não conseguiu abrir esta imagem. Escolha outro arquivo para recortar a foto.",
+  "cropHint": "Arraste a foto ou use as setas para posicionar. Ajuste o zoom para escolher o recorte.",
   "invalidSize": "Escolha uma imagem de até 1 MB (1.000.000 bytes), com tamanho maior que zero.",
   "invalidType": "Formato inválido. Use JPEG, PNG, WebP, AVIF, BMP ou GIF.",
   "invalidDimensions": "A imagem é grande demais: até 4.096 pixels por lado e 16 milhões de pixels.",
@@ -27,5 +27,13 @@
   "removeConfirm": "Remover sua foto de perfil? Suas iniciais voltarão a aparecer.",
   "chooseFile": "Selecionar arquivo",
   "noFile": "Nenhum arquivo selecionado",
-  "rateLimit": "Você atingiu o limite de 10 tentativas por dia (UTC). Sua foto atual foi mantida."
+  "rateLimit": "Você atingiu o limite de 10 tentativas por dia (UTC). Sua foto atual foi mantida.",
+  "zoom": "Zoom",
+  "position": "Posição do recorte",
+  "left": "Mover recorte à esquerda",
+  "right": "Mover recorte à direita",
+  "up": "Mover recorte para cima",
+  "down": "Mover recorte para baixo",
+  "resetCrop": "Restaurar recorte",
+  "cropFailed": "Não foi possível preparar o recorte. Tente outra imagem."
 }
