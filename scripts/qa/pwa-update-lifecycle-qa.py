@@ -59,6 +59,12 @@ class Proxy(BaseHTTPRequestHandler):
             self.send_header("content-length", str(len(body)))
             self.end_headers()
             if self.command != "HEAD": self.wfile.write(body)
+        except ConnectionRefusedError:
+            self.send_response(503)
+            self.send_header("content-length", "0")
+            self.end_headers()
+        except BrokenPipeError:
+            pass
         finally: connection.close()
     do_GET = do_POST = do_PATCH = do_PUT = do_DELETE = do_HEAD = serve
 
@@ -196,19 +202,29 @@ try:
                 assert page.evaluate("window.__qaUnsavedPage === true")
                 banner.locator("[data-pwa-action=review]").click()
                 navigations=[]
+                document_requests=[]
+                other_document_requests=[]
                 page.on("framenavigated",lambda frame: navigations.append(frame.url) if frame==page.main_frame else None)
+                def capture_document(request, owner, target):
+                    if request.resource_type == "document" and request.is_navigation_request() and request.frame == owner.main_frame:
+                        target.append(request.url)
+                page.on("request",lambda request:capture_document(request,page,document_requests))
+                other.on("request",lambda request:capture_document(request,other,other_document_requests))
                 with page.expect_navigation(wait_until="domcontentloaded",timeout=30000):
                     banner.locator("[data-pwa-action=confirm]").click()
                 controller_ready(page)
                 page.wait_for_timeout(400)
                 assert no_waiting(page) and not page.evaluate("window.__qaUnsavedPage === true")
-                assert len(navigations)==1,navigations
+                diagnostic={"documentRequests":document_requests,"frameEvents":navigations,
+                    "navigationType":page.evaluate("performance.getEntriesByType('navigation')[0]?.type")}
+                print(json.dumps(diagnostic),flush=True)
+                assert len(document_requests)==1 and diagnostic["navigationType"]=="reload",diagnostic
                 expect(page.locator(".mm-pwa-update")).not_to_be_visible()
                 # Another tab caught the same worker activation but did not accept
                 # any reload. Its live form and app instance must remain intact.
                 other.bring_to_front()
                 expect(other_field).to_have_value("Synthetic unsaved second-tab draft")
-                assert other.evaluate("window.__qaUnsavedPage === true")
+                assert other.evaluate("window.__qaUnsavedPage === true") and not other_document_requests,other_document_requests
                 expect(other.locator(".mm-pwa-update")).to_be_visible(timeout=15000)
                 inventory=page.evaluate("""async () => {
                   const paths=[];
@@ -225,7 +241,8 @@ try:
                 report.append({"mode":MODE,"locale":locale,"theme":theme,"width":width,
                   "foregroundUpdateRequests":requests("B")-before,"waitingPrompt":True,
                   "laterPreservedDraft":True,"confirmationCancelledPreservedDraft":True,
-                  "explicitActivationReloadCount":len(navigations),"otherTabPreservedDraft":True,
+                  "explicitActivationReloadCount":len(document_requests),"frameNavigationEvents":len(navigations),
+                  "navigationType":diagnostic["navigationType"],"otherTabDocumentRequests":len(other_document_requests),"otherTabPreservedDraft":True,
                   "otherTabOfferedManualRefresh":True,"privateCacheEntries":0,"offlineFallback":True})
                 context.close()
         browser.close()
