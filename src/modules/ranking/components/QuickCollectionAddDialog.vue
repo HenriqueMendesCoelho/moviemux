@@ -599,7 +599,10 @@ async function reconcileRating(retry = false) {
   }
   .mm-quick-form-actions .mm-button {
     min-width: 0;
-    padding-inline: 8px;
+    padding-inline: 6px;
+    gap: 4px;
+    font-size: 0.84rem;
+    line-height: 1.2;
   }
   .mm-quick-destinations {
     max-height: 132px;

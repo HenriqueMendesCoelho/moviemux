@@ -35,7 +35,8 @@ def shot(page,d,prefix,name,width,height):
     assert d.evaluate('el=>el.scrollWidth<=el.clientWidth+2')
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+2')
     for btn in d.locator('.mm-quick-actions .mm-button,.mm-quick-scores button').all():
-        assert btn.evaluate("e=>e.getBoundingClientRect().height>=43 && e.scrollWidth<=e.clientWidth+2")
+        size=btn.evaluate("e=>({text:e.innerText,height:e.getBoundingClientRect().height,scroll:e.scrollWidth,client:e.clientWidth})")
+        assert size['height']>=43 and size['scroll']<=size['client']+2,size
     actions=d.locator('.mm-quick-form-actions')
     if actions.count():
         add=actions.locator('button[type=submit]');cancel=actions.locator('.mm-quick-cancel')
@@ -55,6 +56,9 @@ def shot(page,d,prefix,name,width,height):
     # Real glass, no fake opaque surface.
     assert d.evaluate("e=>getComputedStyle(e).backdropFilter.includes('blur')")
     d.screenshot(path=OUT/f'{prefix}-{name}.png',animations='disabled')
+    if actions.count():
+        actions.scroll_into_view_if_needed()
+        d.screenshot(path=OUT/f'{prefix}-{name}-actions.png',animations='disabled')
 def metrics(ctx):return ctx.request.get(API+'/qa/quick-collection/metrics').json()
 try:
     for _ in range(150):

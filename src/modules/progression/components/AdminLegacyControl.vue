@@ -145,7 +145,7 @@ async function change() {
       class="mm-btn mm-admin-medal-trigger"
       aria-haspopup="dialog"
       :aria-expanded="expanded"
-      :disabled="disabled"
+      :aria-disabled="disabled === true"
       @click="show"
     >
       {{ t('progression.manageMedals') }}
@@ -251,6 +251,10 @@ async function change() {
   white-space: nowrap;
   min-height: 44px;
   flex-shrink: 0;
+}
+.mm-admin-medal-trigger[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 .mm-admin-medal-dialog {
   display: grid;

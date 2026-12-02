@@ -75,7 +75,7 @@ try:
                         expect(controls).to_have_count(2)
                         expect(controls.first).to_have_accessible_name(labels['intersectionSelectVisible'])
                         expect(controls.last).to_have_accessible_name(labels['intersectionClear'])
-                        left,right=[button.bounding_box() for button in controls.all()]
+                        left,right=controls.evaluate_all("els=>els.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}})")
                         assert abs(left['y']-right['y'])<=1 and right['x']-(left['x']+left['width'])>=7.5,(left,right)
                         color=controls.first.evaluate("e=>getComputedStyle(e).color")
                         assert color==('rgb(36, 97, 63)' if theme=='light' else 'rgb(154, 213, 175)'),color

@@ -160,6 +160,23 @@ test('admin obtains actual current medal, explicitly confirms, then rechecks sta
   expect(w.text()).toContain(pt.progression.legacySaved);
   w.unmount();
 });
+test('busy admin medal trigger remains focusable but does not open or read', async () => {
+  const actor = useUserStore();
+  actor.user.id = '614c1002-3cac-4be4-8bb6-6ff252cfe345';
+  actor.user.roles = ['ADM'];
+  const read = vi.spyOn(ProgressionService, 'legacy');
+  const w = mount(AdminLegacyControl, {
+    props: { accountId: uuid, accountName: 'Fixture', disabled: true },
+    global: { plugins: [pinia] },
+  });
+  const trigger = w.get('.mm-admin-medal-trigger');
+  expect(trigger.attributes('aria-disabled')).toBe('true');
+  expect((trigger.element as HTMLButtonElement).disabled).toBe(false);
+  await trigger.trigger('click');
+  expect(trigger.attributes('aria-expanded')).toBe('false');
+  expect(read).not.toHaveBeenCalled();
+  w.unmount();
+});
 test('only supported committed route identities can yield navigation actions', () => {
   expect(navigationForRoute({ name: 'profile', params: {} })).toEqual({ action: 'OPEN_PROFILE' });
   expect(navigationForRoute({ name: 'movie-discover', params: {} })).toEqual({

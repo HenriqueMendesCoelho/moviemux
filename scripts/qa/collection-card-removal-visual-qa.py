@@ -10,10 +10,12 @@ env={**os.environ,'HOST':'127.0.0.1','PORT':'3300','QA_API_PORT':'3301','QA_MOVI
 logs=[open(OUT/f'{name}.log','w') for name in ('api','app')]
 processes=[subprocess.Popen(['node',file],cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT) for file,log in zip(('scripts/qa/collections-mock-api.ts','.output/server/index.mjs'),logs)]
 results=[]
+def external(url):
+    u=urlparse(url)
+    return f'{u.scheme}://{u.netloc}' not in (ORIGIN,API) and u.scheme not in ('blob','about','data')
 def block(route):
     u=urlparse(route.request.url)
-    if f'{u.scheme}://{u.netloc}' in (ORIGIN,API) or u.scheme in ('blob','about','data'):route.continue_()
-    elif u.hostname=='fonts.googleapis.com':route.fulfill(status=200,content_type='text/css',body='')
+    if u.hostname=='fonts.googleapis.com':route.fulfill(status=200,content_type='text/css',body='')
     else:route.abort()
 def hydrate(page):page.wait_for_function("() => {const app=document.querySelector('#__nuxt')?.__vue_app__;return Boolean(app)&&app.config.globalProperties?.$nuxt?.isHydrating!==true}")
 def go(page,path):
@@ -38,7 +40,7 @@ try:
                 for mode,allowed in CAPABILITY.items():
                     label=f'{theme}-{width}-{mode}'
                     context=browser.new_context(viewport={'width':width,'height':height},color_scheme=theme,service_workers='block',reduced_motion='reduce',has_touch=width<761,is_mobile=width<761)
-                    context.route('**/*',block)
+                    context.route(external,block)
                     context.add_cookies([{'name':'moviemux-language','value':'pt-BR','url':ORIGIN},{'name':'theme','value':theme,'url':ORIGIN}])
                     assert context.request.post(ORIGIN+'/api/login',headers={'Origin':ORIGIN},data={'email':'demo@moviemux.test','password':'fictional-test-only'}).ok
                     page=context.new_page()
@@ -120,6 +122,8 @@ try:
                     finally:
                         # Drain page-level fixture handlers before destroying their API responses.
                         page.unroute_all(behavior='wait')
+                        page.goto('about:blank',wait_until='load')
+                        context.unroute_all(behavior='wait')
                         context.close()
         browser.close()
 finally:
