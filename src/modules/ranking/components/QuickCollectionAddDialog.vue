@@ -403,10 +403,11 @@ async function reconcileRating(retry = false) {
           <button
             type="submit"
             class="mm-button mm-quick-add"
+            :aria-label="t(busy ? 'quickCollectionAdd.saving' : 'quickCollectionAdd.add')"
             :disabled="!destination || busy || loading || !noteValid"
           >
             <BaseIcon name="plus" />
-            {{ t(busy ? 'quickCollectionAdd.saving' : 'quickCollectionAdd.add') }}
+            {{ t(busy ? 'quickCollectionAdd.saving' : 'quickCollectionAdd.addShort') }}
           </button>
           <button type="button" class="mm-button mm-quick-cancel" :disabled="busy" @click="close">
             <BaseIcon name="close" />

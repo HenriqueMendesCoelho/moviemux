@@ -92,6 +92,8 @@ try:
                         d.locator('textarea').fill('Sessão de QA')
                         d.locator('.mm-quick-scores').get_by_role('button',name='0',exact=True).click()
                         expect(d.locator('.mm-quick-scores').get_by_role('button',name='0',exact=True)).to_have_attribute('aria-pressed','true')
+                        expect(d.locator('button[type=submit]')).to_have_accessible_name(labels['add'])
+                        expect(d.locator('button[type=submit]')).to_have_text(labels['addShort'])
                         shot(page,d,pre,'watchlist-draft',width,height)
                         d.locator('button[type=submit]').click()
                         expect(d.get_by_text(labels['added'],exact=True)).to_be_visible()
