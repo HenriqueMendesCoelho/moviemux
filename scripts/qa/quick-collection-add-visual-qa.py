@@ -27,7 +27,8 @@ def choose(d,title):
 def open_card(page,selector,labels):
     card=page.locator(selector).first;expect(card).to_be_visible()
     card.locator('.mm-context-trigger').click()
-    page.locator('[role=menu]').get_by_role('button',name=labels['title'],exact=True).click()
+    action=page.locator('[role=menu]').get_by_role('menuitem',name=labels['title'],exact=True)
+    expect(action).to_be_visible();action.click()
     return modal(page)
 def shot(page,d,prefix,name,width,height):
     rect=d.bounding_box();assert rect and rect['x']>=0 and rect['y']>=0 and rect['x']+rect['width']<=width+1 and rect['y']+rect['height']<=height+1,rect
@@ -112,7 +113,7 @@ try:
                         assert not errors,errors
                         results.append({'locale':locale,'theme':theme,'width':width,'zero':True,'duplicate':True,'partial':True,'ratingOnlyRetry':True,'addOnlyPermission':True,'readOnlyExcluded':True,'noRevealOrWatchlistWrite':True,'passed':True})
                     except Exception as e:
-                        page.screenshot(path=OUT/f'{pre}-failure.png');results.append({'locale':locale,'theme':theme,'width':width,'passed':False,'error':str(e)});raise
+                        page.screenshot(path=OUT/f'{pre}-failure.png');(OUT/f'{pre}-failure-aria.txt').write_text(page.locator('body').aria_snapshot());results.append({'locale':locale,'theme':theme,'width':width,'passed':False,'error':str(e)});raise
                     finally:ctx.close()
         browser.close()
 finally:
