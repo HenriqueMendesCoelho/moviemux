@@ -39,7 +39,7 @@ jobs:
           QA_PWA_UPDATE_EXPECT: ${{ github.ref == 'refs/heads/test/pwa-update-prompt-baseline' && 'baseline' || 'candidate' }}
         run: python scripts/qa/pwa-update-lifecycle-qa.py
       - name: Retain existing native offline privacy acceptance
-        if: github.ref == 'refs/heads/fix/reliable-pwa-update-prompt'
+        if: always() && github.ref == 'refs/heads/fix/reliable-pwa-update-prompt'
         run: python scripts/qa/pwa-native-browser-qa.py
       - name: Record source provenance
         if: always()

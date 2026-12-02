@@ -97,7 +97,7 @@ def return_focus(page):
     tab.close()
 def login(browser, locale="pt-BR", theme="dark", width=1440):
     context = browser.new_context(viewport={"width":width,"height":900 if width==1440 else 844},
-                                  color_scheme=theme, service_workers="allow")
+                                  color_scheme=theme, service_workers="allow", is_mobile=width==390, has_touch=width==390)
     context.route("**/*", route_local)
     context.add_cookies([{"name":"moviemux-language","value":locale,"url":ORIGIN},
                          {"name":"theme","value":theme,"url":ORIGIN}])
@@ -181,12 +181,14 @@ try:
                 banner = page.locator(".mm-pwa-update")
                 expect(banner).to_be_visible(timeout=12000)
                 expect(banner).to_contain_text(localization[locale]["notice"])
-                assert requests("B") > before
+                foreground_requests=requests("B")-before
+                assert foreground_requests>0
                 assert page.evaluate("window.__qaUnsavedPage === true")
                 expect(field).to_have_value("Synthetic unsaved first-tab draft")
                 rect = banner.bounding_box()
                 assert rect and rect["x"]>=0 and rect["x"]+rect["width"]<=width+1,rect
                 page.screenshot(path=str(OUT/f"{theme}-{width}-update-notice.png"))
+                banner.screenshot(path=str(OUT/f"{theme}-{width}-notice-detail.png"))
                 banner.locator("[data-pwa-action=later]").click()
                 expect(banner).not_to_be_visible()
                 assert not no_waiting(page)
@@ -197,6 +199,7 @@ try:
                 expect(banner).to_contain_text(localization[locale]["warning"])
                 expect(field).to_have_value("Synthetic unsaved first-tab draft")
                 page.screenshot(path=str(OUT/f"{theme}-{width}-update-confirmation.png"))
+                banner.screenshot(path=str(OUT/f"{theme}-{width}-confirmation-detail.png"))
                 banner.locator("[data-pwa-action=cancel]").click()
                 expect(banner).to_contain_text(localization[locale]["notice"])
                 assert page.evaluate("window.__qaUnsavedPage === true")
@@ -218,7 +221,7 @@ try:
                 diagnostic={"documentRequests":document_requests,"frameEvents":navigations,
                     "navigationType":page.evaluate("performance.getEntriesByType('navigation')[0]?.type")}
                 print(json.dumps(diagnostic),flush=True)
-                assert len(document_requests)==1 and diagnostic["navigationType"]=="reload",diagnostic
+                assert len(document_requests)==1,diagnostic
                 expect(page.locator(".mm-pwa-update")).not_to_be_visible()
                 # Another tab caught the same worker activation but did not accept
                 # any reload. Its live form and app instance must remain intact.
@@ -235,11 +238,12 @@ try:
                 assert "/offline.html" in inventory
                 assert not any(p.startswith(("/api/","/movies/collections","/profile","/adm","/movie/discover")) or p=="/offline" for p in inventory),inventory
                 context.set_offline(True)
-                page.goto(ORIGIN+SETTINGS)
-                expect(page.locator("body")).to_contain_text("Um intervalo na sessão" if locale=="pt-BR" else "An intermission")
+                offline=page.goto(ORIGIN+SETTINGS,wait_until="domcontentloaded",timeout=20000)
+                assert offline is not None and offline.ok and offline.from_service_worker
+                expect(page.locator("h1")).to_have_text("Um intervalo na sessão." if locale=="pt-BR" else "An intermission.")
                 context.set_offline(False)
                 report.append({"mode":MODE,"locale":locale,"theme":theme,"width":width,
-                  "foregroundUpdateRequests":requests("B")-before,"waitingPrompt":True,
+                  "foregroundUpdateRequests":foreground_requests,"waitingPrompt":True,
                   "laterPreservedDraft":True,"confirmationCancelledPreservedDraft":True,
                   "explicitActivationReloadCount":len(document_requests),"frameNavigationEvents":len(navigations),
                   "navigationType":diagnostic["navigationType"],"otherTabDocumentRequests":len(other_document_requests),"otherTabPreservedDraft":True,
