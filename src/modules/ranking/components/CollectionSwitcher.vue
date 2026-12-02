@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
 import BaseIcon from '~/core/components/BaseIcon.vue';
@@ -10,6 +10,10 @@ import preferred from '../services/PreferredCollectionService';
 const props = defineProps<{ rankingId: string; name: string }>();
 const { t, locale } = useI18n();
 const user = useUserStore();
+const mounted = ref(false);
+onMounted(() => {
+  mounted.value = true;
+});
 const open = ref(false),
   loading = ref(false),
   error = ref(false),
@@ -93,34 +97,39 @@ onBeforeUnmount(clear);
   >
     {{ name }} <BaseIcon name="chevron-down" />
   </button>
-  <BaseModal v-model="open" :title="t('rankings.switchCollection')">
-    <label
-      >{{ t('rankings.searchCollections')
-      }}<input v-model="query" type="search" class="mm-switch-search"
-    /></label>
-    <p v-if="loading" role="status">{{ t('rankings.loading') }}</p>
-    <div v-if="error" role="alert">
-      {{ t('rankings.loadError') }}
-      <button class="mm-button" @click="load">{{ t('rankings.retry') }}</button>
-    </div>
-    <p v-if="!visible.length && !loading && !error">{{ t('rankings.noMatchingCollections') }}</p>
-    <ul class="mm-switch-list">
-      <li v-for="item in visible" :key="item.ranking_id">
-        <NuxtLink
-          :to="'/movies/collections/' + item.ranking_id"
-          :aria-current="item.ranking_id === rankingId ? 'page' : undefined"
-          @click="open = false"
-        >
-          <span>{{ item.name || t('rankings.unnamed') }}</span>
-          <small v-if="item.ranking_id === favorite">{{ t('rankings.favoriteLabel') }}</small>
-          <BaseIcon v-if="item.ranking_id === rankingId" name="check" />
-        </NuxtLink>
-      </li>
-    </ul>
-    <NuxtLink to="/movies/collections" class="mm-button" @click="open = false">{{
-      t('rankings.title')
-    }}</NuxtLink>
-  </BaseModal>
+  <Teleport v-if="mounted" to="body">
+    <BaseModal v-model="open" class="mm-switch-modal" :title="t('rankings.switchCollection')">
+      <label class="mm-switch-label"
+        >{{ t('rankings.searchCollections')
+        }}<input v-model="query" type="search" class="mm-switch-search"
+      /></label>
+      <p v-if="loading" role="status">{{ t('rankings.loading') }}</p>
+      <div v-if="error" role="alert">
+        {{ t('rankings.loadError') }}
+        <button class="mm-button" @click="load">{{ t('rankings.retry') }}</button>
+      </div>
+      <p v-if="!visible.length && !loading && !error">{{ t('rankings.noMatchingCollections') }}</p>
+      <ul class="mm-switch-list">
+        <li v-for="item in visible" :key="item.ranking_id">
+          <NuxtLink
+            :to="'/movies/collections/' + item.ranking_id"
+            :aria-current="item.ranking_id === rankingId ? 'page' : undefined"
+            @click="open = false"
+          >
+            <span>{{ item.name || t('rankings.unnamed') }}</span>
+            <small v-if="item.ranking_id === favorite">{{ t('rankings.favoriteLabel') }}</small>
+            <BaseIcon v-if="item.ranking_id === rankingId" name="check" />
+          </NuxtLink>
+        </li>
+      </ul>
+      <NuxtLink
+        to="/movies/collections"
+        class="mm-button mm-switch-directory"
+        @click="open = false"
+        >{{ t('rankings.title') }}</NuxtLink
+      >
+    </BaseModal>
+  </Teleport>
 </template>
 <style scoped>
 .mm-switcher {
@@ -147,9 +156,32 @@ onBeforeUnmount(clear);
   outline: var(--mm-focus-width) solid var(--mm-focus-ring);
   outline-offset: var(--mm-focus-offset);
 }
+.mm-switch-modal {
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.mm-switch-modal :deep(.mm-modal-header h2) {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.mm-switch-label {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.mm-switch-directory {
+  min-height: 44px;
+  font-size: 0.875rem;
+}
 .mm-switch-search {
   width: 100%;
-  padding: 12px;
+  min-height: 44px;
+  font-size: 1rem;
+  padding: 10px 12px;
   color: var(--mm-text);
   background: var(--mm-surface);
   border: 1px solid var(--mm-border);
@@ -168,10 +200,12 @@ onBeforeUnmount(clear);
 }
 .mm-switch-list a {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: center;
   min-height: 44px;
-  padding: 10px;
+  font-size: 1rem;
+  font-weight: 500;
+  padding: 8px 10px;
   border-radius: 10px;
   text-decoration: none;
   color: inherit;
@@ -182,9 +216,19 @@ onBeforeUnmount(clear);
 }
 .mm-switch-list a span {
   flex: 1;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 .mm-switch-list small {
+  flex: 0 0 auto;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25;
   color: var(--mm-link);
+}
+.mm-switch-list a :deep(svg) {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
 }
 </style>
