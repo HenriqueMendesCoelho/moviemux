@@ -1,0 +1,43 @@
+name: PWA update lifecycle acceptance (isolated)
+on:
+  push:
+    branches:
+      - test/pwa-update-prompt-baseline
+      - fix/reliable-pwa-update-prompt
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pwa-update:
+    if: github.ref == 'refs/heads/test/pwa-update-prompt-baseline' || github.ref == 'refs/heads/fix/reliable-pwa-update-prompt'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test:pwa
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - name: Verify native worker replacement
+        env:
+          QA_PWA_UPDATE_EXPECT: ${{ github.ref == 'refs/heads/test/pwa-update-prompt-baseline' && 'baseline' || 'candidate' }}
+        run: python scripts/qa/pwa-update-lifecycle-qa.py
+      - name: Record source provenance
+        if: always()
+        run: git rev-parse HEAD > qa-artifacts/pwa-update/source.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pwa-update-lifecycle-evidence
+          path: qa-artifacts/pwa-update
+          retention-days: 7
