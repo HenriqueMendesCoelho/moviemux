@@ -145,7 +145,8 @@ export default defineNuxtConfig({
         },
       ],
     },
-    client: { installPrompt: false },
+    // Application owns update consent; keep prompt-mode worker generation.
+    client: { installPrompt: false, registerPlugin: false },
   },
   typescript: { strict: true },
   vite: {

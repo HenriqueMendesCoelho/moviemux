@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { config, mount } from '@vue/test-utils';
 import { createI18n } from 'vue-i18n';
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import AppFeedback from '../../src/core/layout/AppFeedback.vue';
 import { notifyAction, showError, showSuccess } from '../../src/core/utils/NotificationUtils';
 
@@ -57,4 +57,32 @@ test('open notification message and action follow locale without replacing toast
   wrapper.unmount();
   vi.runAllTimers();
   expect(handler).toHaveBeenCalledOnce();
+});
+
+test('update notice requires explicit review and confirmation, never reloads on discovery or cancel', async () => {
+  const state = reactive({ available: false, applying: false, online: true, failed: false });
+  const accept = vi.fn();
+  const later = vi.fn(() => {
+    state.available = false;
+  });
+  vi.stubGlobal('useNuxtApp', () => ({ $pwaUpdate: { state, accept, later } }));
+  const wrapper = mount(AppFeedback);
+  expect(wrapper.find('.mm-pwa-update').exists()).toBe(false);
+  state.available = true;
+  await nextTick();
+  expect(wrapper.find('.mm-pwa-update').exists()).toBe(true);
+  expect(accept).not.toHaveBeenCalled();
+  await wrapper.get('[data-pwa-action=review]').trigger('click');
+  expect(wrapper.find('[data-pwa-action=confirm]').exists()).toBe(true);
+  expect(accept).not.toHaveBeenCalled();
+  await wrapper.get('[data-pwa-action=cancel]').trigger('click');
+  expect(accept).not.toHaveBeenCalled();
+  await wrapper.get('[data-pwa-action=review]').trigger('click');
+  await wrapper.get('[data-pwa-action=confirm]').trigger('click');
+  expect(accept).toHaveBeenCalledOnce();
+  await wrapper.get('[data-pwa-action=later]').trigger('click');
+  expect(later).toHaveBeenCalledOnce();
+  expect(wrapper.find('.mm-pwa-update').exists()).toBe(false);
+  wrapper.unmount();
+  vi.stubGlobal('useNuxtApp', () => ({ $pwa: undefined }));
 });

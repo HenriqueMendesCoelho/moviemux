@@ -20,6 +20,7 @@ PROXY_PORT, APP_PORT, API_PORT = 3210, 3211, 3212
 ORIGIN = f"http://127.0.0.1:{PROXY_PORT}"
 API = f"http://127.0.0.1:{API_PORT}"
 HOME = "/movies/collections"
+SETTINGS = HOME + "/11111111-1111-4111-8111-111111111111/settings"
 MODE = os.environ.get("QA_PWA_UPDATE_EXPECT", "candidate")
 WORKER = (ROOT / ".output/public/sw.js").read_bytes()
 state = {"revision": "A", "requests": []}
@@ -142,7 +143,91 @@ try:
             assert observed["beforeExplicitCheckRequests"]==0 and not observed["waitingBeforeExplicitCheck"],observed
             context.close()
         else:
-            raise RuntimeError("Candidate checks are added with the verified source correction")
+            localization = {
+                "pt-BR": {"notice":"Uma nova versão está disponível.","warning":"Alterações não salvas serão perdidas. Atualizar e recarregar agora?"},
+                "en": {"notice":"A new version is available.","warning":"Unsaved changes will be lost. Update and reload now?"},
+            }
+            for locale,theme,width in (("pt-BR","dark",1440),("en","light",1440),("pt-BR","dark",390),("en","light",390)):
+                revision("A")
+                context = login(browser,locale,theme,width)
+                page = context.new_page()
+                page.clock.install()
+                page.goto(ORIGIN+SETTINGS)
+                controller_ready(page)
+                field = page.locator("#collection-name")
+                expect(field).to_be_visible()
+                field.fill("Synthetic unsaved first-tab draft")
+                other = context.new_page()
+                other.goto(ORIGIN+SETTINGS)
+                controller_ready(other)
+                other_field = other.locator("#collection-name")
+                expect(other_field).to_be_visible()
+                other_field.fill("Synthetic unsaved second-tab draft")
+                page.evaluate("window.__qaUnsavedPage = true")
+                other.evaluate("window.__qaUnsavedPage = true")
+                page.bring_to_front()
+                page.wait_for_timeout(6000)
+                expect(page.locator(".mm-pwa-update")).not_to_be_visible()
+                before = requests("B")
+                revision("B")
+                return_focus(page)
+                waiting(page)
+                banner = page.locator(".mm-pwa-update")
+                expect(banner).to_be_visible(timeout=12000)
+                expect(banner).to_contain_text(localization[locale]["notice"])
+                assert requests("B") > before
+                assert page.evaluate("window.__qaUnsavedPage === true")
+                expect(field).to_have_value("Synthetic unsaved first-tab draft")
+                rect = banner.bounding_box()
+                assert rect and rect["x"]>=0 and rect["x"]+rect["width"]<=width+1,rect
+                page.screenshot(path=str(OUT/f"{theme}-{width}-update-notice.png"))
+                banner.locator("[data-pwa-action=later]").click()
+                expect(banner).not_to_be_visible()
+                assert not no_waiting(page)
+                expect(field).to_have_value("Synthetic unsaved first-tab draft")
+                page.clock.fast_forward(300001)
+                expect(banner).to_be_visible(timeout=15000)
+                banner.locator("[data-pwa-action=review]").click()
+                expect(banner).to_contain_text(localization[locale]["warning"])
+                expect(field).to_have_value("Synthetic unsaved first-tab draft")
+                page.screenshot(path=str(OUT/f"{theme}-{width}-update-confirmation.png"))
+                banner.locator("[data-pwa-action=cancel]").click()
+                expect(banner).to_contain_text(localization[locale]["notice"])
+                assert page.evaluate("window.__qaUnsavedPage === true")
+                banner.locator("[data-pwa-action=review]").click()
+                navigations=[]
+                page.on("framenavigated",lambda frame: navigations.append(frame.url) if frame==page.main_frame else None)
+                with page.expect_navigation(wait_until="domcontentloaded",timeout=30000):
+                    banner.locator("[data-pwa-action=confirm]").click()
+                controller_ready(page)
+                page.wait_for_timeout(400)
+                assert no_waiting(page) and not page.evaluate("window.__qaUnsavedPage === true")
+                assert len(navigations)==1,navigations
+                expect(page.locator(".mm-pwa-update")).not_to_be_visible()
+                # Another tab caught the same worker activation but did not accept
+                # any reload. Its live form and app instance must remain intact.
+                other.bring_to_front()
+                expect(other_field).to_have_value("Synthetic unsaved second-tab draft")
+                assert other.evaluate("window.__qaUnsavedPage === true")
+                expect(other.locator(".mm-pwa-update")).to_be_visible(timeout=15000)
+                inventory=page.evaluate("""async () => {
+                  const paths=[];
+                  for(const key of await caches.keys())
+                    for(const request of await (await caches.open(key)).keys()) paths.push(new URL(request.url).pathname);
+                  return paths;
+                }""")
+                assert "/offline.html" in inventory
+                assert not any(p.startswith(("/api/","/movies/collections","/profile","/adm","/movie/discover")) or p=="/offline" for p in inventory),inventory
+                context.set_offline(True)
+                page.goto(ORIGIN+SETTINGS)
+                expect(page.locator("body")).to_contain_text("Um intervalo na sessão" if locale=="pt-BR" else "An intermission")
+                context.set_offline(False)
+                report.append({"mode":MODE,"locale":locale,"theme":theme,"width":width,
+                  "foregroundUpdateRequests":requests("B")-before,"waitingPrompt":True,
+                  "laterPreservedDraft":True,"confirmationCancelledPreservedDraft":True,
+                  "explicitActivationReloadCount":len(navigations),"otherTabPreservedDraft":True,
+                  "otherTabOfferedManualRefresh":True,"privateCacheEntries":0,"offlineFallback":True})
+                context.close()
         browser.close()
 finally:
     (OUT/"report.json").write_text(json.dumps(report,indent=2,ensure_ascii=False))

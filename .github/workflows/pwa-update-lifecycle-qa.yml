@@ -20,6 +20,12 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Full unit, lint and type gate
+        if: github.ref == 'refs/heads/fix/reliable-pwa-update-prompt'
+        run: |
+          pnpm test
+          pnpm lint
+          pnpm typecheck
       - run: pnpm build
       - run: pnpm test:pwa
       - uses: actions/setup-python@v5
@@ -32,12 +38,17 @@ jobs:
         env:
           QA_PWA_UPDATE_EXPECT: ${{ github.ref == 'refs/heads/test/pwa-update-prompt-baseline' && 'baseline' || 'candidate' }}
         run: python scripts/qa/pwa-update-lifecycle-qa.py
+      - name: Retain existing native offline privacy acceptance
+        if: github.ref == 'refs/heads/fix/reliable-pwa-update-prompt'
+        run: python scripts/qa/pwa-native-browser-qa.py
       - name: Record source provenance
         if: always()
-        run: git rev-parse HEAD > qa-artifacts/pwa-update/source.txt
+        run: mkdir -p qa-artifacts/pwa-update && git rev-parse HEAD > qa-artifacts/pwa-update/source.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: pwa-update-lifecycle-evidence
-          path: qa-artifacts/pwa-update
+          path: |
+            qa-artifacts/pwa-update
+            qa-artifacts/pwa-native
           retention-days: 7

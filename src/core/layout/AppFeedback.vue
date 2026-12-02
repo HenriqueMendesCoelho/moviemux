@@ -1,9 +1,33 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 const { t, te } = useI18n();
 import type { Notification, NotificationText } from '../utils/NotificationUtils';
-const pwa = useNuxtApp().$pwa;
+const pwa = useNuxtApp().$pwaUpdate;
+const showUpdate = computed(() => Boolean(pwa?.state.available || pwa?.state.applying));
+const confirmUpdate = ref(false);
+const reviewUpdateButton = ref<HTMLButtonElement>();
+const cancelUpdateButton = ref<HTMLButtonElement>();
+function reviewUpdate() {
+  if (!pwa?.state.available || !pwa.state.online || pwa.state.applying) return;
+  confirmUpdate.value = true;
+  void nextTick(() => cancelUpdateButton.value?.focus());
+}
+function cancelUpdate() {
+  confirmUpdate.value = false;
+  void nextTick(() => reviewUpdateButton.value?.focus());
+}
+function acceptUpdate() {
+  confirmUpdate.value = false;
+  pwa?.accept();
+}
+function deferUpdate() {
+  confirmUpdate.value = false;
+  pwa?.later();
+}
+watch(showUpdate, (visible) => {
+  if (!visible) confirmUpdate.value = false;
+});
 function notificationText(value: NotificationText) {
   if (typeof value === 'function') return value();
   return te(value) ? t(value) : value;
@@ -44,7 +68,7 @@ async function syncPopover() {
   const el = noticePanel.value;
   if (!el?.isConnected || !supportsPopover.value || !dialogHost.value?.open) return;
   try {
-    if (notices.value.length || pwa?.needRefresh) {
+    if (notices.value.length || showUpdate.value) {
       if (!el.matches(':popover-open')) el.showPopover();
     } else if (el.matches(':popover-open')) el.hidePopover();
   } catch {
@@ -52,7 +76,7 @@ async function syncPopover() {
     supportsPopover.value = false;
   }
 }
-watch([dialogHost, () => notices.value.length, () => pwa?.needRefresh], () => void syncPopover(), {
+watch([dialogHost, () => notices.value.length, showUpdate], () => void syncPopover(), {
   flush: 'post',
 });
 let next = 0;
@@ -111,10 +135,50 @@ onBeforeUnmount(() => {
       aria-live="polite"
       aria-atomic="false"
     >
-      <article v-if="pwa?.needRefresh" class="mm-notice mm-popup-surface">
-        <span>{{ t('components.newVersion') }}</span>
-        <button @click="pwa.updateServiceWorker()">{{ t('components.update') }}</button>
-        <button @click="pwa.cancelPrompt()" :aria-label="t('components.updateLater')">×</button>
+      <article v-if="showUpdate && pwa" class="mm-notice mm-popup-surface mm-pwa-update">
+        <strong>{{ t('components.newVersion') }}</strong>
+        <p v-if="pwa.state.applying" role="status">{{ t('components.updateInProgress') }}</p>
+        <template v-else-if="confirmUpdate">
+          <p>{{ t('components.updateUnsavedWarning') }}</p>
+          <div class="mm-pwa-update-actions">
+            <button
+              ref="cancelUpdateButton"
+              type="button"
+              data-pwa-action="cancel"
+              @click="cancelUpdate"
+            >
+              {{ t('components.cancel') }}
+            </button>
+            <button
+              class="mm-button mm-button-primary"
+              type="button"
+              data-pwa-action="confirm"
+              :disabled="!pwa.state.online"
+              @click="acceptUpdate"
+            >
+              {{ t('components.updateConfirm') }}
+            </button>
+          </div>
+        </template>
+        <template v-else>
+          <p v-if="pwa.state.failed" role="status">{{ t('components.updateFailed') }}</p>
+          <p v-if="!pwa.state.online">{{ t('components.updateOffline') }}</p>
+          <div class="mm-pwa-update-actions">
+            <button type="button" data-pwa-action="later" @click="deferUpdate">
+              {{ t('components.updateLater') }}
+            </button>
+            <button
+              ref="reviewUpdateButton"
+              class="mm-button mm-button-primary"
+              type="button"
+              data-pwa-action="review"
+              :disabled="!pwa.state.online"
+              @click="reviewUpdate"
+            >
+              {{ t('components.update') }}
+            </button>
+          </div>
+        </template>
       </article>
       <article v-for="n in notices" :key="n.id" :class="['mm-notice', 'mm-popup-surface', n.kind]">
         <span>{{ notificationText(n.message) }}</span
@@ -146,6 +210,37 @@ onBeforeUnmount(() => {
 }
 .mm-active-notifications .mm-notice {
   pointer-events: auto;
+}
+.mm-pwa-update {
+  display: grid;
+  gap: 0.7rem;
+  max-width: min(400px, calc(100vw - 32px));
+  overflow-wrap: anywhere;
+}
+.mm-pwa-update p {
+  margin: 0;
+  line-height: 1.5;
+  color: var(--mm-muted);
+}
+.mm-pwa-update-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.mm-pwa-update-actions button {
+  min-height: 40px;
+  padding: 0.45rem 0.8rem;
+  border-radius: var(--mm-control-radius);
+}
+.mm-pwa-update-actions .mm-button-primary {
+  background: var(--mm-accent);
+  color: #081b22;
+  font-weight: 700;
+}
+.mm-pwa-update-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 .mm-dialog-notifications {
   position: absolute;
