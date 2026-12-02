@@ -101,7 +101,11 @@ onBeforeUnmount(clear);
     <BaseModal v-model="open" class="mm-switch-modal" :title="t('rankings.switchCollection')">
       <label class="mm-switch-label"
         >{{ t('rankings.searchCollections')
-        }}<input v-model="query" type="search" class="mm-switch-search" @keydown.esc.prevent.stop="open = false"
+        }}<input
+          v-model="query"
+          type="search"
+          class="mm-switch-search"
+          @keydown.esc.prevent.stop="open = false"
       /></label>
       <p v-if="loading" role="status">{{ t('rankings.loading') }}</p>
       <div v-if="error" role="alert">
