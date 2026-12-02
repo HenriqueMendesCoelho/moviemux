@@ -61,6 +61,17 @@ const { count } = useRecommendationUnread();
 @media (max-width: 760px) {
   .mm-topbar {
     gap: 8px;
+    min-width: 0;
+  }
+  .mm-topbar-brand {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mm-mobile-menu {
+    flex: 0 0 44px;
   }
   .mm-topbar .mm-text-button {
     display: inline-flex;
@@ -103,9 +114,11 @@ const { count } = useRecommendationUnread();
     text-align: center;
   }
 }
-@media (max-width: 370px) {
+@media (max-width: 430px) {
   .mm-topbar {
     gap: 5px;
+    padding-inline: max(10px, env(safe-area-inset-left, 0px))
+      max(10px, env(safe-area-inset-right, 0px));
   }
   .mm-topbar .mm-text-button {
     font-size: 0;
