@@ -149,6 +149,8 @@
   "intersectionEmpty": "Nenhum filme em comum.",
   "intersectionSelected": "{count} selecionado (máximo 100) | {count} selecionados (máximo 100)",
   "intersectionSelectVisible": "Selecionar exibidos",
+  "intersectionSelectCompact": "Selecionar",
+  "intersectionClearCompact": "Limpar",
   "intersectionClear": "Limpar seleção",
   "intersectionMoreMovies": "Mais filmes em comum",
   "intersectionReviewSelection": "Revisar remoção",

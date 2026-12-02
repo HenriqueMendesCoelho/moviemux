@@ -55,19 +55,21 @@
             <span role="status">{{ t('library.intersectionSelected', selected.length) }}</span>
             <button
               type="button"
-              class="mm-button"
+              class="mm-button mm-intersection-positive"
+              :aria-label="t('library.intersectionSelectVisible')"
               :disabled="busy || confirming || selected.length >= 100"
               @click="selectVisible"
             >
-              <BaseIcon name="check" />{{ t('library.intersectionSelectVisible') }}
+              <BaseIcon name="check" />{{ t('library.intersectionSelectCompact') }}
             </button>
             <button
               type="button"
-              class="mm-button"
+              class="mm-button mm-intersection-neutral"
+              :aria-label="t('library.intersectionClear')"
               :disabled="busy || confirming || !selected.length"
               @click="selected = []"
             >
-              <BaseIcon name="close" />{{ t('library.intersectionClear') }}
+              <BaseIcon name="close" />{{ t('library.intersectionClearCompact') }}
             </button>
           </div>
           <ul class="mm-intersection-list">
@@ -116,7 +118,7 @@
           <div v-if="!confirming" class="mm-actions">
             <button
               type="button"
-              class="mm-button mm-intersection-review"
+              class="mm-button mm-intersection-review mm-intersection-positive"
               :disabled="busy || !selected.length"
               @click="confirming = true"
             >
@@ -544,9 +546,17 @@ async function remove() {
   gap: 12px;
   background: color-mix(in srgb, var(--mm-raised) 70%, transparent);
 }
-.mm-intersection-review:not(:disabled) {
-  color: var(--mm-link);
-  border-color: var(--mm-link);
+.mm-intersection-positive:not(:disabled) {
+  color: light-dark(#24613f, #9ad5af);
+  background: rgb(42 152 91 / 12%);
+  border-color: rgb(42 152 91 / 32%);
+}
+.mm-intersection-positive:not(:disabled):hover {
+  background: rgb(42 152 91 / 20%);
+}
+.mm-intersection-neutral:not(:disabled) {
+  color: var(--mm-text);
+  border-color: var(--mm-border);
 }
 .mm-intersection-remove:not(:disabled) {
   color: var(--mm-danger-text);
@@ -566,7 +576,21 @@ async function remove() {
   .mm-intersection-modal :deep(.mm-modal-content) {
     padding: 16px;
   }
-  .mm-intersection-toolbar button,
+  .mm-intersection-toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .mm-intersection-toolbar span {
+    grid-column: 1 / -1;
+  }
+  .mm-intersection-toolbar button {
+    min-width: 0;
+    width: 100%;
+    padding-inline: 8px;
+    gap: 5px;
+    justify-content: center;
+  }
   .mm-actions button {
     flex: 1 1 auto;
   }

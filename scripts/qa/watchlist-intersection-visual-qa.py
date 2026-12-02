@@ -70,6 +70,21 @@ try:
                             box=button.bounding_box();assert box and box['height']>=43.5,box
                             assert button.evaluate("e=>e.scrollWidth<=e.clientWidth+1 && getComputedStyle(e).whiteSpace==='nowrap'")
                             expect(button.locator('svg')).to_have_count(1)
+                        toolbar=modal.locator('.mm-intersection-toolbar')
+                        controls=toolbar.get_by_role('button')
+                        expect(controls).to_have_count(2)
+                        expect(controls.first).to_have_accessible_name(labels['intersectionSelectVisible'])
+                        expect(controls.last).to_have_accessible_name(labels['intersectionClear'])
+                        left,right=[button.bounding_box() for button in controls.all()]
+                        assert abs(left['y']-right['y'])<=1 and right['x']-(left['x']+left['width'])>=7.5,(left,right)
+                        color=controls.first.evaluate("e=>getComputedStyle(e).color")
+                        assert color==('rgb(36, 97, 63)' if theme=='light' else 'rgb(154, 213, 175)'),color
+                        controls.first.click()
+                        expect(modal.locator('input:checked')).to_have_count(2)
+                        expect(controls.last).to_be_enabled()
+                        assert controls.last.evaluate("e=>getComputedStyle(e).color===getComputedStyle(e.closest('.mm-intersection-dialog')).color")
+                        controls.last.click()
+                        expect(modal.locator('input:checked')).to_have_count(0)
                         shot(page,modal,prefix+'-review')
                         modal.locator('input[type=checkbox]').first.check();expect(modal.locator('.mm-intersection-picked')).to_have_count(1);shot(page,modal,prefix+'-selected');modal.locator('.mm-intersection-review').click();expect(modal.locator('.mm-intersection-confirm')).to_be_visible();shot(page,modal,prefix+'-confirmation');assert not writes
                         modal.get_by_role('button',name=labels['cancel'],exact=True).click();choose_collection(page,modal,'Clube de filmes');expect(modal.locator('input[type=checkbox]')).to_have_count(1);expect(modal.locator('input:checked')).to_have_count(0);choose_collection(page,modal,'Cinema da galera');expect(modal.locator('input[type=checkbox]')).to_have_count(2);modal.locator('input[type=checkbox]').first.check();modal.locator('.mm-intersection-review').click()
