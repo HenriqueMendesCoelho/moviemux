@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
+import SelfIdentityBadges from '~/modules/progression/components/SelfIdentityBadges.vue';
 import { normalizeFriendshipUsername, type FriendshipUsernameState } from '../contract';
 import { FriendshipService } from '../service';
 
@@ -166,7 +167,10 @@ onBeforeUnmount(() => {
         <h2 :id="id + '-heading'">{{ t('friendships.ownUsernameTitle') }}</h2>
         <p class="mm-muted">{{ t('friendships.ownUsernameDescription') }}</p>
       </div>
-      <span v-if="state?.username" class="mm-own-username-value">{{ '@' + state.username }}</span>
+      <span v-if="state?.username" class="mm-own-username-identity">
+        <span class="mm-own-username-value">{{ '@' + state.username }}</span>
+        <SelfIdentityBadges />
+      </span>
     </header>
     <p v-if="loading && !state" role="status" class="mm-muted">
       {{ t('friendships.usernameLoading') }}
@@ -265,7 +269,11 @@ onBeforeUnmount(() => {
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-.mm-own-username-value {
+.mm-own-username-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
   font-weight: 700;
   color: var(--mm-link);
   border: 1px solid var(--mm-tint-border);
@@ -274,6 +282,10 @@ onBeforeUnmount(() => {
   border-radius: 0.7rem;
   overflow-wrap: anywhere;
   max-width: 100%;
+}
+.mm-own-username-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .mm-username-edit {
   min-height: 44px;

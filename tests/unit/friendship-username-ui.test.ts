@@ -22,6 +22,9 @@ vi.mock('~/core/stores/UserStore', () => ({ useUserStore: () => reactive(kit.use
 vi.mock('~/modules/progression/components/AccountIdentityBadges.vue', () => ({
   default: { props: ['badge'], template: '<span class="earned-badge" v-if="badge">badge</span>' },
 }));
+vi.mock('~/modules/progression/components/SelfIdentityBadges.vue', () => ({
+  default: { template: '<span class="earned-self-badge">self badge</span>' },
+}));
 import Own from '../../src/modules/friendships/components/OwnFriendshipUsername.vue';
 import Lookup from '../../src/modules/friendships/components/FriendshipUsernameLookup.vue';
 
@@ -62,6 +65,7 @@ describe('own friendship identifier', () => {
     await flushPromises();
     expect(kit.setUsername).toHaveBeenCalledExactlyOnceWith('cineqa');
     expect(wrapper.get('.mm-own-username-value').text()).toBe('@cineqa');
+    expect(wrapper.get('.mm-own-username-identity .earned-self-badge').exists()).toBe(true);
     expect(wrapper.get('.mm-username-cooldown').exists()).toBe(true);
     expect(wrapper.get('.mm-username-edit').attributes('disabled')).toBeDefined();
     wrapper.unmount();
@@ -133,7 +137,8 @@ describe('exact outside-collection lookup', () => {
     await flushPromises();
     expect(kit.lookupUsername).toHaveBeenCalledExactlyOnceWith('outsideqa');
     expect(wrapper.get('.mm-username-lookup-result').text()).toContain('Pessoa QA');
-    expect(wrapper.get('.earned-badge').exists()).toBe(true);
+    expect(wrapper.get('.mm-username-handle .earned-badge').exists()).toBe(true);
+    expect(wrapper.findAll('.earned-badge')).toHaveLength(1);
     expect(kit.requestByUsername).not.toHaveBeenCalled();
     await wrapper.get('.mm-username-request').trigger('click');
     await flushPromises();

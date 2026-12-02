@@ -166,10 +166,11 @@ async function sendRequest() {
           :avatar-url="result.avatar_url"
         />
         <div>
-          <strong
-            >{{ result.display_name }} <AccountIdentityBadges :badge="result.progression_badge"
-          /></strong>
-          <p class="mm-username-handle">{{ '@' + result.username }}</p>
+          <strong>{{ result.display_name }}</strong>
+          <p class="mm-username-handle">
+            <span>{{ '@' + result.username }}</span>
+            <AccountIdentityBadges :badge="result.progression_badge" />
+          </p>
         </div>
       </div>
       <button
@@ -250,6 +251,16 @@ async function sendRequest() {
   align-items: center;
   flex-wrap: wrap;
   gap: 0.35rem;
+}
+.mm-username-handle {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.mm-username-handle > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .mm-username-handle,
 .mm-username-lookup-success {

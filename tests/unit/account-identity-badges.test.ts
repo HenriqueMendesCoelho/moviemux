@@ -55,6 +55,8 @@ test('compact earned badges render independently and never show locked icons', a
   expect(badges[0]!.attributes('aria-label')).toContain(pt.progression.badges.trophy);
   expect(badges[1]!.attributes('aria-label')).toBe(pt.progression.legacy);
   expect(w.findAll('svg[aria-hidden=true]')).toHaveLength(2);
+  expect(w.findAll('.mm-legacy-medal-compact')).toHaveLength(1);
+  expect(w.get('.mm-legacy-medal-compact').find('text').exists()).toBe(false);
   await w.setProps({ badge: { highest_level_badge: null, legacy_badge: true } });
   expect(w.findAll('[role=img]')).toHaveLength(1);
   await w.setProps({ badge: null });
@@ -158,4 +160,15 @@ test('earned Legacy tooltip is localized, teleported, focusable and dismissible,
   await flushPromises();
   expect(document.body.querySelector('[role=tooltip]')).toBeNull();
   w.unmount();
+});
+
+test('full artwork is deliberately retained only for large badge celebration', async () => {
+  const wrapper = mount(AccountIdentityBadges, {
+    props: { badge: { highest_level_badge: null, legacy_badge: true }, fullArtwork: true },
+  });
+  await flushPromises();
+  expect(wrapper.find('.mm-legacy-medal-compact').exists()).toBe(false);
+  expect(wrapper.get('svg').attributes('viewBox')).toBe('0 0 132 150');
+  expect(wrapper.get('svg text').text()).toBe('LEGACY');
+  wrapper.unmount();
 });

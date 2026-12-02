@@ -101,6 +101,7 @@ try:
                         assert edit.value.status==200
                         assert edit.value.request.post_data_json=={"username":"cineqa"}
                         expect(own.locator(".mm-own-username-value")).to_have_text("@cineqa")
+                        expect(own.locator(".mm-own-username-identity .mm-identity-badge-art")).to_have_count(2)
                         expect(own.locator(".mm-username-cooldown")).to_be_visible()
                         expect(own.locator(".mm-username-edit")).to_be_disabled()
                         shot(page,prefix,"own-receipt",width,theme,own)
@@ -136,6 +137,8 @@ try:
                         result=lookup.locator(".mm-username-lookup-result")
                         expect(result).to_contain_text("Rafael Fora QA")
                         expect(result).to_contain_text("@outsideqa")
+                        expect(result.locator(".mm-username-handle .mm-identity-badge-art")).to_have_count(2)
+                        expect(result.locator(".mm-username-handle .mm-legacy-medal-compact")).to_have_count(1)
                         expect(result.locator(".mm-identity-badge-art")).to_have_count(2)
                         expect(page.locator(".mm-friend-card").filter(has_text="Rafael Fora QA")).to_have_count(0)
                         shot(page,prefix,"lookup",width,theme,lookup)
