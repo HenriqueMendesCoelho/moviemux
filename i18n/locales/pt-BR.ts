@@ -1,3 +1,5 @@
+import covers from './pt-BR/covers.json';
+import notifications from './pt-BR/notifications.json';
 import quickCollectionAdd from './pt-BR/quick-collection-add.json';
 import profileAvatar from './pt-BR/profile-avatar.json';
 import friendships from './pt-BR/friendships.json';
@@ -31,6 +33,8 @@ import rankingVisibility from './pt-BR/ranking-visibility.json';
 import rankingRatingCopy from './pt-BR/ranking-rating-copy.json';
 import rankingIntegrations from './pt-BR/ranking-integrations.json';
 export default {
+  covers,
+  notifications,
   quickCollectionAdd,
   profileAvatar,
   friendships,

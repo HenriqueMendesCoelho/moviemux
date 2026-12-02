@@ -1,0 +1,19 @@
+{
+  "title": "Notifications",
+  "unreadLabel": "Notifications, {count} unread",
+  "recent": "Recent activity · last 30 days",
+  "markAll": "Mark all as read",
+  "markRead": "Mark as read",
+  "loading": "Loading notifications…",
+  "empty": "You're all caught up! No recent notifications.",
+  "error": "Unable to load notifications.",
+  "mutationError": "Unable to confirm the action. Try again.",
+  "retry": "Try again",
+  "more": "Show more",
+  "collectionMovie": "New film in {collection}",
+  "unnamedCollection": "a collection",
+  "recommendation": "You received a recommendation",
+  "friendship": "New friend request",
+  "watchlistMovie": "New film in the list {collection}",
+  "unnamedWatchlist": "a list"
+}

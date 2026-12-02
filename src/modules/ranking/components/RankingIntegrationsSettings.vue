@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
 import BaseConfirmDialog from '~/core/components/BaseConfirmDialog.vue';
+import CollectionDiscordBackfillButton from './CollectionDiscordBackfillButton.vue';
 import service from '../services/RankingIntegrationsService';
 
 const props = withDefaults(defineProps<{ rankingId: string; active?: boolean }>(), {
@@ -50,7 +51,8 @@ const webhook = ref('');
 const writing = ref(false);
 const confirming = ref(false);
 const denied = ref(false);
-const pending = computed(() => writing.value || confirming.value);
+const historyPending = ref(false);
+const pending = computed(() => writing.value || confirming.value || historyPending.value);
 watch(pending, (value) => emit('pending', value), { flush: 'sync' });
 const checking = ref(false);
 const notice = ref('');
@@ -73,6 +75,7 @@ function clear() {
   denied.value = false;
   confirming.value = false;
   writing.value = false;
+  historyPending.value = false;
   checking.value = false;
   uncertain.value = false;
   notice.value = '';
@@ -320,6 +323,19 @@ function confirmedDisconnect() {
         {{ t('rankingIntegrations.check') }}
       </button>
     </div>
+    <section v-if="owner && current === true" class="mm-diagnostics">
+      <div class="mm-diagnostics-heading">
+        <div>
+          <h3>{{ t('rankingIntegrations.history.settingsTitle') }}</h3>
+          <p class="mm-integration-help">{{ t('rankingIntegrations.history.settingsHelp') }}</p>
+        </div>
+        <CollectionDiscordBackfillButton
+          :ranking-id="rankingId"
+          :disabled="writing || checking || confirming || uncertain"
+          @pending="historyPending = $event"
+        />
+      </div>
+    </section>
     <section v-if="owner" class="mm-diagnostics">
       <div class="mm-diagnostics-heading">
         <div>

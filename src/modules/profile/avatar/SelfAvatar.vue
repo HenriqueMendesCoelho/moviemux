@@ -21,4 +21,6 @@ onBeforeUnmount(() => {
   mounted = false;
 });
 </script>
-<template><AccountAvatar :name="user.user.name" :avatar-url="avatar.avatarUrl" /></template>
+<template>
+  <AccountAvatar :name="user.user.name" :avatar-url="avatar.avatarUrl" :preview="false" />
+</template>

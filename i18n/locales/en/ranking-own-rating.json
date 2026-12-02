@@ -18,5 +18,9 @@
   "recoveryUntil": "You can restore your rating until {date}. Adding a new rating replaces the removed one.",
   "removeWarning": "Your rating will no longer count. You can restore it for 24 hours; after that the removal becomes permanent.",
   "removed": "Rating removed.",
-  "restored": "Rating restored."
+  "restored": "Rating restored.",
+  "comment": "Review comment (optional)",
+  "commentHint": "Others can see your opinion only after ratings are revealed.",
+  "commentPlaceholder": "What did you think of the film?",
+  "invalidComment": "Use up to 500 text characters."
 }

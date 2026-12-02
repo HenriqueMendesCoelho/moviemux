@@ -1,10 +1,19 @@
 import { createError } from 'nuxt/server';
+import {
+  discordBackfillId,
+  discordBackfillPage,
+  discordBackfillQuery,
+  discordBackfillRequest,
+  discordBackfillResult,
+  type DiscordBackfillPreview,
+} from '../../modules/ranking/utils/discordBackfillContract';
 import { discordDiagnostics } from '../../modules/ranking/utils/discordDiagnosticsContract';
 import { collectionContractPath } from './collection-contract-path';
 const uuid = '[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}';
 const root = new RegExp(`^/rankings/${uuid}/integrations$`);
 const discord = new RegExp(`^/rankings/${uuid}/integrations/discord$`);
-export type IntegrationOperation = 'list' | 'configure' | 'disconnect' | 'diagnostics';
+export type IntegrationOperation =
+  'list' | 'configure' | 'disconnect' | 'diagnostics' | 'backfill-preview' | 'backfill-submit';
 export function collectionIntegrationOperation(
   path: string,
   method: string,
@@ -13,6 +22,10 @@ export function collectionIntegrationOperation(
   if (method === 'GET' && root.test(path)) return 'list';
   if (method === 'GET' && path.endsWith('/diagnostics') && discord.test(path.slice(0, -12)))
     return 'diagnostics';
+  if (path.endsWith('/backfill') && discord.test(path.slice(0, -9))) {
+    if (method === 'GET') return 'backfill-preview';
+    if (method === 'POST') return 'backfill-submit';
+  }
   if (discord.test(path)) {
     if (method === 'PUT') return 'configure';
     if (method === 'DELETE') return 'disconnect';
@@ -26,13 +39,64 @@ export function invalidCollectionIntegration(): never {
     data: { code: 'integration.invalid_discord_webhook' },
   });
 }
+export function invalidDiscordBackfill(): never {
+  throw createError({
+    status: 400,
+    message: 'Invalid Discord history request',
+    data: { code: 'integration.invalid_backfill' },
+  });
+}
+export function collectionIntegrationQuery(
+  operation: IntegrationOperation,
+  query: URLSearchParams,
+  hasQueryDelimiter = false,
+): DiscordBackfillPreview | undefined {
+  if (operation !== 'backfill-preview') {
+    if (query.size || hasQueryDelimiter) {
+      if (operation === 'backfill-submit') invalidDiscordBackfill();
+      invalidCollectionIntegration();
+    }
+    return undefined;
+  }
+  try {
+    const valid = ['limit', 'after', 'entryId'];
+    if (
+      (hasQueryDelimiter && !query.size) ||
+      [...query.keys()].some((key) => !valid.includes(key) || query.getAll(key).length !== 1)
+    )
+      return invalidDiscordBackfill();
+    const limit = query.get('limit');
+    if (limit !== null && !/^(?:[1-9]|[1-4][0-9]|50)$/.test(limit)) return invalidDiscordBackfill();
+    const after = query.get('after'),
+      entryId = query.get('entryId');
+    return discordBackfillQuery({
+      ...(limit === null ? {} : { limit: Number(limit) }),
+      ...(after === null ? {} : { after: discordBackfillId(after) }),
+      ...(entryId === null ? {} : { entryId: discordBackfillId(entryId) }),
+    });
+  } catch {
+    return invalidDiscordBackfill();
+  }
+}
 export function collectionIntegrationBody(
   operation: IntegrationOperation,
   body?: string,
   contentType?: string,
 ): string | undefined {
+  if (operation === 'backfill-submit') {
+    try {
+      if (contentType !== 'application/json' || !body || body.length > 4096)
+        return invalidDiscordBackfill();
+      return JSON.stringify(discordBackfillRequest(JSON.parse(body)));
+    } catch {
+      return invalidDiscordBackfill();
+    }
+  }
   if (operation !== 'configure') {
-    if (body) invalidCollectionIntegration();
+    if (body) {
+      if (operation === 'backfill-preview') invalidDiscordBackfill();
+      invalidCollectionIntegration();
+    }
     return undefined;
   }
   if (contentType !== 'application/json' || !body || body.length > 512)
@@ -79,13 +143,32 @@ export function collectionIntegrationResponse(
   operation: IntegrationOperation,
   status: number,
   text: string,
+  requestBody?: string,
+  requestQuery = new URLSearchParams(),
 ) {
-  if (status !== 200) throw createError({ status: 502, message: 'Invalid integration response' });
+  if (status !== (operation === 'backfill-submit' ? 202 : 200))
+    throw createError({ status: 502, message: 'Invalid integration response' });
   let data: unknown;
   try {
     data = JSON.parse(text);
   } catch {
     throw createError({ status: 502, message: 'Invalid integration response' });
+  }
+  if (operation === 'backfill-preview' || operation === 'backfill-submit') {
+    try {
+      return {
+        status,
+        data:
+          operation === 'backfill-preview'
+            ? discordBackfillPage(data, collectionIntegrationQuery(operation, requestQuery) ?? {})
+            : discordBackfillResult(
+                data,
+                discordBackfillRequest(JSON.parse(requestBody ?? 'null')),
+              ),
+      };
+    } catch {
+      throw createError({ status: 502, message: 'Invalid Discord history response' });
+    }
   }
   if (operation === 'diagnostics') {
     try {
@@ -116,6 +199,24 @@ export function collectionIntegrationError(
     return undefined;
   }
   if (!data || typeof data !== 'object' || !('code' in data)) return undefined;
+  if (operation === 'backfill-preview' || operation === 'backfill-submit') {
+    const allowed =
+      status === 404
+        ? ['ranking.not_found']
+        : status === 400
+          ? ['integration.invalid_backfill']
+          : status === 409
+            ? [
+                'ranking.archived_read_only',
+                'integration.not_configured',
+                'integration.stale_revision',
+                'integration.dispatch_disabled',
+              ]
+            : status === 503
+              ? ['integration.key_unavailable']
+              : [];
+    return typeof data.code === 'string' && allowed.includes(data.code) ? data.code : undefined;
+  }
   const expected =
     status === 404
       ? 'ranking.not_found'

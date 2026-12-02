@@ -180,3 +180,18 @@ test('recoverable deleted rating cannot silently be replaced by quick add retry'
   });
   expect(mocks.rate).not.toHaveBeenCalled();
 });
+
+test('retry compares comment and score, never overwrites an existing written evaluation', async () => {
+  expect(await submitQuickRating(rank, entry, 8, signal(), '  Great film  ')).toBe('confirmed');
+  expect(mocks.rate).toHaveBeenCalledExactlyOnceWith(rank, round, 'create', 8, '  Great film  ');
+  mocks.own.mockResolvedValue({
+    round_id: round,
+    present: true,
+    score: 8,
+    comment: 'Different text',
+  });
+  expect(await submitQuickRating(rank, entry, 8, signal(), 'Great film')).toBe('occupied');
+  mocks.own.mockResolvedValue({ round_id: round, present: true, score: 8, comment: 'Great film' });
+  expect((await readQuickRating(rank, entry, 8, signal(), 'Great film')).status).toBe('confirmed');
+  expect(mocks.rate).toHaveBeenCalledTimes(1);
+});

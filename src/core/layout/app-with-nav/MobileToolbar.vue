@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n';
 const { t } = useI18n();
 import BaseIcon from '~/core/components/BaseIcon.vue';
+import NotificationBell from '~/modules/notifications/components/NotificationBell.vue';
 import { useStyleStore } from '~/core/stores/StyleStore';
 import { useUserStore } from '~/core/stores/UserStore';
 import { useRecommendationUnread } from '~/modules/recommendations/unread';
@@ -42,8 +43,9 @@ const { count } = useRecommendationUnread();
       </svg>
       <span v-if="count" aria-hidden="true">{{ count > 99 ? '99+' : count }}</span>
     </NuxtLink>
-    <span class="mm-muted">{{ t('shell.story') }}</span
-    ><NuxtLink
+    <span class="mm-muted">{{ t('shell.story') }}</span>
+    <NotificationBell v-if="user.user.isLoged" />
+    <NuxtLink
       :to="{ name: 'movie-discover' }"
       class="mm-text-button"
       :aria-label="t('shell.explore')"
@@ -102,6 +104,9 @@ const { count } = useRecommendationUnread();
   }
 }
 @media (max-width: 370px) {
+  .mm-topbar {
+    gap: 5px;
+  }
   .mm-topbar .mm-text-button {
     font-size: 0;
   }

@@ -51,5 +51,11 @@
   "checkSent": "View sent recommendations",
   "loadingRecipients": "Loading friends…",
   "readConfirmed": "Recommendation marked as read.",
-  "replyConfirmed": "Reply sent."
+  "replyConfirmed": "Reply sent.",
+  "replied": "Replied",
+  "sentStatus": "Sent",
+  "expandItem": "Expand recommendation for {title}",
+  "collapseItem": "Collapse recommendation for {title}",
+  "targetMore": "Keep loading to find this recommendation.",
+  "targetUnavailable": "This recommendation is not available in this list."
 }

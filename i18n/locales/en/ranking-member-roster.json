@@ -38,6 +38,7 @@
     "INVITE_MEMBER": "Invite members",
     "MANAGE_MEMBERS": "Member administration grant",
     "REVEAL_OWN_ENTRY": "Reveal ratings for films they added",
+    "EDIT_COVER": "Edit collection cover",
     "REVEAL_ENTRY": "Reveal ratings for any film"
   },
   "search": "Search loaded members",

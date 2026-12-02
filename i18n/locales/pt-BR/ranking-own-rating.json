@@ -18,5 +18,9 @@
   "recoveryUntil": "Você pode restaurar a avaliação até {date}. Uma nova avaliação substitui a removida.",
   "removeWarning": "Sua nota deixará de contar. Você poderá restaurá-la por 24 horas; depois, a remoção será permanente.",
   "removed": "Avaliação removida.",
-  "restored": "Avaliação restaurada."
+  "restored": "Avaliação restaurada.",
+  "comment": "Comentário da avaliação (opcional)",
+  "commentHint": "Sua opinião aparece para os outros apenas quando as notas forem reveladas.",
+  "commentPlaceholder": "O que achou do filme?",
+  "invalidComment": "Use até 500 caracteres de texto."
 }

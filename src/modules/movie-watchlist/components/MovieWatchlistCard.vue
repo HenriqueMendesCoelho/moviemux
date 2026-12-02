@@ -2,6 +2,7 @@
   <article class="mm-list-card">
     <router-link
       class="mm-list-preview"
+      :class="{ 'custom-ready': customReady }"
       :to="destination"
       :aria-label="t('library.openNamedList', { name: wishlist.name })"
       @click="emit('clickOnCard')"
@@ -19,6 +20,13 @@
       <span v-if="!previewMovies.length" class="mm-list-placeholder"
         ><BaseIcon name="plus" />{{ t('library.nextSelection') }}</span
       >
+      <ResourceCoverImage
+        class="mm-list-custom-cover"
+        kind="watchlist"
+        :resource-id="wishlist.id"
+        lazy
+        @ready="customReady = $event"
+      />
     </router-link>
     <div class="mm-list-body">
       <div class="mm-list-title-row">
@@ -54,7 +62,9 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 const { t, locale } = useI18n();
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import ResourceCoverImage from '~/core/media-cover/ResourceCoverImage.vue';
+const customReady = ref(false);
 import { useRuntimeConfig } from '#imports';
 import type { WatchlistType } from 'src/core/types/movie-watchlist/WatchlistType';
 import DateUtils from 'src/core/utils/DateUtils';
@@ -108,6 +118,7 @@ function poster(path: string) {
   }
 }
 .mm-list-preview {
+  position: relative;
   display: flex;
   height: 128px;
   gap: 3px;
@@ -115,6 +126,16 @@ function poster(path: string) {
   overflow: hidden;
   color: var(--mm-muted);
   text-decoration: none;
+}
+.mm-list-preview.custom-ready {
+  height: auto;
+  aspect-ratio: 16/9;
+}
+.mm-list-custom-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
 }
 .mm-list-preview img {
   width: 25%;

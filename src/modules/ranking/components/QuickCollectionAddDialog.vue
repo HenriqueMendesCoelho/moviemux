@@ -3,6 +3,8 @@ import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRuntimeConfig } from '#imports';
 import { useUserStore } from '~/core/stores/UserStore';
+import RatingCommentField from './RatingCommentField.vue';
+import { normalizeRatingComment } from '../utils/ratingComment';
 import BaseModal from '~/core/components/BaseModal.vue';
 import BaseIcon from '~/core/components/BaseIcon.vue';
 import { useCollectionEntryChanges } from '../composables/useCollectionEntryChanges';
@@ -50,6 +52,8 @@ const query = ref(''),
   selected = ref(''),
   note = ref('');
 const score = ref<number | null>(null);
+const ratingComment = ref('');
+const selectedComment = ref<string | null>(null);
 const loading = ref(false),
   busy = ref(false),
   issue = ref('');
@@ -85,7 +89,8 @@ function reset() {
   choices.value = [];
   listOverflow.value = false;
   query.value = selected.value = note.value = issue.value = attachedTo.value = '';
-  score.value = selectedRating.value = null;
+  score.value = selectedRating.value = selectedComment.value = null;
+  ratingComment.value = '';
   receipt.value = undefined;
   ratingState.value = 'none';
   loading.value = busy.value = uncertain.value = false;
@@ -165,6 +170,7 @@ watch(
 );
 watch(selected, () => {
   score.value = null;
+  ratingComment.value = '';
   issue.value = '';
   void nextTick(revealSelection);
 });
@@ -192,7 +198,15 @@ async function submit() {
     return;
   const id = destination.value.ranking_id;
   const wanted = canRate.value ? score.value : null;
+  let comment: string | null = null;
+  try {
+    if (wanted !== null) comment = normalizeRatingComment(ratingComment.value);
+  } catch {
+    issue.value = 'invalidRatingComment';
+    return;
+  }
   selectedRating.value = wanted;
+  selectedComment.value = comment;
   const start = generation;
   request?.abort();
   const req = new AbortController();
@@ -214,7 +228,7 @@ async function submit() {
     if (result.disposition === 'new' && wanted !== null) {
       ratingState.value = 'pending';
       try {
-        const outcome = await submitQuickRating(id, result.entryId, wanted, req.signal);
+        const outcome = await submitQuickRating(id, result.entryId, wanted, req.signal, comment);
         if (current(start, req)) applyRatingResult(outcome);
       } catch {
         if (current(start, req)) ratingState.value = 'failed';
@@ -281,8 +295,8 @@ async function reconcileRating(retry = false) {
   busy.value = true;
   try {
     const result = retry
-      ? await submitQuickRating(id, entry, wanted, req.signal)
-      : (await readQuickRating(id, entry, wanted, req.signal)).status;
+      ? await submitQuickRating(id, entry, wanted, req.signal, selectedComment.value)
+      : (await readQuickRating(id, entry, wanted, req.signal, selectedComment.value)).status;
     if (current(start, req)) applyRatingResult(result);
   } catch {
     if (current(start, req)) ratingState.value = 'failed';
@@ -441,6 +455,7 @@ async function reconcileRating(retry = false) {
               <button v-if="score !== null" type="button" class="mm-link" @click="score = null">
                 {{ t('quickCollectionAdd.clearScore') }}
               </button>
+              <RatingCommentField v-if="score !== null" v-model="ratingComment" :disabled="busy" />
             </fieldset>
             <p v-else class="mm-muted">{{ t('quickCollectionAdd.noRatingPermission') }}</p>
             <label :for="noteId">{{ t('quickCollectionAdd.note') }}</label>

@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import PublicCollectionService, {
   type PublicCollectionSummary,
 } from '../services/PublicCollectionService';
+import ResourceCoverImage from '~/core/media-cover/ResourceCoverImage.vue';
 import BaseToolbarSearch from '~/core/components/BaseToolbarSearch.vue';
 import BaseIcon from '~/core/components/BaseIcon.vue';
 import LanguageSelector from '~/core/i18n/LanguageSelector.vue';
@@ -117,6 +118,12 @@ onBeforeUnmount(() => {
     <ul class="mm-public-directory-list">
       <li v-for="item in items" :key="item.ranking_id" class="mm-glass-panel">
         <div>
+          <ResourceCoverImage
+            kind="collection"
+            :resource-id="item.ranking_id"
+            public
+            class="mm-public-directory-cover"
+          />
           <BaseIcon name="grid" />
           <h2>{{ item.ranking_name || t('publicCollection.unnamed') }}</h2>
         </div>
@@ -146,6 +153,13 @@ onBeforeUnmount(() => {
   </main>
 </template>
 <style scoped>
+.mm-public-directory-cover:not(.mm-custom-cover-ready) {
+  display: none;
+}
+.mm-public-directory-cover:deep(img) {
+  max-width: 110px;
+  border-radius: 8px;
+}
 .mm-public-directory {
   width: min(100% - 32px, 1020px);
   min-height: 100dvh;

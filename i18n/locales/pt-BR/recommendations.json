@@ -51,5 +51,11 @@
   "checkSent": "Consultar recomendações enviadas",
   "loadingRecipients": "Carregando amigos…",
   "readConfirmed": "Recomendação marcada como lida.",
-  "replyConfirmed": "Resposta enviada."
+  "replyConfirmed": "Resposta enviada.",
+  "replied": "Respondida",
+  "sentStatus": "Enviada",
+  "expandItem": "Expandir recomendação de {title}",
+  "collapseItem": "Recolher recomendação de {title}",
+  "targetMore": "Continue carregando para localizar esta recomendação.",
+  "targetUnavailable": "Esta recomendação não está disponível nesta lista."
 }

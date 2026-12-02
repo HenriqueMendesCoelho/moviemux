@@ -75,6 +75,7 @@ try:
                     expect(card.locator('.mm-recommendation-unread-chip')).to_be_visible()
                     expect(page.locator('.mm-recommendation-nav-count, .mm-mobile-recommendations > span').filter(visible=True).first).to_have_text('1')
                     shot(page,locale,theme,width,'inbox-unread',inbox)
+                    card.locator('.mm-recommendation-toggle').click()
                     stage='details-watchlist'
                     card.get_by_role('button',name=labels['details'],exact=True).click()
                     summary=page.locator('dialog.mm-summary-dialog');expect(summary).to_be_visible()
@@ -105,6 +106,7 @@ try:
                     assert reply.value.status==200
                     expect(card.locator('.mm-recommendation-response')).to_contain_text('Obrigada pela indicação!')
                     page.reload(wait_until='domcontentloaded');hydrate(page)
+                    page.locator('.mm-recommendation-toggle').click()
                     expect(page.locator('.mm-recommendation-response')).to_contain_text('Obrigada pela indicação!')
                     shot(page,locale,theme,width,'reply-persisted',page.locator('.mm-recommendation-inbox'))
                     stage='compose-film'
@@ -140,6 +142,7 @@ try:
                     page.goto(ORIGIN+'/recommendations',wait_until='domcontentloaded');hydrate(page)
                     historical=page.locator('.mm-recommendation-card');expect(historical).to_have_count(1)
                     expect(historical).to_contain_text('Série de arquivo QA')
+                    historical.locator('.mm-recommendation-toggle').click()
                     expect(historical.locator('a[href="https://www.themoviedb.org/tv/123"]')).to_be_visible()
                     expect(historical.locator('.mm-recommendation-media-actions button')).to_have_count(0)
                     with page.expect_response(lambda r:r.url.endswith('/read') and r.request.method=='POST') as read:

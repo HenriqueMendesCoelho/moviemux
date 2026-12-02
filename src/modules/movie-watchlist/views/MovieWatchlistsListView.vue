@@ -3,34 +3,59 @@
     ><header class="mm-library-heading">
       <div>
         <span class="mm-eyebrow">{{ t('library.library') }}</span>
-        <h1>{{ t('library.myLists') }}</h1>
+        <h1>{{ t(section === 'owned' ? 'library.myLists' : 'library.followedLists') }}</h1>
         <p>
-          {{ t('library.organizeWatch') }}
-          <span v-if="!loading || watchlists.length">{{
+          {{ t(section === 'owned' ? 'library.organizeWatch' : 'library.followedHelp') }}
+          <span v-if="section === 'owned' && (!loading || watchlists.length)">{{
             t('library.listCount', { count: watchlists.length })
           }}</span>
         </p>
       </div>
-      <MovieWatchlistBtnCreate @ok="reload" />
-    </header>
-    <div class="mm-list-grid" v-if="watchlists.length">
-      <MovieWatchlistCard
-        v-for="list in watchlists"
-        :key="list.id"
-        :wishlist="list"
-        :disabled="deleting"
-        @copy-url="copyWatchlistUrl(list.id)"
-        @delete="openDialogConfirm(list)"
+      <MovieWatchlistBtnCreate
+        v-if="section === 'owned'"
+        :at-limit="!loading && !loadError && watchlists.length >= 30"
+        @ok="reload"
       />
+    </header>
+    <div class="mm-list-tabs" role="group" :aria-label="t('library.listSections')">
+      <button
+        type="button"
+        class="mm-button"
+        :aria-pressed="section === 'owned'"
+        @click="section = 'owned'"
+      >
+        {{ t('library.myLists') }}
+      </button>
+      <button
+        type="button"
+        class="mm-button"
+        :aria-pressed="section === 'followed'"
+        @click="section = 'followed'"
+      >
+        {{ t('library.followedLists') }}
+      </button>
     </div>
-    <WatchlistLoadingState v-else-if="loading" />
-    <p v-else-if="loadError" role="alert">
-      {{ t('library.loadListsFailed') }}
-      <button class="mm-button" @click="reload">{{ t('library.retry') }}</button>
-    </p>
-    <p v-else class="mm-empty">
-      {{ t('library.emptyLibrary') }}
-    </p>
+    <FollowedWatchlistsSection v-if="section === 'followed'" />
+    <template v-else>
+      <div class="mm-list-grid" v-if="watchlists.length">
+        <MovieWatchlistCard
+          v-for="list in watchlists"
+          :key="list.id"
+          :wishlist="list"
+          :disabled="deleting"
+          @copy-url="copyWatchlistUrl(list.id)"
+          @delete="openDialogConfirm(list)"
+        />
+      </div>
+      <WatchlistLoadingState v-else-if="loading" />
+      <p v-else-if="loadError" role="alert">
+        {{ t('library.loadListsFailed') }}
+        <button class="mm-button" @click="reload">{{ t('library.retry') }}</button>
+      </p>
+      <p v-else class="mm-empty">
+        {{ t('library.emptyLibrary') }}
+      </p>
+    </template>
     <BaseConfirmDialog
       :key="userStore.user.id"
       ref="confirmDialogRef"
@@ -52,6 +77,7 @@ import BaseConfirmDialog from 'src/core/components/BaseConfirmDialog.vue';
 import MovieWatchlistBtnCreate from '../components/MovieWatchlistBtnCreate.vue';
 import WatchlistLoadingState from '../components/WatchlistLoadingState.vue';
 import MovieWatchlistCard from '../components/MovieWatchlistCard.vue';
+import FollowedWatchlistsSection from '../components/FollowedWatchlistsSection.vue';
 
 import { showSuccess, showError } from 'src/core/utils/NotificationUtils';
 import MovieWatchlistService from '../services/MovieWatchlistService';
@@ -61,6 +87,7 @@ import { hideLoading, showLoading } from 'src/core/utils/LoadingUtils';
 
 const watchlistStore = useMovieWatchlistStore();
 const userStore = useUserStore();
+const section = ref<'owned' | 'followed'>('owned');
 const deleting = ref(false);
 const loading = ref(true);
 const loadError = ref(false);
@@ -73,6 +100,7 @@ onBeforeUnmount(() => {
 watch(
   () => userStore.user.id,
   () => {
+    section.value = 'owned';
     watchlistIdToDelete.value = '';
     deleteAccount = '';
   },
@@ -196,6 +224,19 @@ async function deleteWatchlist() {
   }
 }
 
+.mm-list-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.mm-list-tabs button {
+  min-height: 44px;
+}
+.mm-list-tabs button[aria-pressed='true'] {
+  background: var(--mm-tint);
+  border-color: var(--mm-tint-border);
+}
 .mm-list-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));

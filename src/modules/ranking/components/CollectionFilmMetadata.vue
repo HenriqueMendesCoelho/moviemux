@@ -151,7 +151,8 @@ const imdb = computed(() =>
           <time :datetime="film.created_at">{{ addedDate }}</time>
         </p>
       </details>
-      <div class="mm-movie-links">
+      <div v-if="$slots.actions || film.tmdb_id || imdb" class="mm-movie-links">
+        <slot name="actions" />
         <a
           v-if="film.tmdb_id && film.tmdb_id > 0"
           :href="'https://www.themoviedb.org/movie/' + film.tmdb_id"
@@ -254,6 +255,11 @@ const imdb = computed(() =>
   flex-wrap: wrap;
   gap: 8px;
   margin: 18px 0;
+}
+.mm-movie-links > :deep(.mm-button) {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: nowrap;
 }
 .mm-synopsis {
   max-width: 70ch;

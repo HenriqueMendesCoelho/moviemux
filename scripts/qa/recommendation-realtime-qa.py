@@ -120,6 +120,8 @@ try:
                         wait_state(page,lambda value:value["active"]==1)
                         page.wait_for_timeout(600)
                         def mark_read():
+                            toggle=card.locator(".mm-recommendation-toggle")
+                            if toggle.get_attribute("aria-expanded")!="true": toggle.click()
                             with page.expect_response(lambda response:urlparse(response.url).path.endswith("/read") and response.request.method=="POST") as receipt:
                                 card.locator(".mm-recommendation-mark-read").click()
                             assert receipt.value.status==204

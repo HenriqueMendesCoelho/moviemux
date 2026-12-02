@@ -89,3 +89,15 @@ test('issuance accepts only exact canonical recipient code, never raw UUID, look
   expect(rankingRequestBody(revoke, 'DELETE', undefined, undefined)).toBeUndefined();
   expect(() => rankingRequestBody(revoke, 'DELETE', '{}', 'application/json')).toThrow();
 });
+
+test('optional rating comment permits explicit null and preserves absence, rejects wrong types or controls', () => {
+  expect(request({ score: 8, comment: '  Good\r\nfilm  ' })).toBe(
+    JSON.stringify({ score: 8, comment: 'Good\nfilm' }),
+  );
+  expect(request({ score: 8, comment: null }, 'PATCH')).toBe(
+    JSON.stringify({ score: 8, comment: null }),
+  );
+  expect(request({ score: 8 }, 'PATCH')).toBe(JSON.stringify({ score: 8 }));
+  for (const comment of [false, 1, [], {}, 'x'.repeat(501), '\u0001'])
+    expect(() => request({ score: 8, comment })).toThrow();
+});

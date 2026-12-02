@@ -1,3 +1,4 @@
+import { ratingCommentProjection } from '../utils/ratingComment';
 import api from '~/core/http';
 import { rankingSummary, rankingIdPattern } from './RankingService';
 export interface RankingAccess {
@@ -32,6 +33,7 @@ export interface Page<T, C> {
 export interface OwnRating {
   round_id: string;
   score: number | null;
+  comment?: string | null;
 }
 export interface RatingAggregate {
   entry_id: string;
@@ -192,7 +194,11 @@ export default {
     const { data } = await api.get(`${path(ranking, round)}/rounds/${round}/rating/me`, { signal });
     const v = record(data);
     check(v.round_id === round && nullableInteger(v.score));
-    return { round_id: round, score: v.score as number | null };
+    return {
+      round_id: round,
+      score: v.score as number | null,
+      ...ratingCommentProjection(v.comment),
+    };
   },
   async aggregate(ranking: string, entry: string, signal?: AbortSignal) {
     const { data } = await api.get(`${path(ranking, entry)}/entries/${entry}/ratings/aggregate`, {

@@ -1,0 +1,19 @@
+{
+  "title": "Notificações",
+  "unreadLabel": "Notificações, {count} não lidas",
+  "recent": "Atividades recentes · últimos 30 dias",
+  "markAll": "Marcar todas como lidas",
+  "markRead": "Marcar como lida",
+  "loading": "Carregando notificações…",
+  "empty": "Tudo em dia! Nenhuma notificação recente.",
+  "error": "Não foi possível carregar as notificações.",
+  "mutationError": "Não foi possível confirmar a ação. Tente novamente.",
+  "retry": "Tentar novamente",
+  "more": "Mostrar mais",
+  "collectionMovie": "Novo filme em {collection}",
+  "unnamedCollection": "uma coleção",
+  "recommendation": "Você recebeu uma recomendação",
+  "friendship": "Nova solicitação de amizade",
+  "watchlistMovie": "Novo filme na lista {collection}",
+  "unnamedWatchlist": "uma lista"
+}

@@ -61,9 +61,10 @@ async function fill(value: string) {
 beforeEach(() => {
   vi.resetAllMocks();
   mock.read.mockResolvedValue({ round_id: round, score: 0 });
-  mock.write.mockImplementation(async (_rank, _round, _intent, score) => ({
+  mock.write.mockImplementation(async (_rank, _round, _intent, score, comment) => ({
     round_id: _round,
     score,
+    comment,
   }));
 });
 afterEach(() => {
@@ -75,11 +76,11 @@ test('create zero explicitly and edit existing to ten explicitly, including on a
   await button(messages.en.add).trigger('click');
   expect(w!.text()).toContain('Cinema · Round 3');
   await fill('0');
-  expect(mock.write).toHaveBeenCalledWith(rank, round, 'create', 0);
+  expect(mock.write).toHaveBeenCalledWith(rank, round, 'create', 0, null);
   expect(w!.text()).toContain('My rating: 0');
   await button(messages.en.edit).trigger('click');
   await fill('10');
-  expect(mock.write).toHaveBeenLastCalledWith(rank, round, 'edit', 10);
+  expect(mock.write).toHaveBeenLastCalledWith(rank, round, 'edit', 10, null);
   expect(w!.emitted('confirmed')).toHaveLength(2);
 });
 test.each([null, 14, -3])(
@@ -132,7 +133,7 @@ test.each([
     expect(mock.write).toHaveBeenCalledTimes(1);
     await button(messages.en.edit).trigger('click');
     await fill('6');
-    expect(mock.write).toHaveBeenLastCalledWith(rank, round, 'edit', 6);
+    expect(mock.write).toHaveBeenLastCalledWith(rank, round, 'edit', 6, null);
   },
 );
 test('archived conflict preserves own projection and disables writes', async () => {
@@ -159,7 +160,7 @@ test('generic 404 is scope ambiguity, never inferred missing / POST fallback', a
   await fill('3');
   expect(w!.emitted('scopeLost')).toEqual([[404]]);
   expect(mock.write).toHaveBeenCalledTimes(1);
-  expect(mock.write).toHaveBeenCalledWith(rank, round, 'edit', 3);
+  expect(mock.write).toHaveBeenCalledWith(rank, round, 'edit', 3, null);
 });
 test('duplicate submits and late write racing a new round cannot affect that round', async () => {
   let resolve!: (v: unknown) => void;
@@ -178,4 +179,18 @@ test('duplicate submits and late write racing a new round cannot affect that rou
   await flushPromises();
   expect(w!.emitted('confirmed')).toBeUndefined();
   expect(w!.text()).not.toContain('My rating: 5');
+});
+
+test('own comment is visible, prefilled on edit and may be explicitly cleared', async () => {
+  mock.read.mockResolvedValueOnce({ round_id: round, score: 6, comment: 'Synthetic review' });
+  render();
+  await button(en.own).trigger('click');
+  await flushPromises();
+  expect(w!.text()).toContain('Synthetic review');
+  await button(messages.en.edit).trigger('click');
+  expect((w!.get('textarea').element as HTMLTextAreaElement).value).toBe('Synthetic review');
+  await w!.get('textarea').setValue('');
+  await fill('7');
+  expect(mock.write).toHaveBeenLastCalledWith(rank, round, 'edit', 7, null);
+  expect(w!.text()).not.toContain('Synthetic review');
 });

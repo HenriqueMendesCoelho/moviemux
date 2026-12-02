@@ -41,6 +41,7 @@ import { reviewOperation, ownReviewOperation } from '../utils/collection-round-r
 import { collectionLibraryOperation, invalidLibrary } from '../utils/collection-library';
 import {
   collectionIntegrationOperation,
+  invalidDiscordBackfill,
   invalidCollectionIntegration,
 } from '../utils/collection-integrations';
 import {
@@ -126,6 +127,10 @@ export default defineEventHandler(async (event) => {
   const manualCatalog = manualCatalogOperation(path, method);
   const registration = registrationOperation(path, method);
   const integration = collectionIntegrationOperation(logical, method);
+  if (integration === 'backfill-preview' || integration === 'backfill-submit') {
+    event.res.headers.set('cache-control', 'no-store, private');
+    event.res.headers.set('referrer-policy', 'no-referrer');
+  }
   // Nitro's portable event also proxies its underlying H3 node context.
   const native = (event as typeof event & Partial<Pick<H3Event, 'node'>>).node;
   const rawUrl = native?.req.originalUrl ?? native?.req.url;
@@ -415,8 +420,14 @@ export default defineEventHandler(async (event) => {
     body = undefined;
   } else if (integration) {
     try {
-      body = await boundedBody(event, integration === 'configure' ? 512 : 0, true);
+      body = await boundedBody(
+        event,
+        integration === 'configure' ? 512 : integration === 'backfill-submit' ? 4096 : 0,
+        true,
+      );
     } catch {
+      if (integration === 'backfill-preview' || integration === 'backfill-submit')
+        invalidDiscordBackfill();
       invalidCollectionIntegration();
     }
   } else if (registration && registrationBodyless(registration)) {

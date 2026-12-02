@@ -98,6 +98,11 @@ describe('private recommendation inbox', () => {
     expect(kit.list).toHaveBeenCalledExactlyOnceWith('INCOMING', undefined, 20);
     expect(wrapper.find('.mm-recommendation-card').text()).toContain('Ana Cinema');
     expect(wrapper.find('.earned-badge').exists()).toBe(true);
+    expect(wrapper.find('.mm-recommendation-preview').text()).toBe('<b>Excelente</b>');
+    expect(wrapper.find('.mm-recommendation-message').exists()).toBe(false);
+    expect(wrapper.get('.mm-recommendation-toggle').attributes('aria-expanded')).toBe('false');
+    await wrapper.get('.mm-recommendation-toggle').trigger('click');
+    expect(wrapper.get('.mm-recommendation-toggle').attributes('aria-expanded')).toBe('true');
     expect(wrapper.find('.mm-recommendation-message').text()).toBe('<b>Excelente</b>');
     expect(wrapper.find('.mm-recommendation-message b').exists()).toBe(false);
     expect(wrapper.find('.mm-recommendation-unread-chip').exists()).toBe(true);
@@ -113,6 +118,7 @@ describe('private recommendation inbox', () => {
   it('allows one confirmed recipient reply, not an outgoing response', async () => {
     const wrapper = mount(Inbox);
     await flushPromises();
+    await wrapper.get('.mm-recommendation-toggle').trigger('click');
     await wrapper.get('.mm-recommendation-reply-button').trigger('click');
     await wrapper.get('textarea').setValue(' Adorei! ');
     await wrapper.get('.mm-recommendation-reply').trigger('submit');
@@ -155,6 +161,145 @@ describe('private recommendation inbox', () => {
     wrapper.unmount();
   });
 
+  it('preserves accumulated history, expansion and draft across independent tabs', async () => {
+    const first = row();
+    const second = row('00000000-0000-0000-0000-000000000002', { title: 'Older item' });
+    kit.list
+      .mockResolvedValueOnce({ items: [first], next_cursor: first.recommendation_id })
+      .mockResolvedValueOnce({ items: [second], next_cursor: null })
+      .mockResolvedValueOnce({
+        items: [
+          row('00000000-0000-0000-0000-000000000004', {
+            direction: 'OUTGOING',
+            title: 'Sent only',
+          }),
+        ],
+        next_cursor: null,
+      });
+    const w = mount(Inbox);
+    await flushPromises();
+    await w.get('.mm-recommendation-more button').trigger('click');
+    await flushPromises();
+    await w.findAll('.mm-recommendation-toggle')[0]!.trigger('click');
+    await w.get('.mm-recommendation-reply-button').trigger('click');
+    await w.get('textarea').setValue('Draft preserved');
+    await w.findAll('.mm-recommendation-tab')[1]!.trigger('click');
+    await flushPromises();
+    expect(w.text()).toContain('Sent only');
+    expect(w.text()).not.toContain('Older item');
+    await w.findAll('.mm-recommendation-tab')[0]!.trigger('click');
+    await flushPromises();
+    expect(w.text()).toContain('Older item');
+    expect(w.findAll('.mm-recommendation-card')).toHaveLength(2);
+    expect((w.get('textarea').element as HTMLTextAreaElement).value).toBe('Draft preserved');
+    expect(kit.list).toHaveBeenCalledTimes(3);
+    w.unmount();
+  });
+  it('deduplicates and retries an older page without losing current history', async () => {
+    const first = row();
+    const second = row('00000000-0000-0000-0000-000000000002');
+    kit.list
+      .mockResolvedValueOnce({ items: [first], next_cursor: first.recommendation_id })
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ items: [first, second], next_cursor: null });
+    const w = mount(Inbox);
+    await flushPromises();
+    await w.get('.mm-recommendation-more button').trigger('click');
+    await flushPromises();
+    expect(w.findAll('.mm-recommendation-card')).toHaveLength(1);
+    await w.get('.mm-recommendation-alert button').trigger('click');
+    await flushPromises();
+    expect(kit.list).toHaveBeenLastCalledWith('INCOMING', first.recommendation_id, 20);
+    expect(w.findAll('.mm-recommendation-card')).toHaveLength(2);
+    w.unmount();
+  });
+  it('automatically paginates once per intersection and pauses after an error', async () => {
+    const first = row();
+    const second = row('00000000-0000-0000-0000-000000000002');
+    let trigger: (entries: IntersectionObserverEntry[]) => void = () => {};
+    class Observer {
+      constructor(callback: (entries: IntersectionObserverEntry[]) => void) {
+        trigger = callback;
+      }
+      observe() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('IntersectionObserver', Observer);
+    let reject!: (reason: Error) => void;
+    kit.list
+      .mockResolvedValueOnce({ items: [first], next_cursor: first.recommendation_id })
+      .mockReturnValueOnce(
+        new Promise((_, r) => {
+          reject = r;
+        }),
+      )
+      .mockResolvedValueOnce({ items: [second], next_cursor: null });
+    const wrapper = mount(Inbox);
+    try {
+      await flushPromises();
+      const batch = [{ isIntersecting: true } as IntersectionObserverEntry];
+      const old = trigger;
+      old(batch);
+      old(batch);
+      await flushPromises();
+      expect(kit.list).toHaveBeenCalledTimes(2);
+      reject(new Error('offline'));
+      await flushPromises();
+      old(batch);
+      window.dispatchEvent(new Event('focus'));
+      await flushPromises();
+      expect(kit.list).toHaveBeenCalledTimes(2);
+      expect(wrapper.findAll('.mm-recommendation-card')).toHaveLength(1);
+      await wrapper.get('.mm-recommendation-alert button').trigger('click');
+      await flushPromises();
+      expect(wrapper.findAll('.mm-recommendation-card')).toHaveLength(2);
+      expect(kit.list).toHaveBeenLastCalledWith('INCOMING', first.recommendation_id, 20);
+    } finally {
+      wrapper.unmount();
+      vi.unstubAllGlobals();
+    }
+  });
+  it('clears both tab caches immediately on account generation change', async () => {
+    kit.list
+      .mockResolvedValueOnce({ items: [row()], next_cursor: null })
+      .mockResolvedValueOnce({
+        items: [
+          row('00000000-0000-0000-0000-000000000003', { direction: 'OUTGOING', title: 'Old sent' }),
+        ],
+        next_cursor: null,
+      })
+      .mockResolvedValue({ items: [], next_cursor: null });
+    const w = mount(Inbox);
+    await flushPromises();
+    await w.findAll('.mm-recommendation-tab')[1]!.trigger('click');
+    await flushPromises();
+    expect(w.text()).toContain('Old sent');
+    reactive(kit.user).user.generation = 'two';
+    await flushPromises();
+    expect(w.text()).not.toContain('Old sent');
+    await w.findAll('.mm-recommendation-tab')[1]!.trigger('click');
+    await flushPromises();
+    expect(w.text()).not.toContain('Old sent');
+    expect(w.text()).not.toContain('Ana Cinema');
+    w.unmount();
+  });
+  it('deep-links to a returned older item, expands only it, and never marks read', async () => {
+    const first = row();
+    const target = row('00000000-0000-0000-0000-000000000002', { title: 'Target item' });
+    kit.list
+      .mockResolvedValueOnce({ items: [first], next_cursor: first.recommendation_id })
+      .mockResolvedValueOnce({ items: [target], next_cursor: null });
+    const w = mount(Inbox, { props: { requestedRecommendation: target.recommendation_id } });
+    await flushPromises();
+    expect(kit.list).toHaveBeenCalledTimes(2);
+    expect(
+      w.findAll('.mm-recommendation-toggle').map((x) => x.attributes('aria-expanded')),
+    ).toEqual(['false', 'true']);
+    expect(kit.markRead).not.toHaveBeenCalled();
+    expect(kit.respond).not.toHaveBeenCalled();
+    w.unmount();
+  });
+
   it('opens movie details, own watchlists only, and TV canonical provider link', async () => {
     kit.list.mockResolvedValue({
       items: [
@@ -171,6 +316,8 @@ describe('private recommendation inbox', () => {
     await flushPromises();
     const movie = wrapper.findAll('.mm-recommendation-card')[0]!;
     const tv = wrapper.findAll('.mm-recommendation-card')[1]!;
+    await movie.get('.mm-recommendation-toggle').trigger('click');
+    await tv.get('.mm-recommendation-toggle').trigger('click');
     expect(tv.find('a').attributes('href')).toBe('https://www.themoviedb.org/tv/456');
     expect(tv.find('.mm-recommendation-media-actions button').exists()).toBe(false);
     const actions = movie.findAll('.mm-recommendation-media-actions button');
@@ -338,6 +485,7 @@ describe('opt-in recommendation realtime REST reconciliation', () => {
     await flushPromises();
     expect(kit.list).toHaveBeenCalledTimes(2);
     expect(wrapper.text()).toContain('New REST snapshot');
+    await wrapper.get('.mm-recommendation-toggle').trigger('click');
     await wrapper.get('.mm-recommendation-reply-button').trigger('click');
     await wrapper.get('textarea').setValue('Draft');
     kit.list.mockResolvedValue({

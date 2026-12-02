@@ -99,6 +99,7 @@ export default defineNuxtConfig({
       apiUrl: '/api',
       socketUrl: '',
       profileAvatarEnabled: false,
+      coverImagesEnabled: false,
       tvEnabled: false,
       rankingTmdbPickerEnabled: false,
       rankingRatingCopyEnabled: false,

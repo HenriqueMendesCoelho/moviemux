@@ -6,6 +6,7 @@ import picker, {
 } from './RankingCatalogPickerService';
 import tmdb, { type ImportReceipt } from './RankingTmdbPickerService';
 import reviews from './CollectionRoundReviewsService';
+import { normalizeRatingComment } from '../utils/ratingComment';
 import rate, { validOwnScore } from './RankingOwnRatingService';
 import { isValidEntryDescription, normalizeEntryDescription } from '../utils/entryDescription';
 
@@ -114,7 +115,9 @@ export async function readQuickRating(
   entryId: string,
   score: number,
   signal?: AbortSignal,
+  comment?: string | null,
 ) {
+  const normalized = normalizeRatingComment(comment);
   if (!validOwnScore(score)) throw new Error('Invalid score');
   const scope = await firstRoundScope(destination, entryId, signal);
   const own = await reviews.own(scope, signal);
@@ -123,7 +126,11 @@ export async function readQuickRating(
     throw new QuickAddUnavailable('rating');
   return {
     scope,
-    status: own.present ? (own.score === score ? 'confirmed' : 'occupied') : 'absent',
+    status: own.present
+      ? own.score === score && normalizeRatingComment(own.comment) === normalized
+        ? 'confirmed'
+        : 'occupied'
+      : 'absent',
   } as const;
 }
 export async function submitQuickRating(
@@ -131,10 +138,12 @@ export async function submitQuickRating(
   entryId: string,
   score: number,
   signal: AbortSignal,
+  comment?: string | null,
 ) {
-  const { scope, status } = await readQuickRating(destination, entryId, score, signal);
+  const { scope, status } = await readQuickRating(destination, entryId, score, signal, comment);
   if (status !== 'absent') return status;
   if (signal.aborted) throw new Error('Expired score read');
-  await rate(scope.rankingId, scope.roundId, 'create', score);
+  if (comment === undefined) await rate(scope.rankingId, scope.roundId, 'create', score);
+  else await rate(scope.rankingId, scope.roundId, 'create', score, comment);
   return 'confirmed' as const;
 }

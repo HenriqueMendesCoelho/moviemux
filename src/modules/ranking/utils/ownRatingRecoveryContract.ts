@@ -1,3 +1,4 @@
+import { ratingCommentProjection } from './ratingComment';
 export function ownRatingRecovery(value: unknown, round: string, mode: 'remove' | 'restore') {
   if (!value || typeof value !== 'object') throw new Error('Unconfirmed rating recovery');
   const v = value as Record<string, unknown>;
@@ -9,5 +10,5 @@ export function ownRatingRecovery(value: unknown, round: string, mode: 'remove' 
     return { roundId: round, recoverableUntil: until };
   }
   if (v.score !== null && !Number.isSafeInteger(v.score)) throw new Error('Invalid rating');
-  return { roundId: round, score: v.score as number | null };
+  return { roundId: round, score: v.score as number | null, ...ratingCommentProjection(v.comment) };
 }

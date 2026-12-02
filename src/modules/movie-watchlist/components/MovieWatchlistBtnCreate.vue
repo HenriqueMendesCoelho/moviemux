@@ -1,8 +1,14 @@
 <template>
   <div>
-    <button class="mm-button mm-button-primary" type="button" @click="openDialog">
+    <button
+      class="mm-button mm-button-primary"
+      type="button"
+      :disabled="atLimit"
+      @click="openDialog"
+    >
       {{ t('library.createListAction') }}
     </button>
+    <p v-if="atLimit" class="mm-limit-message" role="status">{{ t('library.limitReached') }}</p>
     <BaseModal v-model="visible" :title="t('library.newList')">
       <form @submit.prevent="createWishlist">
         <label
@@ -36,6 +42,7 @@ import BaseModal from 'src/core/components/BaseModal.vue';
 import axios from 'axios';
 import MovieWatchlistService from '../services/MovieWatchlistService';
 import { showError, showSuccess } from 'src/core/utils/NotificationUtils';
+const { atLimit = false } = defineProps<{ atLimit?: boolean }>();
 const emit = defineEmits<{ (e: 'ok'): void }>();
 const user = useUserStore();
 let disposed = false;
@@ -56,12 +63,13 @@ watch(
   },
 );
 function openDialog() {
-  if (busy.value || !user.user.isLoged) return;
+  if (atLimit || busy.value || !user.user.isLoged) return;
   name.value = '';
   visible.value = true;
 }
 async function createWishlist() {
   if (
+    atLimit ||
     !user.user.isLoged ||
     busy.value ||
     name.value.trim().length < 3 ||
@@ -94,3 +102,11 @@ async function createWishlist() {
   }
 }
 </script>
+
+<style scoped>
+.mm-limit-message {
+  font-size: 0.8rem;
+  color: var(--mm-muted);
+  margin: 6px 0 0;
+}
+</style>

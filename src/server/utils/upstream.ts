@@ -1,3 +1,4 @@
+import { ratingCommentProjection } from '../../modules/ranking/utils/ratingComment';
 import {
   COLLECTION_SHARE_HEADER,
   collectionAdmissionError,
@@ -50,9 +51,9 @@ import {
 } from './collection-library';
 import {
   collectionIntegrationOperation,
+  collectionIntegrationQuery,
   collectionIntegrationResponse,
   collectionIntegrationError,
-  invalidCollectionIntegration,
 } from './collection-integrations';
 import {
   invalidLegacyFilmLink,
@@ -292,8 +293,9 @@ export function assertRankingReadQuery(
     collectionLibraryQuery(library, query, hasQueryDelimiter);
     return;
   }
-  if (collectionIntegrationOperation(pathname, method)) {
-    if (query.size || hasQueryDelimiter) invalidCollectionIntegration();
+  const integration = collectionIntegrationOperation(pathname, method);
+  if (integration) {
+    collectionIntegrationQuery(integration, query, hasQueryDelimiter);
     return;
   }
   if (legacyFilmResolverPath(pathname, method)) {
@@ -563,6 +565,9 @@ export async function upstreamRequest(
     if (!validCollectionShareToken(options.shareToken)) collectionShareNotFound();
   } else if (options.shareToken !== undefined) collectionShareNotFound();
   if (admission && path.includes('?')) invalidCollectionAdmission();
+  const integrationLimit = collectionIntegrationOperation(path.split('?', 1)[0]!, options.method);
+  const backfill =
+    integrationLimit === 'backfill-preview' || integrationLimit === 'backfill-submit';
   const copyLimit = rankingRatingCopyOperation(collectionContractPath(path), options.method);
   const base = fixedUpstream(String(useRuntimeConfig().apiUpstream || ''));
   const target = new URL(`${base.pathname.replace(/\/$/, '')}${path}`, base.origin);
@@ -577,7 +582,9 @@ export async function upstreamRequest(
   try {
     response = await fetch(target, {
       ...(legacyLink ? { cache: 'no-store' as const, signal: AbortSignal.timeout(5000) } : {}),
-      ...(admission ? { cache: 'no-store' as const, credentials: 'omit' as const } : {}),
+      ...(admission || backfill
+        ? { cache: 'no-store' as const, credentials: 'omit' as const }
+        : {}),
       method: options.method,
       headers,
       body: options.body,
@@ -599,21 +606,23 @@ export async function upstreamRequest(
       size += value.length;
       if (
         size >
-        (legacyLink
-          ? 256
-          : admission
-            ? admission === 'queue-list'
-              ? 65536
-              : 1024
-            : registration === 'admin-list'
-              ? 65536
-              : registration && registration !== 'signup'
-                ? 1024
-                : copyLimit
-                  ? 'destination' in copyLimit
-                    ? 8192
-                    : 2048
-                  : 4 * 1024 * 1024)
+        (backfill
+          ? 65536
+          : legacyLink
+            ? 256
+            : admission
+              ? admission === 'queue-list'
+                ? 65536
+                : 1024
+              : registration === 'admin-list'
+                ? 65536
+                : registration && registration !== 'signup'
+                  ? 1024
+                  : copyLimit
+                    ? 'destination' in copyLimit
+                      ? 8192
+                      : 2048
+                    : 4 * 1024 * 1024)
       ) {
         await reader.cancel();
         throw createError({ status: 502, message: 'API response too large' });
@@ -625,7 +634,7 @@ export async function upstreamRequest(
   try {
     const bytes = Buffer.concat(chunks);
     text =
-      admission || (registration && registration !== 'signup')
+      admission || backfill || (registration && registration !== 'signup')
         ? new TextDecoder('utf-8', { fatal: true }).decode(bytes)
         : bytes.toString('utf8');
   } catch {
@@ -692,7 +701,14 @@ export async function upstreamRequest(
   if (revealing) return roundRevealResponse(revealing, response.status, text);
   if (entryDescriptionOperation(collectionContractPath(path.split('?')[0] || ''), options.method))
     return entryDescriptionResponse(response.status, text);
-  if (integration) return collectionIntegrationResponse(integration, response.status, text);
+  if (integration)
+    return collectionIntegrationResponse(
+      integration,
+      response.status,
+      text,
+      options.body,
+      new URLSearchParams(queryAt < 0 ? '' : path.slice(queryAt + 1)),
+    );
   if (registration && registration !== 'signup')
     return registrationResponse(registration, response.status, text, options.body, path);
   if (manualCatalog) return manualCatalogUpstreamResponse(manualCatalog, response.status, text);
@@ -756,6 +772,37 @@ export async function upstreamRequest(
   if (adminEdit) return adminCatalogEditResponse(adminEdit, response.status, data);
   const recoveryRating = ownRatingRecoveryOperation(path.split('?')[0] || '', options.method);
   if (recoveryRating) return ownRatingRecoveryResponse(recoveryRating, response.status, data);
+  const ownRatingRound = ownRatingPath.test(path.split('?')[0] || '')
+    ? path.split('/')[4]
+    : undefined;
+  if (ownRatingRound && ['GET', 'POST', 'PATCH'].includes(options.method)) {
+    const value = data as Record<string, unknown> | null;
+    const reading = options.method === 'GET';
+    if (
+      response.status !== (options.method === 'POST' ? 201 : 200) ||
+      !value ||
+      value.round_id !== ownRatingRound.toLowerCase() ||
+      !(reading
+        ? value.score === null || Number.isSafeInteger(value.score)
+        : typeof value.score === 'number' &&
+          Number.isInteger(value.score) &&
+          value.score >= 0 &&
+          value.score <= 10)
+    )
+      throw createError({ status: 502, message: 'Invalid own-rating response' });
+    try {
+      return {
+        status: response.status,
+        data: {
+          round_id: value.round_id,
+          score: value.score,
+          ...ratingCommentProjection(value.comment),
+        },
+      };
+    } catch {
+      throw createError({ status: 502, message: 'Invalid own-rating response' });
+    }
+  }
   const own = ownReviewOperation(path.split('?')[0] || '', options.method);
   if (own) return ownReviewResponse(own, response.status, data);
   const review = reviewOperation(path.split('?')[0] || '', options.method);

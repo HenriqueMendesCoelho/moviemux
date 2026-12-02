@@ -4,12 +4,28 @@
       ><BaseIcon name="chevron-left" /> {{ t('library.myLists') }}</router-link
     >
     <template v-if="watchlist"
-      ><div class="mm-detail-top">
+      ><ResourceCoverImage
+        :key="coverRevision"
+        kind="watchlist"
+        :resource-id="watchlist.id"
+        class="mm-watchlist-cover"
+      />
+      <div class="mm-detail-top">
         <MovieWatchlistPageTitle
           :key="viewKey"
           :watchlist="watchlist"
           :disabled="mutationBlocked"
           :rename="renameWatchlist"
+        />
+        <WatchlistFollowControls
+          v-if="
+            watchlist.shareable &&
+            !isOwner &&
+            userStore.user.isLoged &&
+            watchlist.id === String(route.params.id || '')
+          "
+          :key="viewKey"
+          :list-id="watchlist.id"
         />
         <div v-if="isOwner" class="mm-list-utilities">
           <label class="mm-visibility-control"
@@ -21,6 +37,32 @@
               @change="onShareToggle"
             /><span>{{ t('library.publicList') }}</span></label
           >
+          <button
+            v-if="coversOn"
+            type="button"
+            class="mm-button"
+            :disabled="mutationBlocked"
+            @click="coverSettings = true"
+          >
+            <BaseIcon name="edit" />{{ t('covers.settings') }}
+          </button>
+          <BaseModal
+            v-if="coversOn"
+            v-model="coverSettings"
+            :title="t('covers.settings')"
+            :persistent="coverState === 'pending'"
+            :request-close="closeCoverSettings"
+            wide
+          >
+            <CoverEditor
+              v-if="coverSettings"
+              kind="watchlist"
+              :resource-id="watchlist.id"
+              :disabled="mutationBlocked"
+              @changed="coverRevision++"
+              @interaction="coverState = $event"
+            />
+          </BaseModal>
           <button
             v-if="!allowDrag"
             class="mm-button mm-reorder-entry"
@@ -226,8 +268,22 @@
 </template>
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
+import BaseModal from '~/core/components/BaseModal.vue';
+import CoverEditor from '~/core/media-cover/CoverEditor.vue';
+import ResourceCoverImage from '~/core/media-cover/ResourceCoverImage.vue';
+import { coverEnabled } from '~/core/media-cover/contract';
 import { useLegacyBoardAvailable } from '~/core/useLegacyBoardAvailable';
 const { t, te, locale } = useI18n();
+const coversOn = coverEnabled(useRuntimeConfig().public.coverImagesEnabled);
+const coverSettings = ref(false),
+  coverRevision = ref(0),
+  coverState = ref<'idle' | 'draft' | 'pending'>('idle');
+function closeCoverSettings() {
+  if (coverState.value !== 'pending') {
+    coverSettings.value = false;
+    coverState.value = 'idle';
+  }
+}
 const legacyBoardAvailable = useLegacyBoardAvailable();
 import { computed, onMounted, onBeforeUnmount, ref, watch, nextTick } from 'vue';
 import type { Swapy } from 'swapy';
@@ -250,6 +306,7 @@ import BaseConfirmDialog from 'src/core/components/BaseConfirmDialog.vue';
 import BaseDialogFormMovieSummary from 'src/core/components/BaseDialogFormMovieSummary.vue';
 import MovieWatchlistPageTitle from '../components/MovieWatchlistPageTitle.vue';
 import MovieWatchlistCleanupBtn from '../components/MovieWatchlistCleanupBtn.vue';
+import WatchlistFollowControls from '../components/WatchlistFollowControls.vue';
 import WatchlistCollectionIntersection from '../components/WatchlistCollectionIntersection.vue';
 import MovieWatchlistImageCard from '../components/MovieWatchlistImageCard.vue';
 import MovieWatchlistService from '../services/MovieWatchlistService';
@@ -360,6 +417,15 @@ const removeTarget = ref<{ listId: string; movieId: number; accountId: string }>
 const confirmDialogRef = ref<InstanceType<typeof BaseConfirmDialog>>();
 const viewKey = computed(
   () => `${String(route.params.id || '')}:${userStore.user.id}:${userStore.user.generation}`,
+);
+watch(
+  viewKey,
+  () => {
+    coverSettings.value = false;
+    coverState.value = 'idle';
+    coverRevision.value++;
+  },
+  { flush: 'sync' },
 );
 const isOwner = computed(
   () =>
@@ -738,6 +804,11 @@ function cancelReorder() {
 </script>
 
 <style scoped>
+.mm-watchlist-cover:deep(img) {
+  max-width: 640px;
+  margin: 0 auto 16px;
+  border-radius: 14px;
+}
 .mm-back-link {
   display: inline-flex;
   align-items: center;

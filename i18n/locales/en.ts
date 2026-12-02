@@ -1,3 +1,5 @@
+import covers from './en/covers.json';
+import notifications from './en/notifications.json';
 import quickCollectionAdd from './en/quick-collection-add.json';
 import profileAvatar from './en/profile-avatar.json';
 import friendships from './en/friendships.json';
@@ -31,6 +33,8 @@ import rankingVisibility from './en/ranking-visibility.json';
 import rankingRatingCopy from './en/ranking-rating-copy.json';
 import rankingIntegrations from './en/ranking-integrations.json';
 export default {
+  covers,
+  notifications,
   quickCollectionAdd,
   profileAvatar,
   friendships,

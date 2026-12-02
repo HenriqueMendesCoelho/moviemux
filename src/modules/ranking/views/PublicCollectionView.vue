@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import ResourceCoverImage from '~/core/media-cover/ResourceCoverImage.vue';
 import BaseSkeleton from '~/core/components/BaseSkeleton.vue';
 import LanguageSelector from '~/core/i18n/LanguageSelector.vue';
 import service, {
@@ -133,6 +134,13 @@ onBeforeUnmount(() => {
       </button>
     </div>
     <template v-if="summary">
+      <ResourceCoverImage
+        kind="collection"
+        :resource-id="summary.ranking_id"
+        public
+        :share-token="token"
+        class="mm-public-cover"
+      />
       <RankingJoinView
         v-if="shared && token"
         :ranking-id="summary.ranking_id"
@@ -177,6 +185,11 @@ onBeforeUnmount(() => {
   </main>
 </template>
 <style scoped>
+.mm-public-cover:deep(img) {
+  max-width: 640px;
+  margin: 0 auto 16px;
+  border-radius: 14px;
+}
 .mm-public-collection {
   width: min(100% - 32px, 940px);
   min-height: 100dvh;

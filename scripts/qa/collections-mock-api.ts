@@ -324,7 +324,14 @@ const quickReadOnly = qaId(99101),
   quickNoRate = qaId(99103);
 const quickEntry = new Map<
   string,
-  { entry: string; round: string; score: number | null; note: unknown; tmdb: number }
+  {
+    entry: string;
+    round: string;
+    score: number | null;
+    comment?: string | null;
+    note: unknown;
+    tmdb: number;
+  }
 >();
 let quickAttaches = 0,
   quickRatings = 0,
@@ -443,6 +450,7 @@ const qaCards = movies.map((m, i) => ({
 }));
 let qaPreferred: string | null = QA_COLLECTION;
 const scores = new Map<string, number>();
+const ratingComments = new Map<string, string | null>();
 const collectionDialogFixture = process.env.QA_COLLECTION_ADD_DIALOG === 'true';
 const collectionAddFixture =
   process.env.QA_COLLECTION_ADD_REFRESH === 'true' || collectionDialogFixture;
@@ -791,6 +799,7 @@ const server = createServer(async (req, res) => {
             round_id: existing.round,
             present: existing.score !== null,
             score: existing.score,
+            comment: existing.comment ?? null,
             recoverable_until: null,
           });
         if (parts[6] === 'reveal') quickReveals++;
@@ -804,9 +813,18 @@ const server = createServer(async (req, res) => {
           }
           if (existing.score !== null) return send(409, { code: 'rating.already_exists' });
           existing.score = Number(body.score);
-          return send(201, { round_id: existing.round, score: existing.score });
+          existing.comment = typeof body.comment === 'string' ? body.comment : null;
+          return send(201, {
+            round_id: existing.round,
+            score: existing.score,
+            comment: existing.comment,
+          });
         }
-        return send(200, { round_id: existing.round, score: existing.score });
+        return send(200, {
+          round_id: existing.round,
+          score: existing.score,
+          comment: existing.comment ?? null,
+        });
       }
     }
   }
@@ -1393,9 +1411,20 @@ const server = createServer(async (req, res) => {
       const round = parts[3]!;
       if (req.method === 'PATCH' || req.method === 'POST') {
         scores.set(round, Number(body.score));
+        if (Object.hasOwn(body, 'comment'))
+          ratingComments.set(round, typeof body.comment === 'string' ? body.comment : null);
         res.statusCode = req.method === 'POST' ? 201 : 200;
-        data = { round_id: round, score: Number(body.score) };
-      } else data = { round_id: round, score: scores.get(round) ?? 8 };
+        data = {
+          round_id: round,
+          score: Number(body.score),
+          ...(ratingComments.has(round) ? { comment: ratingComments.get(round) } : {}),
+        };
+      } else
+        data = {
+          round_id: round,
+          score: scores.get(round) ?? 8,
+          ...(ratingComments.has(round) ? { comment: ratingComments.get(round) } : {}),
+        };
     } else if (
       collectionAddFixture &&
       parts[2] === 'entries' &&
@@ -1619,7 +1648,13 @@ const server = createServer(async (req, res) => {
         revealedRounds.add(round.round_id);
         data = { round_id: round.round_id, round_number: round.number, revealed: true };
       } else if (parts[6] === 'reviews' && parts[7] === 'me')
-        data = { round_id: r, present: true, score: ownScore(i, r!), recoverable_until: null };
+        data = {
+          round_id: r,
+          present: true,
+          score: ownScore(i, r!),
+          recoverable_until: null,
+          ...(ratingComments.has(r!) ? { comment: ratingComments.get(r!) } : {}),
+        };
       else if (parts[6] === 'reviews' && !round.revealed)
         data = { round_id: r, revealed: false, total: 0, items: [] };
       else if (parts[6] === 'reviews')
@@ -1646,6 +1681,7 @@ const server = createServer(async (req, res) => {
               deleted: false,
               own: true,
               score: ownScore(i, r!),
+              ...(ratingComments.has(r!) ? { comment: ratingComments.get(r!) } : {}),
               created_at: now,
               updated_at: null,
             },

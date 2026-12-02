@@ -34,3 +34,21 @@ test('mismatched method status, scope or score is not a confirmed write', async 
   await expect(write(rank, '../script', 'edit', 10)).rejects.toThrow('Invalid');
   expect(api.patch).not.toHaveBeenCalled();
 });
+
+test('written evaluation validates exact canonical receipt, explicit clearing and malformed text', async () => {
+  api.post.mockResolvedValue({
+    status: 201,
+    data: { round_id: round, score: 8, comment: 'Great film' },
+  });
+  expect(await write(rank, round, 'create', 8, '  Great film  ')).toEqual({
+    round_id: round,
+    score: 8,
+    comment: 'Great film',
+  });
+  expect(api.post).toHaveBeenCalledWith(path, { score: 8, comment: 'Great film' });
+  api.patch.mockResolvedValue({ status: 200, data: { round_id: round, score: 8 } });
+  await write(rank, round, 'edit', 8, null);
+  expect(api.patch).toHaveBeenCalledWith(path, { score: 8, comment: null });
+  await expect(write(rank, round, 'edit', 8, 'text not returned')).rejects.toThrow();
+  await expect(write(rank, round, 'edit', 8, 'x'.repeat(501))).rejects.toThrow();
+});

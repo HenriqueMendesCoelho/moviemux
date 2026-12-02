@@ -11,14 +11,21 @@ import AccountIdentityBadges from '~/modules/progression/components/AccountIdent
 import MovieDiscoverMenuWatchlist from '~/modules/movie-discover/components/MovieDiscoverMenuWatchlist.vue';
 import { useMovieWatchlistStore } from '~/modules/movie-watchlist/stores/MovieWatchlistStore';
 import { tmdbImageUrl } from '~/modules/movie/utils/MovieStateUtils';
-import type { RecommendationDirection, RecommendationItem } from '../contract';
+import {
+  isRecommendationId,
+  type RecommendationDirection,
+  type RecommendationItem,
+} from '../contract';
 import { RecommendationService } from '../service';
 import { recommendationSessionKey, useRecommendationUnread } from '../unread';
 
 const { t, locale } = useI18n();
-const props = withDefaults(defineProps<{ requestedDirection?: RecommendationDirection }>(), {
-  requestedDirection: 'INCOMING',
-});
+const props = withDefaults(
+  defineProps<{ requestedDirection?: RecommendationDirection; requestedRecommendation?: string }>(),
+  {
+    requestedDirection: 'INCOMING',
+  },
+);
 const emit = defineEmits<{ directionChange: [direction: RecommendationDirection] }>();
 const user = useUserStore();
 const session = computed(() => recommendationSessionKey(user));
@@ -32,6 +39,25 @@ const loading = ref(false);
 const loaded = ref(false);
 const realtimePending = ref(false);
 const loadError = ref(false);
+const failedMore = ref(false);
+const expandedCards = ref(new Set<string>());
+const moreSentinel = ref<HTMLElement>();
+const seenCursors = new Set<string>();
+let observer: IntersectionObserver | undefined;
+const resolvedTarget = ref('');
+let targetBudget = 5;
+let targetHeadFreshened = false;
+let targetEpoch = 0;
+let resolvingTarget = false;
+const targetWaiting = computed(() =>
+  Boolean(
+    props.requestedRecommendation &&
+    direction.value === props.requestedDirection &&
+    loaded.value &&
+    resolvedTarget.value !== props.requestedRecommendation &&
+    !loading.value,
+  ),
+);
 const busy = ref('');
 const feedback = ref<{ id: string; key: string } | null>(null);
 const announcement = ref('');
@@ -55,12 +81,152 @@ let listEpoch = 0;
 let timer: ReturnType<typeof setInterval> | undefined;
 let expandedHistory = false;
 let watchlistEpoch = 0;
+interface HistorySnapshot {
+  items: RecommendationItem[];
+  cursor: string | null;
+  loaded: boolean;
+  expandedHistory: boolean;
+  expandedCards: Set<string>;
+  seenCursors: Set<string>;
+  scroll: number;
+  replyFor: string;
+  replyDraft: string;
+  loadError: boolean;
+  failedMore: boolean;
+}
+const histories = new Map<RecommendationDirection, HistorySnapshot>();
+function clearHistory() {
+  histories.clear();
+  seenCursors.clear();
+  expandedCards.value = new Set();
+  posterFailures.value = new Set();
+  items.value = [];
+  cursor.value = null;
+  replyFor.value = '';
+  replyDraft.value = '';
+  expandedHistory = false;
+  loaded.value = false;
+  failedMore.value = false;
+}
+function resetTarget() {
+  targetEpoch++;
+  targetBudget = 5;
+  targetHeadFreshened = false;
+  resolvedTarget.value = '';
+}
+function toggleItem(id: string) {
+  const next = new Set(expandedCards.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  expandedCards.value = next;
+}
+function armObserver() {
+  observer?.disconnect();
+  observer = undefined;
+  if (
+    !active ||
+    !session.value ||
+    !moreSentinel.value ||
+    !cursor.value ||
+    loading.value ||
+    busy.value ||
+    loadError.value ||
+    replyFor.value ||
+    detailsOpen.value ||
+    watchlistOpen.value ||
+    typeof IntersectionObserver === 'undefined'
+  )
+    return;
+  const started = epoch,
+    tab = direction.value,
+    key = session.value;
+  const fresh = new IntersectionObserver(
+    (entries) => {
+      if (
+        observer === fresh &&
+        document.visibilityState !== 'hidden' &&
+        entries.some((entry) => entry.isIntersecting) &&
+        isCurrent(started, key) &&
+        direction.value === tab &&
+        !loadError.value &&
+        !replyFor.value &&
+        !detailsOpen.value &&
+        !watchlistOpen.value
+      )
+        void load(true);
+    },
+    { rootMargin: '240px 0px' },
+  );
+  observer = fresh;
+  fresh.observe(moreSentinel.value);
+}
+async function resolveRequested() {
+  const id = props.requestedRecommendation;
+  if (
+    !active ||
+    !session.value ||
+    !isRecommendationId(id) ||
+    direction.value !== props.requestedDirection ||
+    loading.value ||
+    busy.value ||
+    loadError.value ||
+    resolvingTarget ||
+    resolvedTarget.value === id
+  )
+    return;
+  const started = epoch,
+    request = targetEpoch,
+    key = session.value,
+    tab = direction.value;
+  const current = () =>
+    isCurrent(started, key) &&
+    request === targetEpoch &&
+    direction.value === tab &&
+    props.requestedRecommendation === id;
+  resolvingTarget = true;
+  try {
+    // A notification can arrive after this tab was cached; reconcile the newest
+    // page before seeking older cursor pages without dropping existing history.
+    if (
+      loaded.value &&
+      !targetHeadFreshened &&
+      !items.value.some((item) => item.recommendation_id === id)
+    ) {
+      targetHeadFreshened = true;
+      await load(false, false, true);
+    }
+    while (
+      current() &&
+      !items.value.some((item) => item.recommendation_id === id) &&
+      cursor.value &&
+      !loadError.value &&
+      targetBudget > 0
+    ) {
+      targetBudget--;
+      await load(true);
+    }
+    if (!current() || !items.value.some((item) => item.recommendation_id === id)) return;
+    resolvedTarget.value = id;
+    expandedCards.value = new Set([...expandedCards.value, id]);
+    await nextTick();
+    if (!current()) return;
+    const toggle = document.getElementById('recommendation-toggle-' + id);
+    toggle?.focus({ preventScroll: true });
+    toggle?.scrollIntoView?.({ block: 'nearest' });
+  } finally {
+    resolvingTarget = false;
+    if (request !== targetEpoch) void resolveRequested();
+  }
+}
 
 function reset() {
   epoch++;
   listEpoch++;
   watchlistEpoch++;
   realtimePending.value = false;
+  clearHistory();
+  resetTarget();
+  observer?.disconnect();
   direction.value = props.requestedDirection;
   items.value = [];
   cursor.value = null;
@@ -92,8 +258,9 @@ function failedAccess(error: unknown) {
   return status === 401 || status === 403;
 }
 
-async function load(more = false, quiet = false) {
+async function load(more = false, quiet = false, preserveHistory = false) {
   if (!active || !session.value || loading.value || busy.value || (more && !cursor.value)) return;
+  if (quiet && loadError.value) return;
   // Once someone has expanded their history, background polling still updates
   // the notification count but does not discard the older cards or move focus.
   if (quiet && (expandedHistory || replyFor.value || detailsOpen.value || watchlistOpen.value))
@@ -106,53 +273,128 @@ async function load(more = false, quiet = false) {
   const after = more ? cursor.value || undefined : undefined;
   loading.value = true;
   loadError.value = false;
+  failedMore.value = false;
   try {
     const page = await RecommendationService.list(tab, after, 20);
     if (!isCurrent(started, key) || request !== listEpoch || direction.value !== tab) return;
-    items.value = [
-      ...new Map(
-        [...(more ? items.value : []), ...page.items].map((item) => [item.recommendation_id, item]),
-      ).values(),
-    ];
-    cursor.value = page.next_cursor === after ? null : page.next_cursor;
-    expandedHistory = more;
+    const keepOlderCursor = preserveHistory && expandedHistory;
+    if (preserveHistory) {
+      const headIds = new Set(page.items.map((item) => item.recommendation_id));
+      items.value = [
+        ...page.items,
+        ...items.value.filter((item) => !headIds.has(item.recommendation_id)),
+      ];
+    } else {
+      items.value = [
+        ...new Map(
+          [...(more ? items.value : []), ...page.items].map((item) => [
+            item.recommendation_id,
+            item,
+          ]),
+        ).values(),
+      ];
+    }
+    if (!keepOlderCursor) {
+      if (!more) seenCursors.clear();
+      cursor.value =
+        page.next_cursor && !seenCursors.has(page.next_cursor) && page.next_cursor !== after
+          ? page.next_cursor
+          : null;
+      if (cursor.value) seenCursors.add(cursor.value);
+    }
+    if (!more && props.requestedRecommendation && tab === props.requestedDirection)
+      targetHeadFreshened = true;
+    expandedCards.value = new Set(
+      [...expandedCards.value].filter((id) =>
+        items.value.some((item) => item.recommendation_id === id),
+      ),
+    );
+    expandedHistory = more || keepOlderCursor;
     loaded.value = true;
   } catch (error) {
     if (!isCurrent(started, key) || request !== listEpoch) return;
     if (failedAccess(error)) {
-      items.value = [];
-      cursor.value = null;
-      replyFor.value = '';
-      replyDraft.value = '';
+      clearHistory();
     }
+    failedMore.value = more && Boolean(cursor.value);
     loadError.value = true;
   } finally {
-    if (isCurrent(started, key) && request === listEpoch) loading.value = false;
+    if (isCurrent(started, key) && request === listEpoch) {
+      loading.value = false;
+      void resolveRequested();
+    }
   }
 }
 
 function switchDirection(tab: RecommendationDirection, updateRoute = true) {
   if (direction.value === tab || busy.value) return;
+  if (loaded.value)
+    histories.set(direction.value, {
+      items: items.value,
+      cursor: cursor.value,
+      loaded: loaded.value,
+      expandedHistory,
+      expandedCards: new Set(expandedCards.value),
+      seenCursors: new Set(seenCursors),
+      scroll: window.scrollY,
+      replyFor: replyFor.value,
+      replyDraft: replyDraft.value,
+      loadError: loadError.value,
+      failedMore: failedMore.value,
+    });
   listEpoch++;
+  watchlistEpoch++;
+  resetTarget();
   realtimePending.value = false;
   direction.value = tab;
   if (updateRoute) emit('directionChange', tab);
   loading.value = false;
-  loaded.value = false;
-  loadError.value = false;
-  items.value = [];
-  cursor.value = null;
-  expandedHistory = false;
+  const saved = histories.get(tab);
+  loaded.value = saved?.loaded ?? false;
+  loadError.value = saved?.loadError ?? false;
+  failedMore.value = saved?.failedMore ?? false;
+  items.value = saved?.items ?? [];
+  cursor.value = saved?.cursor ?? null;
+  expandedHistory = saved?.expandedHistory ?? false;
+  expandedCards.value = new Set(saved?.expandedCards);
+  seenCursors.clear();
+  for (const seen of saved?.seenCursors ?? []) seenCursors.add(seen);
   feedback.value = null;
   announcement.value = '';
-  replyFor.value = '';
-  replyDraft.value = '';
-  void load();
+  replyFor.value = saved?.replyFor ?? '';
+  replyDraft.value = saved?.replyDraft ?? '';
+  detailsOpen.value = false;
+  details.value = undefined;
+  watchlistOpen.value = false;
+  watchlistMovie.value = undefined;
+  watchlistLoading.value = false;
+  watchlistAdding.value = false;
+  watchlistFeedback.value = '';
+  const started = epoch;
+  void nextTick(() => {
+    if (started === epoch && direction.value === tab) {
+      if (window.scrollY !== (saved?.scroll ?? 0)) window.scrollTo(0, saved?.scroll ?? 0);
+      void resolveRequested();
+    }
+  });
+  if (!saved) void load();
 }
 
 watch(
   () => props.requestedDirection,
   (tab) => switchDirection(tab, false),
+);
+watch(
+  () => props.requestedRecommendation,
+  () => {
+    resetTarget();
+    void resolveRequested();
+  },
+);
+watch(
+  [moreSentinel, cursor, loading, busy, loadError, replyFor, detailsOpen, watchlistOpen],
+  armObserver,
+  { flush: 'post' },
 );
 
 function drainRealtime() {
@@ -163,6 +405,7 @@ function drainRealtime() {
     document.visibilityState === 'hidden' ||
     loading.value ||
     busy.value ||
+    loadError.value ||
     expandedHistory ||
     replyFor.value ||
     detailsOpen.value ||
@@ -177,7 +420,10 @@ watch(unread.revision, () => {
   realtimePending.value = true;
   drainRealtime();
 });
-watch([loading, busy, replyFor, detailsOpen, watchlistOpen], drainRealtime);
+watch([loading, busy, replyFor, detailsOpen, watchlistOpen], () => {
+  drainRealtime();
+  void resolveRequested();
+});
 
 function refreshVisible() {
   if (document.visibilityState !== 'hidden') void load(false, true);
@@ -186,6 +432,9 @@ function refreshVisible() {
 function refresh() {
   void unread.refresh();
   void load();
+}
+function retryLoad() {
+  void load(failedMore.value);
 }
 
 watch(
@@ -208,6 +457,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('focus', refreshVisible);
   document.removeEventListener('visibilitychange', refreshVisible);
   clearInterval(timer);
+  observer?.disconnect();
   reset();
 });
 
@@ -259,9 +509,8 @@ async function markRead(item: RecommendationItem) {
   } catch (error) {
     if (!isCurrent(started, key)) return;
     if (failedAccess(error)) {
-      items.value = [];
+      clearHistory();
       loadError.value = true;
-      cursor.value = null;
     }
     feedback.value = { id, key: 'readError' };
   } finally {
@@ -297,9 +546,8 @@ async function respond(item: RecommendationItem) {
   } catch (error) {
     if (!isCurrent(started, key)) return;
     if (failedAccess(error)) {
-      items.value = [];
+      clearHistory();
       loadError.value = true;
-      cursor.value = null;
       replyFor.value = '';
       replyDraft.value = '';
     }
@@ -405,7 +653,7 @@ async function addWatchlist(listId: string) {
       </p>
       <p v-if="loadError" role="alert" class="mm-panel mm-recommendation-alert">
         {{ t('recommendations.loadError') }}
-        <button type="button" class="mm-link" :disabled="loading || !!busy" @click="refresh">
+        <button type="button" class="mm-link" :disabled="loading || !!busy" @click="retryLoad">
           {{ t('recommendations.retry') }}
         </button>
       </p>
@@ -451,45 +699,22 @@ async function addWatchlist(listId: string) {
           class="mm-panel mm-glass-panel mm-recommendation-card"
           :class="{ 'mm-recommendation-is-unread': item.unread }"
         >
-          <div class="mm-recommendation-card-top">
-            <div class="mm-recommendation-identity">
-              <AccountAvatar
-                class="mm-recommendation-avatar"
-                :name="item.counterpart.display_name"
-                :avatar-url="item.counterpart.avatar_url"
-              />
-              <div class="mm-recommendation-person">
-                <span class="mm-recommendation-name">
-                  <span class="mm-muted">{{
-                    t(item.direction === 'INCOMING' ? 'recommendations.from' : 'recommendations.to')
-                  }}</span>
-                  <strong>{{ item.counterpart.display_name }}</strong>
-                  <AccountIdentityBadges :badge="item.counterpart.progression_badge" />
-                </span>
-                <time :datetime="item.created_at">{{ date(item.created_at) }}</time>
-              </div>
-            </div>
-            <span v-if="item.unread" class="mm-recommendation-unread-chip">{{
-              t('recommendations.unread')
-            }}</span>
-          </div>
-
-          <div class="mm-recommendation-media">
+          <div class="mm-recommendation-summary">
             <div class="mm-recommendation-poster">
               <img
                 v-if="poster(item) && !posterFailures.has(item.recommendation_id)"
                 :src="poster(item)"
-                :alt="''"
+                alt=""
                 loading="lazy"
-                width="116"
-                height="174"
+                width="56"
+                height="84"
                 @error="failedPoster(item.recommendation_id)"
               />
               <svg
                 v-else
                 viewBox="0 0 24 24"
-                width="28"
-                height="28"
+                width="24"
+                height="24"
                 fill="none"
                 stroke="currentColor"
                 stroke-width="1.5"
@@ -499,10 +724,76 @@ async function addWatchlist(listId: string) {
               </svg>
             </div>
             <div class="mm-recommendation-copy">
-              <span class="mm-recommendation-type">{{
-                t(item.media_type === 'MOVIE' ? 'recommendations.movie' : 'recommendations.tv')
-              }}</span>
-              <h2>{{ item.title }}</h2>
+              <div class="mm-recommendation-title-row">
+                <h2>{{ item.title }}</h2>
+                <span v-if="item.unread" class="mm-recommendation-unread-chip">{{
+                  t('recommendations.unread')
+                }}</span>
+                <span v-else class="mm-recommendation-status-chip">{{
+                  t(
+                    item.response !== null
+                      ? 'recommendations.replied'
+                      : item.direction === 'INCOMING'
+                        ? 'recommendations.read'
+                        : 'recommendations.sentStatus',
+                  )
+                }}</span>
+              </div>
+              <div class="mm-recommendation-identity">
+                <AccountAvatar
+                  class="mm-recommendation-avatar"
+                  :name="item.counterpart.display_name"
+                  :avatar-url="item.counterpart.avatar_url"
+                />
+                <span class="mm-recommendation-name">
+                  <span class="mm-muted">{{
+                    t(item.direction === 'INCOMING' ? 'recommendations.from' : 'recommendations.to')
+                  }}</span>
+                  <strong>{{ item.counterpart.display_name }}</strong
+                  ><AccountIdentityBadges :badge="item.counterpart.progression_badge" />
+                </span>
+              </div>
+              <div class="mm-recommendation-meta">
+                <span>{{
+                  t(item.media_type === 'MOVIE' ? 'recommendations.movie' : 'recommendations.tv')
+                }}</span
+                ><time :datetime="item.created_at">{{ date(item.created_at) }}</time>
+              </div>
+              <p
+                v-if="!expandedCards.has(item.recommendation_id) && (item.message || item.response)"
+                class="mm-recommendation-preview"
+              >
+                {{ item.message || item.response }}
+              </p>
+            </div>
+            <button
+              :id="'recommendation-toggle-' + item.recommendation_id"
+              type="button"
+              class="mm-recommendation-toggle mm-button mm-button-ghost"
+              :aria-label="
+                t(
+                  expandedCards.has(item.recommendation_id)
+                    ? 'recommendations.collapseItem'
+                    : 'recommendations.expandItem',
+                  { title: item.title },
+                )
+              "
+              :aria-expanded="expandedCards.has(item.recommendation_id)"
+              :aria-controls="'recommendation-panel-' + item.recommendation_id"
+              :disabled="busy === item.recommendation_id"
+              @click="toggleItem(item.recommendation_id)"
+            >
+              <BaseIcon
+                :name="expandedCards.has(item.recommendation_id) ? 'chevron-up' : 'chevron-down'"
+              />
+            </button>
+          </div>
+          <div
+            :id="'recommendation-panel-' + item.recommendation_id"
+            v-show="expandedCards.has(item.recommendation_id)"
+            class="mm-recommendation-expanded"
+          >
+            <template v-if="expandedCards.has(item.recommendation_id)">
               <p v-if="item.message" class="mm-recommendation-message">{{ item.message }}</p>
               <div class="mm-recommendation-media-actions">
                 <button
@@ -530,104 +821,110 @@ async function addWatchlist(listId: string) {
                   <BaseIcon name="plus" />{{ t('recommendations.addWatchlist') }}
                 </button>
               </div>
-            </div>
-          </div>
-
-          <div v-if="item.response !== null" class="mm-recommendation-response">
-            <strong>{{ t('recommendations.response') }}</strong>
-            <time v-if="item.responded_at" :datetime="item.responded_at">{{
-              date(item.responded_at)
-            }}</time>
-            <p>{{ item.response }}</p>
-          </div>
-          <div
-            v-if="item.unread || (item.direction === 'INCOMING' && item.response === null)"
-            class="mm-recommendation-card-actions"
-          >
-            <button
-              v-if="item.unread"
-              type="button"
-              class="mm-button mm-button-ghost mm-recommendation-mark-read"
-              :disabled="loading || !!busy"
-              @click="markRead(item)"
-            >
-              <BaseIcon name="check" />
-              {{
-                t(
-                  busy === item.recommendation_id
-                    ? 'recommendations.markingRead'
-                    : 'recommendations.markRead',
-                )
-              }}
-            </button>
-            <button
-              v-if="
-                item.direction === 'INCOMING' &&
-                item.response === null &&
-                replyFor !== item.recommendation_id
-              "
-              type="button"
-              class="mm-button mm-button-primary mm-recommendation-reply-button"
-              :disabled="loading || !!busy"
-              @click="beginReply(item)"
-            >
-              {{ t('recommendations.reply') }}
-            </button>
-          </div>
-          <form
-            v-if="replyFor === item.recommendation_id && item.response === null"
-            class="mm-recommendation-reply"
-            @submit.prevent="respond(item)"
-          >
-            <label :for="'recommendation-reply-' + item.recommendation_id">{{
-              t('recommendations.replyText')
-            }}</label>
-            <textarea
-              :id="'recommendation-reply-' + item.recommendation_id"
-              v-model="replyDraft"
-              class="mm-textarea"
-              rows="3"
-              maxlength="500"
-              :disabled="!!busy"
-              :placeholder="t('recommendations.replyPlaceholder')"
-            />
-            <small class="mm-muted">{{ Array.from(replyDraft).length }} / 500</small>
-            <div class="mm-recommendation-card-actions">
-              <button
-                type="button"
-                class="mm-button mm-button-ghost"
-                :disabled="!!busy"
-                @click="cancelReply"
+              <div v-if="item.response !== null" class="mm-recommendation-response">
+                <strong>{{ t('recommendations.response') }}</strong>
+                <time v-if="item.responded_at" :datetime="item.responded_at">{{
+                  date(item.responded_at)
+                }}</time>
+                <p>{{ item.response }}</p>
+              </div>
+              <div
+                v-if="item.unread || (item.direction === 'INCOMING' && item.response === null)"
+                class="mm-recommendation-card-actions"
               >
-                {{ t('recommendations.cancel') }}
-              </button>
-              <button
-                type="submit"
-                class="mm-button mm-button-primary"
-                :disabled="!replyDraft.trim() || loading || !!busy"
+                <button
+                  v-if="item.unread"
+                  type="button"
+                  class="mm-button mm-button-ghost mm-recommendation-mark-read"
+                  :disabled="loading || !!busy"
+                  @click="markRead(item)"
+                >
+                  <BaseIcon name="check" />
+                  {{
+                    t(
+                      busy === item.recommendation_id
+                        ? 'recommendations.markingRead'
+                        : 'recommendations.markRead',
+                    )
+                  }}
+                </button>
+                <button
+                  v-if="
+                    item.direction === 'INCOMING' &&
+                    item.response === null &&
+                    replyFor !== item.recommendation_id
+                  "
+                  type="button"
+                  class="mm-button mm-button-primary mm-recommendation-reply-button"
+                  :disabled="loading || !!busy"
+                  @click="beginReply(item)"
+                >
+                  {{ t('recommendations.reply') }}
+                </button>
+              </div>
+              <form
+                v-if="replyFor === item.recommendation_id && item.response === null"
+                class="mm-recommendation-reply"
+                @submit.prevent="respond(item)"
               >
-                {{
-                  t(
-                    busy === item.recommendation_id
-                      ? 'recommendations.responding'
-                      : 'recommendations.respond',
-                  )
-                }}
-              </button>
-            </div>
-          </form>
-          <p
-            v-if="feedback?.id === item.recommendation_id"
-            role="alert"
-            class="mm-recommendation-error"
-          >
-            {{ t('recommendations.' + feedback.key) }}
-          </p>
+                <label :for="'recommendation-reply-' + item.recommendation_id">{{
+                  t('recommendations.replyText')
+                }}</label>
+                <textarea
+                  :id="'recommendation-reply-' + item.recommendation_id"
+                  v-model="replyDraft"
+                  class="mm-textarea"
+                  rows="3"
+                  maxlength="500"
+                  :disabled="!!busy"
+                  :placeholder="t('recommendations.replyPlaceholder')"
+                />
+                <small class="mm-muted">{{ Array.from(replyDraft).length }} / 500</small>
+                <div class="mm-recommendation-card-actions">
+                  <button
+                    type="button"
+                    class="mm-button mm-button-ghost"
+                    :disabled="!!busy"
+                    @click="cancelReply"
+                  >
+                    {{ t('recommendations.cancel') }}
+                  </button>
+                  <button
+                    type="submit"
+                    class="mm-button mm-button-primary"
+                    :disabled="!replyDraft.trim() || loading || !!busy"
+                  >
+                    {{
+                      t(
+                        busy === item.recommendation_id
+                          ? 'recommendations.responding'
+                          : 'recommendations.respond',
+                      )
+                    }}
+                  </button>
+                </div>
+              </form>
+              <p
+                v-if="feedback?.id === item.recommendation_id"
+                role="alert"
+                class="mm-recommendation-error"
+              >
+                {{ t('recommendations.' + feedback.key) }}
+              </p>
+            </template>
+          </div>
         </article>
       </div>
-      <div v-if="cursor" class="mm-recommendation-more">
+      <p
+        v-if="targetWaiting && !loadError"
+        role="status"
+        class="mm-muted mm-recommendation-target-notice"
+      >
+        {{ t(cursor ? 'recommendations.targetMore' : 'recommendations.targetUnavailable') }}
+      </p>
+      <div v-if="cursor" ref="moreSentinel" class="mm-recommendation-more">
         <button type="button" class="mm-button" :disabled="loading || !!busy" @click="load(true)">
-          {{ t('recommendations.loadMore') }}
+          {{ t(loading ? 'recommendations.loading' : 'recommendations.loadMore') }}
         </button>
       </div>
     </section>
@@ -655,8 +952,10 @@ async function addWatchlist(listId: string) {
 <style scoped>
 .mm-recommendation-inbox {
   display: grid;
-  gap: 1.25rem;
+  gap: 1rem;
   min-width: 0;
+  max-width: 60rem;
+  margin-inline: auto;
 }
 .mm-recommendation-heading {
   display: flex;
@@ -701,77 +1000,76 @@ async function addWatchlist(listId: string) {
 }
 .mm-recommendation-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
   align-items: start;
 }
 .mm-recommendation-card {
   display: grid;
   min-width: 0;
-  gap: 1rem;
-  padding: clamp(0.85rem, 2vw, 1.4rem);
+  gap: 0.65rem;
+  padding: 0.8rem;
+  border-radius: 1rem;
 }
 .mm-recommendation-is-unread {
   border-color: var(--mm-tint-border);
   box-shadow: inset 3px 0 0 var(--mm-link);
 }
-.mm-recommendation-card-top {
-  display: flex;
+.mm-recommendation-summary {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 44px;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.65rem;
-  flex-wrap: wrap;
+  gap: 0.8rem;
   min-width: 0;
 }
+.mm-recommendation-title-row,
 .mm-recommendation-identity,
-.mm-recommendation-name {
+.mm-recommendation-name,
+.mm-recommendation-meta {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.5rem;
   min-width: 0;
 }
-.mm-recommendation-identity {
-  gap: 0.65rem;
-  flex: 1 1 180px;
+.mm-recommendation-name {
+  flex: 1 1 auto;
 }
 .mm-recommendation-avatar {
-  flex: 0 0 38px;
-}
-.mm-recommendation-person {
-  min-width: 0;
-}
-.mm-recommendation-name {
-  flex-wrap: wrap;
-  line-height: 1.1;
+  width: 24px;
+  height: 24px;
+  font-size: 0.65rem;
+  flex: 0 0 24px;
 }
 .mm-recommendation-name strong {
   overflow-wrap: anywhere;
 }
-.mm-recommendation-card time {
-  color: var(--mm-muted);
-  font-size: 0.75rem;
-  line-height: 1.4;
+.mm-recommendation-name,
+.mm-recommendation-meta {
+  font-size: 0.78rem;
 }
-.mm-recommendation-name > .mm-muted {
-  font-size: 0.8rem;
+.mm-recommendation-meta {
+  color: var(--mm-muted);
+}
+.mm-recommendation-meta time::before {
+  content: '·';
+  margin-inline-end: 0.4rem;
 }
 .mm-recommendation-unread-chip,
-.mm-recommendation-type {
-  color: var(--mm-link);
+.mm-recommendation-status-chip {
+  color: var(--mm-muted);
   font-size: 0.7rem;
-  letter-spacing: 0.02em;
   font-weight: 700;
   border-radius: 999px;
-  background: var(--mm-tint);
-  border: 1px solid var(--mm-tint-border);
-  padding: 0.25rem 0.6rem;
+  background: var(--mm-control-bg);
+  border: 1px solid var(--mm-border);
+  padding: 0.2rem 0.48rem;
+  white-space: nowrap;
 }
-.mm-recommendation-media {
-  display: grid;
-  grid-template-columns: 116px minmax(0, 1fr);
-  gap: 0.85rem;
-  align-items: start;
-  min-width: 0;
+.mm-recommendation-unread-chip {
+  color: var(--mm-link);
+  background: var(--mm-tint);
+  border-color: var(--mm-tint-border);
 }
 .mm-recommendation-poster {
   display: grid;
@@ -779,7 +1077,7 @@ async function addWatchlist(listId: string) {
   aspect-ratio: 2/3;
   background: var(--mm-control-bg);
   color: var(--mm-muted);
-  border-radius: 0.85rem;
+  border-radius: 0.55rem;
   overflow: hidden;
 }
 .mm-recommendation-poster > img {
@@ -791,14 +1089,42 @@ async function addWatchlist(listId: string) {
 .mm-recommendation-copy {
   min-width: 0;
   display: grid;
-  gap: 0.5rem;
-  justify-items: start;
+  gap: 0.28rem;
 }
 .mm-recommendation-copy h2 {
-  font-size: clamp(1.17rem, 2vw, 1.45rem);
-  line-height: 1.15;
+  font-size: clamp(1rem, 1.5vw, 1.2rem);
+  line-height: 1.2;
   margin: 0;
   overflow-wrap: anywhere;
+}
+.mm-recommendation-preview {
+  margin: 0;
+  color: var(--mm-muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+}
+.mm-recommendation-toggle {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.mm-recommendation-toggle svg {
+  width: 20px;
+  height: 20px;
+}
+.mm-recommendation-expanded {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+  border-top: 1px solid var(--mm-border);
+  padding: 0.8rem 0.15rem 0.1rem;
 }
 .mm-recommendation-message,
 .mm-recommendation-response p {
@@ -865,6 +1191,11 @@ async function addWatchlist(listId: string) {
 .mm-recommendation-more {
   display: flex;
   justify-content: center;
+  padding-block: 0.25rem;
+}
+.mm-recommendation-target-notice {
+  text-align: center;
+  margin: 0;
 }
 .mm-recommendation-error,
 .mm-recommendation-alert {
@@ -883,8 +1214,18 @@ async function addWatchlist(listId: string) {
     flex: 1 1 0;
     padding-inline: 0.5rem;
   }
-  .mm-recommendation-media {
-    grid-template-columns: 78px minmax(0, 1fr);
+  .mm-recommendation-summary {
+    grid-template-columns: 46px minmax(0, 1fr) 44px;
+    gap: 0.55rem;
+  }
+  .mm-recommendation-card {
+    padding: 0.6rem;
+  }
+  .mm-recommendation-preview {
+    -webkit-line-clamp: 2;
+  }
+  .mm-recommendation-title-row {
+    gap: 0.25rem;
   }
   .mm-recommendation-media-actions {
     width: 100%;

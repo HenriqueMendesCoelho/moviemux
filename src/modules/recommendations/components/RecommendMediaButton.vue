@@ -198,6 +198,7 @@ async function send() {
               class="mm-avatar-initials"
               :name="recipient.display_name"
               :avatar-url="recipient.avatar_url"
+              :preview="false"
             />
             <span class="mm-recipient-name"
               >{{ recipient.display_name }}

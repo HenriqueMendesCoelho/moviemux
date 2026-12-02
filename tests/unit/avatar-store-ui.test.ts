@@ -166,3 +166,62 @@ test('confirmed daily quota keeps current photo and does not reread or retry', a
   expect(mock.get).toHaveBeenCalledOnce();
   expect(mock.upload).toHaveBeenCalledOnce();
 });
+
+test('loaded visible avatar opens only its existing projected photo and closes on scope change', async () => {
+  const wrapper = mount(AccountAvatar, {
+    props: { name: 'Synthetic Viewer', avatarUrl: path },
+    global: {
+      plugins: [pinia],
+      stubs: {
+        Teleport: true,
+        BaseModal: {
+          props: ['modelValue', 'title'],
+          emits: ['update:modelValue'],
+          template:
+            '<div role="dialog" :aria-label="title"><slot /><button class="close-preview" @click="$emit(\'update:modelValue\', false)">Close</button></div>',
+        },
+      },
+    },
+  });
+  expect(wrapper.find('.mm-avatar-preview-trigger').exists()).toBe(false);
+  await wrapper.get('img').trigger('load');
+  const trigger = wrapper.get('.mm-avatar-preview-trigger');
+  expect(trigger.attributes('aria-label')).toContain('Synthetic Viewer');
+  expect(trigger.attributes('aria-haspopup')).toBe('dialog');
+  await trigger.trigger('click');
+  expect(wrapper.get('[role=dialog] img').attributes('src')).toBe('/api' + path);
+  expect(wrapper.get('[role=dialog] img').attributes('referrerpolicy')).toBe('no-referrer');
+  await wrapper.get('.close-preview').trigger('click');
+  expect(wrapper.find('[role=dialog]').exists()).toBe(false);
+  await trigger.trigger('click');
+  await wrapper.setProps({ avatarUrl: other });
+  expect(wrapper.find('[role=dialog]').exists()).toBe(false);
+  expect(wrapper.find('.mm-avatar-preview-trigger').exists()).toBe(false);
+  await wrapper.get('img').trigger('load');
+  await wrapper.get('.mm-avatar-preview-trigger').trigger('click');
+  expect(wrapper.get('[role=dialog] img').attributes('src')).toBe('/api' + other);
+  useUserStore().user.generation = 'new';
+  await flushPromises();
+  expect(wrapper.find('[role=dialog]').exists()).toBe(false);
+  expect(wrapper.find('.mm-avatar-preview-trigger').exists()).toBe(false);
+  expect(mock.get).not.toHaveBeenCalled();
+  wrapper.unmount();
+});
+
+test('opt-out or missing visible identity keeps avatar decorative without a preview action', async () => {
+  const wrapper = mount(AccountAvatar, {
+    props: { name: 'Synthetic Viewer', avatarUrl: path, preview: false },
+    global: { plugins: [pinia] },
+  });
+  await wrapper.get('img').trigger('load');
+  expect(wrapper.find('button').exists()).toBe(false);
+  expect(wrapper.attributes('aria-hidden')).toBe('true');
+  await wrapper.setProps({ preview: true, name: '' });
+  await wrapper.get('img').trigger('load');
+  expect(wrapper.find('button').exists()).toBe(false);
+  await wrapper.setProps({ name: 'Synthetic Viewer', avatarUrl: null });
+  expect(wrapper.find('img').exists()).toBe(false);
+  expect(wrapper.find('button').exists()).toBe(false);
+  expect(mock.get).not.toHaveBeenCalled();
+  wrapper.unmount();
+});

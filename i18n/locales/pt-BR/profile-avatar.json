@@ -35,5 +35,8 @@
   "up": "Mover recorte para cima",
   "down": "Mover recorte para baixo",
   "resetCrop": "Restaurar recorte",
-  "cropFailed": "Não foi possível preparar o recorte. Tente outra imagem."
+  "cropFailed": "Não foi possível preparar o recorte. Tente outra imagem.",
+  "expandPhoto": "Ampliar foto de {name}",
+  "photoOf": "Foto de {name}",
+  "photoUnavailable": "Não foi possível abrir esta foto."
 }

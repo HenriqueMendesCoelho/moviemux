@@ -34,5 +34,6 @@
   "attachUncertain": "Não foi possível confirmar a adição. Confira a coleção antes de qualquer nova tentativa.",
   "checkCollection": "Conferir coleção",
   "notConfirmed": "A consulta não confirmou este filme. Nenhuma nova adição foi tentada.",
-  "checkFailed": "Não foi possível conferir a coleção. Tente conferir novamente."
+  "checkFailed": "Não foi possível conferir a coleção. Tente conferir novamente.",
+  "invalidRatingComment": "Use até 500 caracteres no comentário da avaliação."
 }

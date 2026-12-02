@@ -1,3 +1,4 @@
+import { normalizeRatingComment, ratingCommentProjection } from '../utils/ratingComment';
 import { ownRatingRecovery } from '../utils/ownRatingRecoveryContract';
 import api from '~/core/http';
 import { rankingIdPattern } from './RankingService';
@@ -10,7 +11,8 @@ export default async function writeOwnRating(
   roundId: string,
   intent: RatingIntent,
   score: number,
-): Promise<{ round_id: string; score: number }> {
+  comment?: string | null,
+): Promise<{ round_id: string; score: number; comment?: string | null }> {
   if (
     !rankingIdPattern.test(rankingId) ||
     !rankingIdPattern.test(roundId) ||
@@ -19,18 +21,20 @@ export default async function writeOwnRating(
   )
     throw new Error('Invalid rating command');
   const path = `/movies/collections/${rankingId}/rounds/${roundId}/rating/me`;
-  const result =
-    intent === 'create' ? await api.post(path, { score }) : await api.patch(path, { score });
+  const normalized = normalizeRatingComment(comment);
+  const body = { score, ...(comment !== undefined ? { comment: normalized } : {}) };
+  const result = intent === 'create' ? await api.post(path, body) : await api.patch(path, body);
   const value = result.data;
   if (
     result.status !== (intent === 'create' ? 201 : 200) ||
     !value ||
     value.round_id !== roundId ||
     !validOwnScore(value.score) ||
-    value.score !== score
+    value.score !== score ||
+    (comment !== undefined && normalizeRatingComment(value.comment) !== normalized)
   )
     throw new Error('Unconfirmed rating command');
-  return { round_id: roundId, score: value.score };
+  return { round_id: roundId, score: value.score, ...ratingCommentProjection(value.comment) };
 }
 
 export async function recoverRating(ranking: string, round: string, mode: 'remove' | 'restore') {

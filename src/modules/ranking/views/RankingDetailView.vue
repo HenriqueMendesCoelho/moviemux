@@ -9,6 +9,7 @@ import { useCollectionRealtime } from '../composables/useCollectionRealtime';
 import BaseContainerMain from '~/core/components/BaseContainerMain.vue';
 import BaseIcon from '~/core/components/BaseIcon.vue';
 import RecommendMediaButton from '~/modules/recommendations/components/RecommendMediaButton.vue';
+import { isRecommendationTmdbId } from '~/modules/recommendations/contract';
 import BaseContextMenu from '~/core/components/BaseContextMenu.vue';
 import BaseMovieWatchProviders from '~/core/components/BaseMovieWatchProviders.vue';
 import { showError, showSuccess } from '~/core/utils/NotificationUtils';
@@ -33,10 +34,13 @@ import catalogPickerService from '../services/RankingCatalogPickerService';
 import type { ImportReceipt } from '../services/RankingTmdbPickerService';
 import type { CollectionVisibility } from '../services/RankingVisibilityService';
 import RankingVisibilitySettings from '../components/RankingVisibilitySettings.vue';
+import CoverEditor from '~/core/media-cover/CoverEditor.vue';
+import { coverEnabled } from '~/core/media-cover/contract';
 import RankingNameSettings from '../components/RankingNameSettings.vue';
 import RankingLeaveButton from '../components/RankingLeaveButton.vue';
 import RankingArchiveButton from '../components/RankingArchiveButton.vue';
 import RankingIntegrationsSettings from '../components/RankingIntegrationsSettings.vue';
+import CollectionDiscordBackfillButton from '../components/CollectionDiscordBackfillButton.vue';
 import RankingRepeatedRoundsSettings from '../components/RankingRepeatedRoundsSettings.vue';
 import RankingNewRoundForm from '../components/RankingNewRoundForm.vue';
 import type { CreatedRound, RoundCreationIntent } from '../services/RankingRepeatedRoundService';
@@ -126,9 +130,9 @@ const loading = ref(false);
 const error = ref('');
 const selected = ref<RankingEntry | null>(null);
 const pane = ref<'catalog' | 'settings' | 'add'>(props.initialPane || 'catalog');
-const settingsTab = ref<'general' | 'members' | 'admission' | 'integrations' | 'recovery'>(
-  'general',
-);
+const settingsTab = ref<
+  'general' | 'members' | 'admission' | 'integrations' | 'recovery' | 'appearance'
+>('general');
 const filmHeading = ref<HTMLElement>();
 const catalogRegion = ref<HTMLElement>();
 
@@ -140,6 +144,7 @@ async function switchPane(next: typeof pane.value) {
   clearDetail();
   nameState.value = 'idle';
   pane.value = next;
+  if (next !== 'settings') coverInteraction.value = 'idle';
   if (next === 'catalog' && previous) {
     await nextTick();
     catalogRegion.value
@@ -153,6 +158,7 @@ async function switchSettings(next: typeof settingsTab.value) {
   if (!(await allowInterruption())) return;
   nameState.value = 'idle';
   settingsTab.value = next;
+  if (next !== 'appearance') coverInteraction.value = 'idle';
 }
 
 const rounds = ref<RankingRound[]>([]);
@@ -234,6 +240,8 @@ async function copyOpenLink() {
 }
 const canAdd = ref(false);
 const manageSettings = ref(false);
+const canEditCover = ref(false);
+const coverInteraction = ref<'idle' | 'draft' | 'pending'>('idle');
 const canLeave = ref(false);
 const leavePending = ref(false);
 const integrationPending = ref(false);
@@ -331,6 +339,7 @@ function hasRatingRequest() {
 function settle(allow: boolean) {
   decision?.(
     allow &&
+      coverInteraction.value !== 'pending' &&
       rosterState.value !== 'pending' &&
       recoveryState.value === 'idle' &&
       !integrationPending.value &&
@@ -419,7 +428,7 @@ watch(
   { flush: 'sync' },
 );
 function allowInterruption(entryOnly = false): boolean | Promise<boolean> {
-  if (leavePending.value) return false;
+  if (leavePending.value || coverInteraction.value === 'pending') return false;
   if (user.user.isLoged && (admissionState.value === 'pending' || issuerPending.value)) {
     guardBusy.value = 'admission';
     return false;
@@ -445,6 +454,7 @@ function allowInterruption(entryOnly = false): boolean | Promise<boolean> {
   const states = [
     repeatSettingsState.value,
     newRoundState.value,
+    entryOnly ? 'idle' : coverInteraction.value,
     nameState.value,
     admissionState.value,
     entryOnly && visibilityState.value !== 'pending' ? 'idle' : visibilityState.value,
@@ -628,8 +638,18 @@ async function load(more = false, replace = false) {
     if (started !== epoch || request.signal.aborted) return;
     rankingName.value = access.name;
     manageSettings.value = access.can_manage_settings === true;
+    canEditCover.value =
+      coverEnabled(config.public.coverImagesEnabled) &&
+      !access.archived &&
+      access.capabilities.includes('READ') &&
+      (manageSettings.value || access.capabilities.includes('EDIT_COVER'));
     canLeave.value = access.can_leave === true;
-    if (props.initialPane === 'settings' && !manageSettings.value) settingsTab.value = 'members';
+    if (
+      props.initialPane === 'settings' &&
+      !manageSettings.value &&
+      (!canEditCover.value || settingsTab.value !== 'appearance')
+    )
+      settingsTab.value = canEditCover.value ? 'appearance' : 'members';
     approvalAdmission.value = access.admission === 'APPROVAL';
     canRate.value = access.capabilities.includes('RATE_OWN');
     const share =
@@ -702,6 +722,8 @@ function reset() {
   resetOpenLink();
   canAdd.value = false;
   manageSettings.value = false;
+  canEditCover.value = false;
+  coverInteraction.value = 'idle';
   canLeave.value = false;
   pickerNotice.value = '';
   invitationUnavailable.value = false;
@@ -880,6 +902,8 @@ function invalidateScope() {
   resetOpenLink();
   canAdd.value = false;
   manageSettings.value = false;
+  canEditCover.value = false;
+  coverInteraction.value = 'idle';
   canLeave.value = false;
   rankingName.value = undefined;
   approvalAdmission.value = false;
@@ -1217,9 +1241,17 @@ async function refreshAggregate() {
         <nav class="mm-settings-tabs" :aria-label="t('rankingDetail.settings')">
           <button
             v-for="tab in !initialPane || manageSettings
-              ? (['general', 'members', 'admission', 'integrations', 'recovery'] as const)
+              ? ([
+                  'general',
+                  ...(canEditCover ? (['appearance'] as const) : []),
+                  'members',
+                  'admission',
+                  'integrations',
+                  'recovery',
+                ] as const)
               : ([
                   'members',
+                  ...(canEditCover ? (['appearance'] as const) : []),
                   ...(recoveryGrant.includes('REMOVE_') ? (['recovery'] as const) : []),
                 ] as const)"
             :key="tab"
@@ -1286,6 +1318,18 @@ async function refreshAggregate() {
             :allowed="canLeave"
             @pending="leavePending = $event"
             @scope-lost="lostRepeatOwner"
+          />
+        </section>
+        <section
+          v-if="pane === 'settings' && settingsTab === 'appearance' && canEditCover && !entryId"
+          id="collection-settings-appearance"
+          class="mm-settings-section"
+          :aria-label="t('rankingDetail.tab_appearance')"
+        >
+          <CoverEditor
+            kind="collection"
+            :resource-id="rankingId"
+            @interaction="coverInteraction = $event"
           />
         </section>
         <section
@@ -1566,7 +1610,16 @@ async function refreshAggregate() {
           >
             <BaseIcon name="chevron-left" />{{ t('rankingDetail.backToFilms') }}
           </button>
-          <CollectionFilmMetadata v-if="directDetail" :detail="directDetail" />
+          <CollectionFilmMetadata v-if="directDetail" :detail="directDetail">
+            <template v-if="user.user.isLoged && isRecommendationTmdbId(selected.tmdb_id)" #actions>
+              <RecommendMediaButton
+                media-type="MOVIE"
+                :tmdb-id="selected.tmdb_id"
+                :title="entryTitle(selected, locale, t('rankingDetail.untitled'))"
+                :poster="selected.url_image"
+              />
+            </template>
+          </CollectionFilmMetadata>
           <div v-else class="mm-film-heading">
             <div class="mm-film-poster">
               <RankingEntryCard :entry="selected" :selected="false" poster-only />
@@ -1576,15 +1629,18 @@ async function refreshAggregate() {
               <h2 ref="filmHeading" tabindex="-1">
                 {{ entryTitle(selected, locale, t('rankingDetail.untitled')) }}
               </h2>
+              <div
+                v-if="user.user.isLoged && isRecommendationTmdbId(selected.tmdb_id)"
+                class="mm-film-fallback-actions"
+              >
+                <RecommendMediaButton
+                  media-type="MOVIE"
+                  :tmdb-id="selected.tmdb_id"
+                  :title="entryTitle(selected, locale, t('rankingDetail.untitled'))"
+                  :poster="selected.url_image"
+                />
+              </div>
             </div>
-          </div>
-          <div v-if="selected.tmdb_id" class="tw:flex tw:justify-end">
-            <RecommendMediaButton
-              media-type="MOVIE"
-              :tmdb-id="selected.tmdb_id"
-              :title="entryTitle(selected, locale, t('rankingDetail.untitled'))"
-              :poster="selected.url_image"
-            />
           </div>
           <BaseMovieCastSection
             :tmdb-id="directDetail ? directDetail.film.tmdb_id : selected.tmdb_id"
@@ -1649,6 +1705,21 @@ async function refreshAggregate() {
                 {{ t('rankingEntryRecovery.remove') }}
               </button>
             </BaseContextMenu>
+            <CollectionDiscordBackfillButton
+              v-if="manageSettings && selected && user.user.isLoged"
+              :key="`${rankingId}:${entryId}:${user.user.generation}`"
+              :ranking-id="rankingId"
+              :entry-id="entryId"
+              :disabled="
+                refreshBusy ||
+                interactions.size > 0 ||
+                uncertain.size > 0 ||
+                descriptionState !== 'idle' ||
+                newRoundState !== 'idle' ||
+                recoveryState !== 'idle'
+              "
+              @pending="integrationPending = $event"
+            />
             <button
               type="button"
               class="mm-button"
@@ -2091,6 +2162,17 @@ async function refreshAggregate() {
 .mm-film-title h2 {
   margin: 8px 0 0;
   font-size: clamp(1.65rem, 4vw, 3rem);
+}
+.mm-film-fallback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.mm-film-fallback-actions :deep(.mm-recommend-media) {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: nowrap;
 }
 @media (max-width: 600px) {
   .mm-detail-catalog {

@@ -1,3 +1,4 @@
+import { ratingCommentProjection } from './ratingComment';
 import { avatarForVisibleName } from '../../profile/avatar/visibleProjection';
 import { badgeForVisibleName, type BadgeProjection } from '../../progression/utils/badgeProjection';
 const id = /^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$/;
@@ -9,6 +10,7 @@ export type Review = {
   deleted: boolean;
   own: boolean;
   score: number | null;
+  comment?: string | null;
   created_at: string;
   updated_at: string | null;
 };
@@ -62,6 +64,7 @@ export function reviewPage(v: unknown, round: string): ReviewPage {
       deleted: y.deleted,
       own: y.own,
       score: y.score,
+      ...ratingCommentProjection(y.comment),
       created_at: y.created_at,
       updated_at: y.updated_at,
     } as Review;
@@ -80,6 +83,7 @@ export type OwnStatus = {
   present: boolean;
   score: number | null;
   recoverableUntil?: string | null;
+  comment?: string | null;
 };
 export function ownStatus(value: unknown, round: string): OwnStatus {
   const v = obj(value);
@@ -87,7 +91,7 @@ export function ownStatus(value: unknown, round: string): OwnStatus {
     v.round_id === round &&
       typeof v.present === 'boolean' &&
       (v.score === null || Number.isSafeInteger(v.score)) &&
-      (v.present === true || v.score === null),
+      (v.present === true || (v.score === null && (v.comment === undefined || v.comment === null))),
   );
   const recovery = v.recoverable_until !== undefined ? v.recoverable_until : v.recoverableUntil;
   check(
@@ -101,6 +105,7 @@ export function ownStatus(value: unknown, round: string): OwnStatus {
     round_id: round,
     present: v.present,
     score: v.score as number | null,
+    ...ratingCommentProjection(v.comment),
     ...(recovery !== undefined ? { recoverableUntil: recovery as string | null } : {}),
   };
 }

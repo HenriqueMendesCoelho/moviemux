@@ -139,6 +139,7 @@ describe('migration contracts', () => {
         'movie-home',
         'movie-watchlist',
         'not-found',
+        'notifications',
         'profile',
         'progression',
         'ranking',

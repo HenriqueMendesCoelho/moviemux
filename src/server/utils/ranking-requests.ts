@@ -1,3 +1,4 @@
+import { normalizeRatingComment } from '../../modules/ranking/utils/ratingComment';
 import { collectionAdmissionOperation, collectionAdmissionBody } from './collection-admission';
 import { roundRevealOperation, invalidRoundReveal } from './round-reveal';
 import { createError } from 'nuxt/server';
@@ -116,15 +117,21 @@ export function rankingRequestBody(
   }
   if (rate) {
     if (
-      keys.length !== 1 ||
-      keys[0] !== 'score' ||
+      !keys.every((key) => key === 'score' || key === 'comment') ||
       typeof v.score !== 'number' ||
       !Number.isInteger(v.score) ||
       v.score < 0 ||
       v.score > 10
     )
       throw invalid();
-    return JSON.stringify({ score: v.score });
+    try {
+      return JSON.stringify({
+        score: v.score,
+        ...(Object.hasOwn(v, 'comment') ? { comment: normalizeRatingComment(v.comment) } : {}),
+      });
+    } catch {
+      throw invalid();
+    }
   }
   if (
     keys.length !== 3 ||

@@ -34,5 +34,6 @@
   "attachUncertain": "Could not confirm the addition. Check the collection before another attempt.",
   "checkCollection": "Check collection",
   "notConfirmed": "The lookup did not confirm this film. No additional mutation was attempted.",
-  "checkFailed": "Could not check the collection. Try checking again."
+  "checkFailed": "Could not check the collection. Try checking again.",
+  "invalidRatingComment": "Use up to 500 characters in your review comment."
 }

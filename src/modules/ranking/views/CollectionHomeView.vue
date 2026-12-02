@@ -26,6 +26,7 @@ import '~/core/ui/film-card-density.css';
 import BaseSelect from '~/core/components/BaseSelect.vue';
 import BaseMultiSelect from '~/core/components/BaseMultiSelect.vue';
 import '~/core/ui/filter-toolbar.css';
+import ResourceCoverImage from '~/core/media-cover/ResourceCoverImage.vue';
 import CollectionPosterCard from '../components/CollectionPosterCard.vue';
 import RankingEntryRecovery from '../components/RankingEntryRecovery.vue';
 import CollectionSwitcher from '../components/CollectionSwitcher.vue';
@@ -728,6 +729,12 @@ watch(locale, () => {
     <NuxtLink class="mm-contextual-back" to="/movies/collections"
       ><BaseIcon name="chevron-left" />{{ t('rankingDetail.back') }}</NuxtLink
     >
+    <ResourceCoverImage
+      v-if="authorized"
+      kind="collection"
+      :resource-id="rankingId"
+      class="mm-home-custom-cover"
+    />
     <header class="mm-collection-heading">
       <h1 tabindex="-1">
         <CollectionSwitcher
@@ -1012,6 +1019,11 @@ watch(locale, () => {
   </BaseContainerMain>
 </template>
 <style scoped>
+.mm-home-custom-cover:deep(img) {
+  max-width: 640px;
+  margin: 0 auto 16px;
+  border-radius: 14px;
+}
 .mm-collection-heading {
   display: flex;
   align-items: center;

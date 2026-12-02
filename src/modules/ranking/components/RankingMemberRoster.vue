@@ -61,7 +61,7 @@ const groups = [
   {
     label: 'management',
     capabilities: ROSTER_CAPABILITIES.filter((cap) =>
-      ['INVITE_MEMBER', 'MANAGE_MEMBERS'].includes(cap),
+      ['INVITE_MEMBER', 'MANAGE_MEMBERS', 'EDIT_COVER'].includes(cap),
     ),
   },
 ];

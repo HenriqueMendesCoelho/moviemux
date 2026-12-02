@@ -223,6 +223,7 @@ onBeforeUnmount(clear);
                   }}</small>
                 </div>
               </div>
+              <p v-if="rating.comment" class="mm-review-comment">{{ rating.comment }}</p>
             </td>
             <td>
               <span
@@ -268,6 +269,14 @@ onBeforeUnmount(clear);
   </section>
 </template>
 <style scoped>
+.mm-review-comment {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 60ch;
+  font-size: 0.9rem;
+  color: var(--mm-text);
+}
 .mm-reviews {
   padding: 24px;
   border: 1px solid var(--mm-border);

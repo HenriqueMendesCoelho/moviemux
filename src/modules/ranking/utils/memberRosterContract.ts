@@ -10,6 +10,7 @@ export const ROSTER_CAPABILITIES = [
   'REVEAL_ENTRY',
   'INVITE_MEMBER',
   'MANAGE_MEMBERS',
+  'EDIT_COVER',
 ] as const;
 export type RankingCapability = (typeof ROSTER_CAPABILITIES)[number];
 export interface OwnerRosterMember {

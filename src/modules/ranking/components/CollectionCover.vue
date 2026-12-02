@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref, watch } from 'vue';
+import ResourceCoverImage from '~/core/media-cover/ResourceCoverImage.vue';
 import CollectionLibraryService from '../services/CollectionLibraryService';
 import { collectionPoster } from '../utils/collectionPoster';
 
 const props = defineProps<{ collectionId: string; generation: string; coverImages?: string[] }>();
 const root = ref<HTMLElement>();
 const images = ref<string[]>([]);
+const customReady = ref(false);
 const base = String(useRuntimeConfig().public.tmdbImageBase || '');
 let observer: IntersectionObserver | undefined;
 let controller: AbortController | undefined;
@@ -63,7 +65,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="collection-cover" aria-hidden="true">
+  <div
+    ref="root"
+    class="collection-cover"
+    :class="{ 'custom-ready': customReady }"
+    aria-hidden="true"
+  >
     <div class="cover-icon">
       <svg viewBox="0 0 100 80" fill="none">
         <rect
@@ -110,6 +117,13 @@ onBeforeUnmount(() => {
         @error="images = images.filter((image) => image !== url)"
       />
     </div>
+    <ResourceCoverImage
+      class="custom-collection-cover"
+      kind="collection"
+      :resource-id="collectionId"
+      lazy
+      @ready="customReady = $event"
+    />
   </div>
 </template>
 
@@ -127,6 +141,17 @@ onBeforeUnmount(() => {
     radial-gradient(ellipse at 50% 80%, #00f6ff18, transparent 80%),
     linear-gradient(145deg, var(--mm-raised), var(--mm-bg));
   border-bottom: 1px solid var(--mm-border);
+}
+.collection-cover.custom-ready {
+  flex-basis: auto;
+  height: auto;
+  aspect-ratio: 16/9;
+}
+.custom-collection-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
 }
 .cover-icon {
   position: absolute;

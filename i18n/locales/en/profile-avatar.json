@@ -35,5 +35,8 @@
   "up": "Move crop up",
   "down": "Move crop down",
   "resetCrop": "Reset crop",
-  "cropFailed": "Could not prepare the crop. Try another image."
+  "cropFailed": "Could not prepare the crop. Try another image.",
+  "expandPhoto": "Enlarge photo of {name}",
+  "photoOf": "Photo of {name}",
+  "photoUnavailable": "This photo could not be opened."
 }

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import RatingCommentField from './RatingCommentField.vue';
+import { normalizeRatingComment } from '../utils/ratingComment';
 import BaseModal from '~/core/components/BaseModal.vue';
 import SelfIdentityBadges from '~/modules/progression/components/SelfIdentityBadges.vue';
 import reviewService from '../services/CollectionRoundReviewsService';
@@ -32,6 +34,7 @@ const inputId = useId(),
 const own = ref<OwnRating | null>(null);
 const mode = ref<RatingIntent | null>(null);
 const draft = ref('');
+const commentDraft = ref('');
 const identity = ref<InstanceType<typeof SelfIdentityBadges>>();
 const pending = ref(false);
 const archived = ref(false);
@@ -56,7 +59,11 @@ async function changeRecovery(mode: 'remove' | 'restore') {
       own.value = null;
       feedback.value = 'removed';
     } else if (mode === 'restore' && 'score' in result) {
-      own.value = { round_id: props.roundId, score: result.score ?? null };
+      own.value = {
+        round_id: props.roundId,
+        score: result.score ?? null,
+        comment: result.comment ?? null,
+      };
       recoverableUntil.value = null;
       feedback.value = 'restored';
     } else throw new Error('Unconfirmed recovery');
@@ -103,6 +110,7 @@ function reset() {
   recoveryConfirm.value = false;
   mode.value = null;
   draft.value = '';
+  commentDraft.value = '';
   archived.value = false;
   feedback.value = '';
 }
@@ -136,7 +144,9 @@ async function read() {
         controller.signal,
       );
       if (started !== epoch) return;
-      own.value = value.present ? { round_id: props.roundId, score: value.score } : null;
+      own.value = value.present
+        ? { round_id: props.roundId, score: value.score, comment: value.comment ?? null }
+        : null;
       statusKnown.value = true;
       recoverableUntil.value = value.recoverableUntil ?? null;
     } else {
@@ -169,6 +179,7 @@ async function edit(intent: RatingIntent, event: MouseEvent) {
   feedback.value = '';
   draft.value =
     intent === 'edit' && validOwnScore(own.value?.score) ? String(own.value?.score) : '';
+  commentDraft.value = intent === 'edit' ? (own.value?.comment ?? '') : '';
   await nextTick();
   field.value?.focus();
 }
@@ -177,6 +188,7 @@ async function dismiss() {
   mode.value = null;
   feedback.value = '';
   draft.value = '';
+  commentDraft.value = '';
   await nextTick();
   (action?.isConnected ? action : readButton.value)?.focus();
 }
@@ -187,19 +199,33 @@ async function save() {
     field.value?.focus();
     return;
   }
+  let comment: string | null;
+  try {
+    comment = normalizeRatingComment(commentDraft.value);
+  } catch {
+    feedback.value = 'invalidComment';
+    return;
+  }
   const started = epoch,
     intent = mode.value;
   pending.value = true;
   feedback.value = '';
   emit('reconciliation', true);
   try {
-    const value = await writeOwnRating(props.rankingId, props.roundId, intent, Number(draft.value));
+    const value = await writeOwnRating(
+      props.rankingId,
+      props.roundId,
+      intent,
+      Number(draft.value),
+      comment,
+    );
     if (started !== epoch) return;
     own.value = value;
     recoverableUntil.value = null;
     statusKnown.value = true;
     mode.value = null;
     draft.value = '';
+    commentDraft.value = '';
     emit('reconciliation', false);
     emit('confirmed');
     void identity.value?.refresh?.();
@@ -244,6 +270,7 @@ async function save() {
       {{ t('rankingDetail.ownScore') }}:
       {{ own.score === null ? t('rankingDetail.noNumericScore') : own.score }}
     </p>
+    <p v-if="own?.comment" class="mm-own-comment">{{ own.comment }}</p>
     <div class="mm-own-actions">
       <button
         v-if="!autoStatus || reconcile || !statusKnown"
@@ -361,6 +388,7 @@ async function save() {
           :aria-invalid="feedback === 'invalid'"
           :aria-describedby="feedback === 'invalid' ? messageId : undefined"
         />
+        <RatingCommentField v-model="commentDraft" :disabled="pending" />
         <div class="mm-own-actions">
           <button type="submit" class="mm-button mm-button-primary" :disabled="pending">
             {{ t(mode === 'create' ? 'rankingOwnRating.create' : 'rankingOwnRating.save') }}
@@ -382,6 +410,12 @@ async function save() {
   </div>
 </template>
 <style scoped>
+.mm-own-comment {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--mm-text);
+  margin: 8px 0 12px;
+}
 .mm-own-identity {
   font-weight: 650;
 }
