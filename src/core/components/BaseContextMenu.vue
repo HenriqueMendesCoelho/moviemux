@@ -334,6 +334,13 @@ defineExpose({ openAt, dismiss });
   opacity: 0.45;
   cursor: not-allowed;
 }
+.mm-context-items :deep(button.mm-context-danger) {
+  color: light-dark(#8a3545, #e7a6b0);
+}
+.mm-context-items :deep(button.mm-context-danger:hover:not(:disabled)),
+.mm-context-items :deep(button.mm-context-danger[role='menuitem']:focus) {
+  background: rgb(204 69 91 / 12%);
+}
 .mm-context-items :deep(.mm-delete-list) {
   color: var(--mm-danger-text);
   border-top: 1px solid var(--mm-border);

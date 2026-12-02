@@ -3,6 +3,7 @@
   "film": "Filme selecionado",
   "choose": "Escolha uma coleção",
   "search": "Buscar coleção",
+  "scrollCollections": "Role a lista para ver mais coleções.",
   "empty": "Nenhuma coleção disponível para adicionar este filme.",
   "optionalScore": "Minha nota (opcional)",
   "scoreHint": "A nota é individual. Não revela as notas da rodada.",

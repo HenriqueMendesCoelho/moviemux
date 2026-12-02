@@ -233,3 +233,24 @@ test('scoped add refresh retains applied title, sort and loaded pages without fa
   expect(changes.latest(id)).toBeUndefined();
   w.unmount();
 });
+
+test('collection card removal menu has aligned semantic trash affordance only when permitted', async () => {
+  const global = {
+    plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })],
+    stubs: {
+      BaseContextMenu: { template: '<div><slot /></div>' },
+      BaseCardImage: true,
+      NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+    },
+  };
+  const w = mount(Card, { props: { film, rankingId: id, canRemove: true }, global });
+  const action = w.get('button.mm-context-danger');
+  expect(action.get('svg').attributes('aria-hidden')).toBe('true');
+  expect(action.get('svg path').attributes('d')).toContain('M4 7h16');
+  expect(action.text()).toContain('Remove film');
+  await action.trigger('click');
+  expect(w.emitted('remove')).toEqual([[film]]);
+  await w.setProps({ canRemove: false });
+  expect(w.find('button.mm-context-danger').exists()).toBe(false);
+  w.unmount();
+});

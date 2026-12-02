@@ -16,24 +16,54 @@ def block(route):
     else:route.abort()
 def hydrate(page):
     page.wait_for_function("""() => {const app=document.querySelector('#__nuxt')?.__vue_app__;return Boolean(app)&&app.config.globalProperties?.$nuxt?.isHydrating!==true}""")
-def modal(page):
+def modal(page,expected=3):
     d=page.locator('dialog[open].mm-quick-collection-add');expect(d).to_be_visible()
-    expect(d.locator('.mm-quick-destination')).to_have_count(3)
+    expect(d.locator('.mm-quick-destination')).to_have_count(expected)
     expect(d.get_by_text('QA Arquivada',exact=True)).to_have_count(0);expect(d.get_by_text('QA Somente leitura',exact=True)).to_have_count(0)
     expect(d.locator('.mm-quick-poster img')).to_be_visible()
     return d
+def geometry(d):
+    return d.evaluate("""el=>{
+      const list=el.querySelector('.mm-quick-destinations'), body=el.querySelector('.mm-quick-body'),
+            selected=list?.querySelector('.mm-quick-destination.selected'), header=el.querySelector('.mm-modal-header'),
+            footer=el.querySelector('.mm-quick-form-actions');
+      const rect=n=>n?.getBoundingClientRect();
+      const inside=(r,c)=>!!r&&!!c&&r.top>=c.top-1&&r.bottom<=c.bottom+1&&r.left>=c.left-1&&r.right<=c.right+1;
+      const clip=n=>{const r=rect(n);return {top:r.top+n.clientTop,bottom:r.top+n.clientTop+n.clientHeight,left:r.left+n.clientLeft,right:r.left+n.clientLeft+n.clientWidth}};
+      return {header:inside(rect(header),rect(el)),footer:!footer||inside(rect(footer),rect(el)),
+        bodyNoOverflow:body.scrollWidth<=body.clientWidth+2,
+        listNoHorizontal:!list||list.scrollWidth<=list.clientWidth+2,
+        listScroll:list?.scrollTop??0,listOverflow:!!list&&list.scrollHeight>list.clientHeight+1,
+        allRowsVisible:!!list&&Array.from(list.querySelectorAll('.mm-quick-destination')).every(row=>inside(rect(row),clip(list))),
+        selectedInList:!!selected&&inside(rect(selected),clip(list)),
+        selectedInBody:!!selected&&inside(rect(selected),clip(body)),
+        selectedFocused:!!selected?.contains(document.activeElement),
+        selectedText:selected?.innerText??''};
+    }""")
+def assert_selection(d,short=False):
+    expect(d.locator('.mm-quick-destination.selected')).to_have_count(1)
+    for _ in range(40):
+        g=geometry(d)
+        if g['selectedInList'] and g['selectedInBody']:break
+        time.sleep(.05)
+    assert g['selectedInList'] and g['selectedInBody'],g
+    assert g['header'] and g['footer'] and g['bodyNoOverflow'] and g['listNoHorizontal'],g
+    if short:assert g['allRowsVisible'] and not g['listOverflow'],g
+    return g
 def choose(d,title):
     d.locator('.mm-quick-destination').filter(has_text=title).locator('input').check()
-def open_card(page,selector,labels):
+    assert_selection(d,short=d.locator('.mm-quick-destination').count()<=3)
+def open_card(page,selector,labels,expected=3):
     card=page.locator(selector).first;expect(card).to_be_visible()
     card.locator('.mm-context-trigger').click()
     action=page.locator('[role=menu]').get_by_role('menuitem',name=labels['title'],exact=True)
     expect(action).to_be_visible();action.click()
-    return modal(page)
+    return modal(page,expected)
 def shot(page,d,prefix,name,width,height):
     rect=d.bounding_box();assert rect and rect['x']>=0 and rect['y']>=0 and rect['x']+rect['width']<=width+1 and rect['y']+rect['height']<=height+1,rect
     assert d.evaluate('el=>el.scrollWidth<=el.clientWidth+2')
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+2')
+    g=geometry(d);assert g['header'] and g['footer'] and g['bodyNoOverflow'] and g['listNoHorizontal'],g
     for btn in d.locator('.mm-quick-actions .mm-button,.mm-quick-scores button').all():
         size=btn.evaluate("e=>({text:e.innerText,height:e.getBoundingClientRect().height,scroll:e.scrollWidth,client:e.clientWidth})")
         assert size['height']>=43 and size['scroll']<=size['client']+2,size
@@ -56,6 +86,8 @@ def shot(page,d,prefix,name,width,height):
     # Real glass, no fake opaque surface.
     assert d.evaluate("e=>getComputedStyle(e).backdropFilter.includes('blur')")
     d.screenshot(path=OUT/f'{prefix}-{name}.png',animations='disabled')
+    if name in ('discover-add-only','long-list-selection'):
+        page.screenshot(path=OUT/f'{prefix}-{name}-viewport.png',animations='disabled')
     if actions.count():
         actions.scroll_into_view_if_needed()
         d.screenshot(path=OUT/f'{prefix}-{name}-actions.png',animations='disabled')
@@ -66,7 +98,7 @@ try:
         except Exception:time.sleep(.2)
     else:raise RuntimeError('Synthetic app unavailable')
     with sync_playwright() as pw:
-        browser=pw.chromium.launch()
+        browser=pw.chromium.launch(executable_path=os.environ.get('QA_CHROMIUM_EXECUTABLE') or None)
         for locale in ('pt-BR','en'):
             labels=json.loads((ROOT/'i18n'/'locales'/locale/'quick-collection-add.json').read_text())
             for theme in ('dark','light'):
@@ -81,6 +113,17 @@ try:
                     try:
                         page.goto(ORIGIN+'/movie/watchlist/list-1',wait_until='domcontentloaded');hydrate(page)
                         cards=page.locator('.mm-poster-card');expect(cards).to_have_count(4)
+                        assert ctx.request.post(API+'/qa/quick-collection/extra',data={'enabled':True}).status==204
+                        d=open_card(page,'.mm-poster-card',labels,expected=9)
+                        radios=d.locator('.mm-quick-destination input');radios.first.focus();page.keyboard.press('Space')
+                        for _ in range(8):page.keyboard.press('ArrowDown')
+                        expect(radios.last).to_be_checked()
+                        g=assert_selection(d);assert g['listOverflow'] and g['listScroll']>0 and g['selectedFocused'],g
+                        expect(d.locator('.mm-quick-scroll-hint')).to_have_text(labels['scrollCollections'])
+                        shot(page,d,pre,'long-list-selection',width,height)
+                        d.get_by_role('button',name=labels['cancel'],exact=True).click();expect(d).to_have_count(0)
+                        assert ctx.request.post(API+'/qa/quick-collection/extra',data={'enabled':False}).status==204
+                        m=metrics(ctx);assert m['attaches']==0 and m['ratings']==0,m
                         d=open_card(page,'.mm-poster-card',labels)
                         choose(d,'QA Sem avaliar');d.get_by_role('button',name=labels['cancel'],exact=True).click();expect(d).to_have_count(0)
                         m=metrics(ctx);assert m['attaches']==0 and m['ratings']==0,m
@@ -130,13 +173,14 @@ try:
                         page.goto(ORIGIN+'/movie/discover',wait_until='domcontentloaded');hydrate(page)
                         d=open_card(page,'.mm-discover-card:has(a[href="/movie/discover?movie=102"])',labels)
                         choose(d,'QA Sem avaliar');expect(d.locator('.mm-quick-scores')).to_have_count(0)
+                        g=assert_selection(d,short=True);expect(d.locator('.mm-quick-scroll-hint')).to_have_count(0)
                         shot(page,d,pre,'discover-add-only',width,height)
                         d.locator('button[type=submit]').click()
                         expect(d.get_by_text(labels['added'],exact=True)).to_be_visible()
                         m=metrics(ctx);assert m['attaches']==3 and m['ratings']==3 and m['entries'][2]['score'] is None and m['reveals']==0 and m['watchlistWrites']==0,m
                         d.get_by_role('button',name=labels['done'],exact=True).click();expect(d).to_have_count(0)
                         assert not errors,errors
-                        results.append({'locale':locale,'theme':theme,'width':width,'zero':True,'duplicate':True,'partial':True,'ratingOnlyRetry':True,'addOnlyPermission':True,'readOnlyExcluded':True,'semanticActions':True,'cancelWithoutWrite':True,'noRevealOrWatchlistWrite':True,'passed':True})
+                        results.append({'locale':locale,'theme':theme,'width':width,'zero':True,'duplicate':True,'partial':True,'ratingOnlyRetry':True,'addOnlyPermission':True,'readOnlyExcluded':True,'semanticActions':True,'shortListRowsFullyVisible':True,'longListSelectionVisible':True,'stickyHeaderFooter':True,'cancelWithoutWrite':True,'noRevealOrWatchlistWrite':True,'passed':True})
                     except Exception as e:
                         page.screenshot(path=OUT/f'{pre}-failure.png');(OUT/f'{pre}-failure-aria.txt').write_text(page.locator('body').aria_snapshot());results.append({'locale':locale,'theme':theme,'width':width,'passed':False,'error':str(e)});raise
                     finally:ctx.close()

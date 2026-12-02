@@ -330,7 +330,8 @@ let quickAttaches = 0,
   quickRatings = 0,
   quickReveals = 0,
   quickWatchlistWrites = 0,
-  quickFailedRating = false;
+  quickFailedRating = false,
+  quickExtraCollections = false;
 if (quickAddFixture && lists[0]?.movies_wishlists[0])
   lists[0].movies_wishlists[0].url_image = '/film0.png';
 const quickRows = [
@@ -359,6 +360,17 @@ const quickRows = [
     archived: false,
   },
 ];
+const quickExtraRows = Array.from({ length: 6 }, (_, index) => ({
+  ...qaCollections[0]!,
+  ranking_id: qaId(99110 + index),
+  name:
+    index === 5
+      ? 'ZZ QA Coleção extra 06 com nome comprido para quebrar a linha e manter toda a linha visível'
+      : `ZZ QA Coleção extra 0${index + 1}`,
+  capabilities: ['READ', 'ADD_ENTRY'],
+  owned: false,
+  archived: false,
+}));
 // Detail-only fixtures for independent permission combinations; directory stays unchanged.
 const membershipFixtures = process.env.QA_MEMBERSHIP_ONLY === 'true';
 const initialShare = 'A'.repeat(43);
@@ -679,6 +691,11 @@ const server = createServer(async (req, res) => {
       quickEntry.clear();
       quickAttaches = quickRatings = quickReveals = quickWatchlistWrites = 0;
       quickFailedRating = false;
+      quickExtraCollections = false;
+      return send(204);
+    }
+    if (path === '/qa/quick-collection/extra' && req.method === 'POST') {
+      quickExtraCollections = body.enabled === true;
       return send(204);
     }
     if (path === '/qa/quick-collection/metrics' && req.method === 'GET') {
@@ -697,9 +714,10 @@ const server = createServer(async (req, res) => {
       quickWatchlistWrites++;
     const logical = path.replace(/^\/movies\/collections/, '/rankings');
     const parts = logical.split('/').filter(Boolean);
+    const activeQuickRows = quickExtraCollections ? [...quickRows, ...quickExtraRows] : quickRows;
     if (logical === '/rankings' && req.method === 'GET')
-      return send(200, { items: quickRows, next_cursor: null });
-    const rank = quickRows.find((row) => row.ranking_id === parts[1]);
+      return send(200, { items: activeQuickRows, next_cursor: null });
+    const rank = activeQuickRows.find((row) => row.ranking_id === parts[1]);
     if (parts[0] === 'rankings' && rank) {
       if (parts.length === 2 && req.method === 'GET') return send(200, rank);
       if (parts[2] === 'entries' && parts[3] === 'catalog' && parts[4] === 'search') {

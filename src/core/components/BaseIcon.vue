@@ -5,6 +5,7 @@ const paths = {
   theme: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z',
   download: 'M12 3v12 M7 10l5 5 5-5 M4 17v4h16v-4',
   close: 'M6 6l12 12 M6 18 18 6',
+  trash: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 10v7 M14 10v7',
   refresh: 'M20 7v5h-5 M4 17v-5h5 M6 7a7 7 0 0 1 12-2l2 2 M4 17l2 2a7 7 0 0 0 12-2',
   'chevron-up': 'M6 15l6-6 6 6',
   'chevron-down': 'M6 9l6 6 6-6',

@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright, expect
 ROOT=Path(__file__).resolve().parents[2];OUT=ROOT/'qa-artifacts'/'collection-card-removal';OUT.mkdir(parents=True,exist_ok=True)
 ORIGIN='http://127.0.0.1:3300';API='http://127.0.0.1:3301'
 HOME='/movies/collections/11111111-1111-4111-8111-111111111111'
-env={**os.environ,'HOST':'127.0.0.1','PORT':'3300','QA_API_PORT':'3301','QA_MOVIE_COUNT':'35','QA_LONG_TITLES':'true','QA_COLLECTION_ADD_DIALOG':'true','QA_COLLECTION_ADD_REFRESH':'true','NUXT_API_UPSTREAM':API,'NUXT_SOCKET_UPSTREAM':'','NUXT_TRUSTED_ORIGINS':ORIGIN,'NUXT_PUBLIC_TURNSTILE_ENABLED':'false','NUXT_PUBLIC_TMDB_IMAGE_BASE':API+'/t/p','NUXT_PUBLIC_RANKING_TMDB_PICKER_ENABLED':'true','NUXT_APP_SECRET':secrets.token_urlsafe(48),'NUXT_SESSION_COOKIE_SECURE':'false','NODE_ENV':'production'}
+env={**os.environ,'HOST':'127.0.0.1','PORT':'3300','QA_API_PORT':'3301','QA_MOVIE_COUNT':'35','QA_LONG_TITLES':'true','QA_PROGRESSION_LEVEL':'1','QA_COLLECTION_ADD_DIALOG':'true','QA_COLLECTION_ADD_REFRESH':'true','NUXT_API_UPSTREAM':API,'NUXT_SOCKET_UPSTREAM':'','NUXT_TRUSTED_ORIGINS':ORIGIN,'NUXT_PUBLIC_TURNSTILE_ENABLED':'false','NUXT_PUBLIC_TMDB_IMAGE_BASE':API+'/t/p','NUXT_PUBLIC_RANKING_TMDB_PICKER_ENABLED':'true','NUXT_APP_SECRET':secrets.token_urlsafe(48),'NUXT_SESSION_COOKIE_SECURE':'false','NODE_ENV':'production'}
 logs=[open(OUT/f'{name}.log','w') for name in ('api','app')]
 processes=[subprocess.Popen(['node',file],cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT) for file,log in zip(('scripts/qa/collections-mock-api.ts','.output/server/index.mjs'),logs)]
 results=[]
@@ -20,6 +20,15 @@ def block(route):
 def hydrate(page):page.wait_for_function("() => {const app=document.querySelector('#__nuxt')?.__vue_app__;return Boolean(app)&&app.config.globalProperties?.$nuxt?.isHydrating!==true}")
 def go(page,path):
     r=page.goto(ORIGIN+path,wait_until='domcontentloaded');assert r and r.ok;hydrate(page)
+def assert_removal_style(panel,theme,width,label,phase):
+    remove=panel.locator('button.mm-context-danger');expect(remove).to_be_visible()
+    g=panel.evaluate("""el=>{const item=el.querySelector('button.mm-context-danger'),icons=Array.from(el.querySelectorAll('.mm-context-items button svg,.mm-context-items a svg')),r=item.getBoundingClientRect(),icon=item.querySelector('svg'),ir=icon?.getBoundingClientRect();return {color:getComputedStyle(item).color,iconColor:icon&&getComputedStyle(icon).stroke,iconWidth:ir?.width,iconHeight:ir?.height,aligned:!!ir&&icons.length===3&&icons.every(x=>Math.abs(x.getBoundingClientRect().left-ir.left)<1),centered:!!ir&&Math.abs((r.top+r.bottom)/2-(ir.top+ir.bottom)/2)<1,touch:r.height,glass:getComputedStyle(el).backdropFilter}}""")
+    expected='rgb(138, 53, 69)' if theme=='light' else 'rgb(231, 166, 176)'
+    assert g['color']==expected and g['iconColor']==expected and g['iconWidth']==20 and g['iconHeight']==20 and g['aligned'] and g['centered'] and g['touch']>=43 and 'blur' in g['glass'],g
+    if width>=761:
+        remove.hover()
+        assert remove.evaluate("e=>getComputedStyle(e).backgroundColor")=='rgba(204, 69, 91, 0.12)'
+    panel.screenshot(path=OUT/f'{label}-{phase}-menu-detail.png',animations='disabled')
 def menu(page, selector):
     trigger=page.locator(selector).first.locator('.mm-context-trigger')
     expect(trigger).to_be_visible();trigger.click()
@@ -34,9 +43,9 @@ try:
         except Exception:time.sleep(.2)
     else:raise RuntimeError('Synthetic app unavailable')
     with sync_playwright() as pw:
-        browser=pw.chromium.launch()
+        browser=pw.chromium.launch(executable_path=os.environ.get('QA_CHROMIUM_EXECUTABLE') or None)
         for theme in ('dark','light'):
-            for width,height in ((320,720),(390,844),(1440,900)):
+            for width,height in ((320,720),(390,844),(430,932),(1440,900)):
                 for mode,allowed in CAPABILITY.items():
                     label=f'{theme}-{width}-{mode}'
                     context=browser.new_context(viewport={'width':width,'height':height},color_scheme=theme,service_workers='block',reduced_motion='reduce',has_touch=width<761,is_mobile=width<761)
@@ -85,6 +94,7 @@ try:
                             expect(remove).to_have_count(0);assert not previews and not writes
                         else:
                             expect(remove).to_be_visible()
+                            assert_removal_style(panel,theme,width,label,'grid')
                             page.screenshot(path=OUT/f'{label}-grid-menu.png',animations='disabled')
                             remove.click()
                             if mode=='own':
@@ -108,6 +118,7 @@ try:
                                 expect(page.get_by_text('Filme removido.',exact=False)).to_be_visible()
                                 trigger,panel=menu(page,'.mm-recent-strip .mm-poster-card')
                                 expect(panel.get_by_text('Remover filme',exact=True)).to_be_visible()
+                                assert_removal_style(panel,theme,width,label,'recent')
                                 page.screenshot(path=OUT/f'{label}-recent-menu.png',animations='disabled')
                                 recent_href=page.locator('.mm-recent-strip .mm-poster-card').first.locator('a').first.get_attribute('href')
                                 recent_entry=recent_href.rsplit('/',1)[-1]
@@ -116,7 +127,7 @@ try:
                                 expect(page.locator('.mm-poster-card a[href="'+recent_href+'"]')).to_have_count(0)
                                 assert writes==[entry,recent_entry],writes
                         assert not errors,errors
-                        results.append({'theme':theme,'width':width,'mode':mode,'previews':len(previews),'writes':len(writes),'passed':True})
+                        results.append({'theme':theme,'width':width,'mode':mode,'previews':len(previews),'writes':len(writes),'semanticIcon':mode in ('owner','own'),'passed':True})
                     except Exception as error:
                         page.screenshot(path=OUT/f'{label}-failure.png');results.append({'label':label,'error':str(error),'passed':False});raise
                     finally:

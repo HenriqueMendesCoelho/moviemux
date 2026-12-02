@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRuntimeConfig } from '#imports';
 import { useUserStore } from '~/core/stores/UserStore';
@@ -38,8 +38,14 @@ const poster = computed(() =>
 );
 const searchId = useId(),
   noteId = useId(),
-  groupId = useId();
+  groupId = useId(),
+  formId = useId(),
+  hintId = useId();
 const choices = ref<RankingSummary[]>([]);
+const dialogBody = ref<HTMLDivElement>();
+const destinationList = ref<HTMLDivElement>();
+const listOverflow = ref(false);
+let listObserver: ResizeObserver | undefined;
 const query = ref(''),
   selected = ref(''),
   note = ref('');
@@ -77,6 +83,7 @@ function reset() {
   request?.abort();
   request = undefined;
   choices.value = [];
+  listOverflow.value = false;
   query.value = selected.value = note.value = issue.value = attachedTo.value = '';
   score.value = selectedRating.value = null;
   receipt.value = undefined;
@@ -116,11 +123,55 @@ watch(query, () => {
   if (selected.value && !filteredChoices.value.some((row) => row.ranking_id === selected.value))
     selected.value = '';
 });
+function measureList() {
+  const list = destinationList.value;
+  listOverflow.value = !!list && list.scrollHeight > list.clientHeight + 1;
+}
+function revealWithin(container: HTMLElement, row: HTMLElement) {
+  const viewport = container.getBoundingClientRect();
+  const bounds = row.getBoundingClientRect();
+  const top = viewport.top + container.clientTop + 2;
+  const bottom = viewport.top + container.clientTop + container.clientHeight - 2;
+  if (bounds.top < top) container.scrollTop += bounds.top - top;
+  else if (bounds.bottom > bottom) container.scrollTop += bounds.bottom - bottom;
+}
+function revealSelection() {
+  const list = destinationList.value;
+  const row = list?.querySelector<HTMLElement>('.mm-quick-destination.selected');
+  if (!list || !row) return;
+  revealWithin(list, row);
+  if (dialogBody.value) revealWithin(dialogBody.value, row);
+}
+watch(
+  destinationList,
+  (list) => {
+    listObserver?.disconnect();
+    listObserver = undefined;
+    if (list && typeof ResizeObserver !== 'undefined') {
+      listObserver = new ResizeObserver(measureList);
+      listObserver.observe(list);
+    }
+    measureList();
+  },
+  { flush: 'post' },
+);
+watch(
+  filteredChoices,
+  () => {
+    measureList();
+    revealSelection();
+  },
+  { flush: 'post' },
+);
 watch(selected, () => {
   score.value = null;
   issue.value = '';
+  void nextTick(revealSelection);
 });
-onBeforeUnmount(reset);
+onBeforeUnmount(() => {
+  listObserver?.disconnect();
+  reset();
+});
 function close() {
   if (busy.value) return;
   emit('update:modelValue', false);
@@ -251,184 +302,212 @@ async function reconcileRating(retry = false) {
     @hide="emit('hide')"
   >
     <template v-if="shown">
-      <header class="mm-quick-film">
-        <div class="mm-quick-poster">
-          <img v-if="poster" :src="poster" alt="" width="68" height="102" /><BaseIcon
-            v-else
-            name="grid"
-          />
-        </div>
-        <div>
-          <p class="mm-eyebrow">{{ t('quickCollectionAdd.film') }}</p>
-          <h3>{{ film.title }}</h3>
-          <small v-if="film.year" class="mm-muted">{{ film.year }}</small>
-        </div>
-      </header>
-      <section v-if="receipt" class="mm-quick-result" role="status">
-        <strong class="mm-quick-confirmed"
-          ><BaseIcon name="check" />{{
-            t(
-              receipt.disposition === 'new'
-                ? 'quickCollectionAdd.added'
-                : 'quickCollectionAdd.present',
-            )
-          }}</strong
-        >
-        <p v-if="receipt.disposition !== 'new' && selectedRating !== null">
-          {{ t('quickCollectionAdd.existingRating') }}
-        </p>
-        <p v-if="ratingState === 'pending'">{{ t('quickCollectionAdd.savingRating') }}</p>
-        <p v-else-if="ratingState === 'confirmed'">
-          {{ t('quickCollectionAdd.scoreSaved', { score: selectedRating }) }}
-        </p>
-        <p v-else-if="ratingState === 'failed'" role="alert">
-          {{ t('quickCollectionAdd.ratingFailed') }}
-        </p>
-        <p v-else-if="ratingState === 'occupied'">{{ t('quickCollectionAdd.ratingOccupied') }}</p>
-        <p v-else-if="ratingState === 'retry'">{{ t('quickCollectionAdd.ratingAbsent') }}</p>
-        <div class="mm-quick-actions">
-          <button
-            v-if="ratingState === 'failed'"
-            type="button"
-            class="mm-button"
-            :disabled="busy"
-            @click="reconcileRating()"
-          >
-            {{ t('quickCollectionAdd.checkRating') }}
-          </button>
-          <button
-            v-if="ratingState === 'retry'"
-            type="button"
-            class="mm-button mm-button-primary"
-            :disabled="busy"
-            @click="reconcileRating(true)"
-          >
-            {{ t('quickCollectionAdd.retryRating') }}
-          </button>
-          <NuxtLink
-            v-if="resultLink && !busy"
-            :to="resultLink"
-            class="mm-button mm-button-primary"
-            @click="close"
-            >{{ t('quickCollectionAdd.viewFilm') }}</NuxtLink
-          >
-          <button type="button" class="mm-button" :disabled="busy" @click="close">
-            {{ t('quickCollectionAdd.done') }}
-          </button>
-        </div>
-      </section>
-      <section v-else-if="uncertain" class="mm-quick-result" role="alert">
-        <p>{{ t('quickCollectionAdd.' + issue) }}</p>
-        <button class="mm-button" type="button" :disabled="busy" @click="reconcileAttach">
-          {{ t('quickCollectionAdd.checkCollection') }}
-        </button>
-      </section>
-      <form v-else class="mm-quick-form" @submit.prevent="submit">
-        <label :for="searchId">{{ t('quickCollectionAdd.choose') }}</label>
-        <input
-          :id="searchId"
-          v-model="query"
-          type="search"
-          :placeholder="t('quickCollectionAdd.search')"
-          :disabled="loading || busy"
-          autocomplete="off"
-        />
-        <p v-if="loading" role="status">{{ t('components.loading') }}</p>
-        <button v-else-if="issue === 'loadFailed'" type="button" class="mm-button" @click="load">
-          {{ t('components.retry') }}
-        </button>
-        <p v-else-if="!filteredChoices.length" class="mm-muted">
-          {{ t('quickCollectionAdd.empty') }}
-        </p>
-        <div
-          v-else
-          class="mm-quick-destinations"
-          role="group"
-          :aria-label="t('quickCollectionAdd.choose')"
-        >
-          <label
-            v-for="row in filteredChoices"
-            :key="row.ranking_id"
-            class="mm-quick-destination"
-            :class="{ selected: selected === row.ranking_id }"
-          >
-            <input
-              v-model="selected"
-              :name="groupId"
-              type="radio"
-              :value="row.ranking_id"
-              :disabled="busy"
-              required
+      <div ref="dialogBody" class="mm-quick-body">
+        <header class="mm-quick-film">
+          <div class="mm-quick-poster">
+            <img v-if="poster" :src="poster" alt="" width="68" height="102" /><BaseIcon
+              v-else
+              name="grid"
             />
-            <span>{{ row.name || t('rankings.unnamed') }}</span
-            ><BaseIcon v-if="selected === row.ranking_id" name="check" />
-          </label>
-        </div>
-        <template v-if="destination">
-          <fieldset v-if="canRate" class="mm-quick-score" :disabled="busy">
-            <legend>{{ t('quickCollectionAdd.optionalScore') }}</legend>
-            <p class="mm-muted">{{ t('quickCollectionAdd.scoreHint') }}</p>
-            <div class="mm-quick-scores">
-              <button
-                v-for="value in 11"
-                :key="value"
-                type="button"
-                class="mm-button"
-                :aria-pressed="score === value - 1"
-                @click="score = score === value - 1 ? null : value - 1"
-              >
-                {{ value - 1 }}
-              </button>
-            </div>
-            <button v-if="score !== null" type="button" class="mm-link" @click="score = null">
-              {{ t('quickCollectionAdd.clearScore') }}
+          </div>
+          <div>
+            <p class="mm-eyebrow">{{ t('quickCollectionAdd.film') }}</p>
+            <h3>{{ film.title }}</h3>
+            <small v-if="film.year" class="mm-muted">{{ film.year }}</small>
+          </div>
+        </header>
+        <section v-if="receipt" class="mm-quick-result" role="status">
+          <strong class="mm-quick-confirmed"
+            ><BaseIcon name="check" />{{
+              t(
+                receipt.disposition === 'new'
+                  ? 'quickCollectionAdd.added'
+                  : 'quickCollectionAdd.present',
+              )
+            }}</strong
+          >
+          <p v-if="receipt.disposition !== 'new' && selectedRating !== null">
+            {{ t('quickCollectionAdd.existingRating') }}
+          </p>
+          <p v-if="ratingState === 'pending'">{{ t('quickCollectionAdd.savingRating') }}</p>
+          <p v-else-if="ratingState === 'confirmed'">
+            {{ t('quickCollectionAdd.scoreSaved', { score: selectedRating }) }}
+          </p>
+          <p v-else-if="ratingState === 'failed'" role="alert">
+            {{ t('quickCollectionAdd.ratingFailed') }}
+          </p>
+          <p v-else-if="ratingState === 'occupied'">{{ t('quickCollectionAdd.ratingOccupied') }}</p>
+          <p v-else-if="ratingState === 'retry'">{{ t('quickCollectionAdd.ratingAbsent') }}</p>
+          <div class="mm-quick-actions">
+            <button
+              v-if="ratingState === 'failed'"
+              type="button"
+              class="mm-button"
+              :disabled="busy"
+              @click="reconcileRating()"
+            >
+              {{ t('quickCollectionAdd.checkRating') }}
             </button>
-          </fieldset>
-          <p v-else class="mm-muted">{{ t('quickCollectionAdd.noRatingPermission') }}</p>
-          <label :for="noteId">{{ t('quickCollectionAdd.note') }}</label>
-          <textarea
-            :id="noteId"
-            v-model="note"
-            :disabled="busy"
-            rows="2"
-            :aria-invalid="!noteValid"
-            :placeholder="t('quickCollectionAdd.notePlaceholder')"
+            <button
+              v-if="ratingState === 'retry'"
+              type="button"
+              class="mm-button mm-button-primary"
+              :disabled="busy"
+              @click="reconcileRating(true)"
+            >
+              {{ t('quickCollectionAdd.retryRating') }}
+            </button>
+            <NuxtLink
+              v-if="resultLink && !busy"
+              :to="resultLink"
+              class="mm-button mm-button-primary"
+              @click="close"
+              >{{ t('quickCollectionAdd.viewFilm') }}</NuxtLink
+            >
+            <button type="button" class="mm-button" :disabled="busy" @click="close">
+              {{ t('quickCollectionAdd.done') }}
+            </button>
+          </div>
+        </section>
+        <section v-else-if="uncertain" class="mm-quick-result" role="alert">
+          <p>{{ t('quickCollectionAdd.' + issue) }}</p>
+          <button class="mm-button" type="button" :disabled="busy" @click="reconcileAttach">
+            {{ t('quickCollectionAdd.checkCollection') }}
+          </button>
+        </section>
+        <form v-else :id="formId" class="mm-quick-form" @submit.prevent="submit">
+          <label :for="searchId">{{ t('quickCollectionAdd.choose') }}</label>
+          <input
+            :id="searchId"
+            v-model="query"
+            type="search"
+            :placeholder="t('quickCollectionAdd.search')"
+            :disabled="loading || busy"
+            autocomplete="off"
           />
-          <small class="mm-muted"
-            >{{ Array.from(note).length }}/{{ ENTRY_DESCRIPTION_LIMIT }}</small
-          >
-        </template>
-        <p v-if="issue" role="alert">{{ t('quickCollectionAdd.' + issue) }}</p>
-        <div class="mm-quick-actions mm-quick-form-actions">
-          <button
-            type="submit"
-            class="mm-button mm-quick-add"
-            :aria-label="t(busy ? 'quickCollectionAdd.saving' : 'quickCollectionAdd.add')"
-            :disabled="!destination || busy || loading || !noteValid"
-          >
-            <BaseIcon name="plus" />
-            {{ t(busy ? 'quickCollectionAdd.saving' : 'quickCollectionAdd.addShort') }}
+          <p v-if="loading" role="status">{{ t('components.loading') }}</p>
+          <button v-else-if="issue === 'loadFailed'" type="button" class="mm-button" @click="load">
+            {{ t('components.retry') }}
           </button>
-          <button type="button" class="mm-button mm-quick-cancel" :disabled="busy" @click="close">
-            <BaseIcon name="close" />
-            {{ t('quickCollectionAdd.cancel') }}
-          </button>
-        </div>
-      </form>
+          <p v-else-if="!filteredChoices.length" class="mm-muted">
+            {{ t('quickCollectionAdd.empty') }}
+          </p>
+          <div
+            v-else
+            ref="destinationList"
+            class="mm-quick-destinations"
+            :class="{ 'mm-quick-destinations-scroll': listOverflow }"
+            role="group"
+            :aria-label="t('quickCollectionAdd.choose')"
+            :aria-describedby="listOverflow ? hintId : undefined"
+          >
+            <label
+              v-for="row in filteredChoices"
+              :key="row.ranking_id"
+              class="mm-quick-destination"
+              :class="{ selected: selected === row.ranking_id }"
+            >
+              <input
+                v-model="selected"
+                :name="groupId"
+                type="radio"
+                :value="row.ranking_id"
+                :disabled="busy"
+                required
+              />
+              <span>{{ row.name || t('rankings.unnamed') }}</span
+              ><BaseIcon v-if="selected === row.ranking_id" name="check" />
+            </label>
+          </div>
+          <p v-if="listOverflow" :id="hintId" class="mm-quick-scroll-hint mm-muted">
+            <BaseIcon name="chevron-down" />{{ t('quickCollectionAdd.scrollCollections') }}
+          </p>
+          <template v-if="destination">
+            <fieldset v-if="canRate" class="mm-quick-score" :disabled="busy">
+              <legend>{{ t('quickCollectionAdd.optionalScore') }}</legend>
+              <p class="mm-muted">{{ t('quickCollectionAdd.scoreHint') }}</p>
+              <div class="mm-quick-scores">
+                <button
+                  v-for="value in 11"
+                  :key="value"
+                  type="button"
+                  class="mm-button"
+                  :aria-pressed="score === value - 1"
+                  @click="score = score === value - 1 ? null : value - 1"
+                >
+                  {{ value - 1 }}
+                </button>
+              </div>
+              <button v-if="score !== null" type="button" class="mm-link" @click="score = null">
+                {{ t('quickCollectionAdd.clearScore') }}
+              </button>
+            </fieldset>
+            <p v-else class="mm-muted">{{ t('quickCollectionAdd.noRatingPermission') }}</p>
+            <label :for="noteId">{{ t('quickCollectionAdd.note') }}</label>
+            <textarea
+              :id="noteId"
+              v-model="note"
+              :disabled="busy"
+              rows="2"
+              :aria-invalid="!noteValid"
+              :placeholder="t('quickCollectionAdd.notePlaceholder')"
+            />
+            <small class="mm-muted"
+              >{{ Array.from(note).length }}/{{ ENTRY_DESCRIPTION_LIMIT }}</small
+            >
+          </template>
+          <p v-if="issue" role="alert">{{ t('quickCollectionAdd.' + issue) }}</p>
+        </form>
+      </div>
+      <footer v-if="!receipt && !uncertain" class="mm-quick-actions mm-quick-form-actions">
+        <button
+          type="submit"
+          :form="formId"
+          class="mm-button mm-quick-add"
+          :aria-label="t(busy ? 'quickCollectionAdd.saving' : 'quickCollectionAdd.add')"
+          :disabled="!destination || busy || loading || !noteValid"
+        >
+          <BaseIcon name="plus" />
+          {{ t(busy ? 'quickCollectionAdd.saving' : 'quickCollectionAdd.addShort') }}
+        </button>
+        <button type="button" class="mm-button mm-quick-cancel" :disabled="busy" @click="close">
+          <BaseIcon name="close" />
+          {{ t('quickCollectionAdd.cancel') }}
+        </button>
+      </footer>
     </template>
   </BaseModal>
 </template>
 <style scoped>
-.mm-quick-collection-add :deep(.mm-modal-content) {
+.mm-quick-collection-add {
+  overflow: hidden;
+}
+.mm-quick-collection-add :deep(> .mm-modal-content) {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: calc(90dvh - 2px);
   padding: clamp(16px, 4vw, 24px);
 }
-.mm-quick-collection-add :deep(.mm-modal-header) {
+.mm-quick-collection-add :deep(> .mm-modal-content > .mm-modal-header) {
+  flex: 0 0 auto;
   margin-bottom: 14px;
   flex-wrap: nowrap;
   gap: 8px;
+  background: transparent;
 }
-.mm-quick-collection-add :deep(.mm-modal-header h2) {
+.mm-quick-collection-add :deep(> .mm-modal-content > .mm-modal-header h2) {
+  flex: 1 1 0;
   font-size: clamp(1.15rem, 4.5vw, 1.6rem);
+}
+.mm-quick-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: -3px;
+  padding: 3px;
+  scrollbar-width: thin;
 }
 .mm-quick-film {
   display: flex;
@@ -488,9 +567,27 @@ async function reconcileRating(retry = false) {
 .mm-quick-destinations {
   display: grid;
   gap: 6px;
-  max-height: 180px;
-  overflow: auto;
+  max-block-size: 15rem;
+  overflow-y: auto;
   overscroll-behavior: contain;
+  padding: 3px;
+  margin: -3px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--mm-muted) transparent;
+}
+.mm-quick-destinations-scroll {
+  scrollbar-gutter: stable;
+}
+.mm-quick-scroll-hint {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.8rem;
+  margin: 0;
+}
+.mm-quick-scroll-hint svg {
+  width: 14px;
+  height: 14px;
 }
 .mm-quick-destination {
   display: flex;
@@ -557,6 +654,13 @@ async function reconcileRating(retry = false) {
   min-height: 44px;
   white-space: nowrap;
 }
+.mm-quick-form-actions {
+  flex: 0 0 auto;
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--mm-border);
+  background: transparent;
+}
 .mm-quick-form-actions .mm-button {
   justify-content: center;
   gap: 6px;
@@ -604,9 +708,6 @@ async function reconcileRating(retry = false) {
     gap: 4px;
     font-size: 0.84rem;
     line-height: 1.2;
-  }
-  .mm-quick-destinations {
-    max-height: 132px;
   }
   .mm-quick-scores {
     gap: 4px;

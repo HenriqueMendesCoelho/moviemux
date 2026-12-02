@@ -1,0 +1,68 @@
+name: MovieMux quick-add and removal targeted review
+on:
+  push:
+    branches: [fix/quick-collection-visibility-review]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  targeted:
+    if: github.ref == 'refs/heads/fix/quick-collection-visibility-review'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with:
+          name: exact-integrated-build
+          run-id: 46919818658
+          github-token: ${{ github.token }}
+          path: baseline-build
+      - name: Capture exact former build
+        continue-on-error: true
+        run: |
+          test "$(cat baseline-build/review-source.txt)" = '938ee47020dae0e6cd3dfa63d95069d388661da7'
+          (cd baseline-build && sha256sum -c review-build.tgz.sha256)
+          git worktree add --detach "$RUNNER_TEMP/baseline" '938ee47020dae0e6cd3dfa63d95069d388661da7'
+          tar -xzf baseline-build/review-build.tgz -C "$RUNNER_TEMP/baseline"
+          QA_QUICK_BASELINE_ROOT="$RUNNER_TEMP/baseline" QA_QUICK_BASELINE_OUT="$PWD/qa-artifacts/baseline" python scripts/qa/quick-collection-visibility-baseline-qa.py
+      - name: Quick-add selection visual acceptance
+        run: python scripts/qa/quick-collection-add-visual-qa.py
+      - name: Removal semantic menu visual acceptance
+        if: always()
+        run: python scripts/qa/collection-card-removal-visual-qa.py
+      - name: Record exact source
+        if: always()
+        run: mkdir -p qa-artifacts && git rev-parse HEAD > qa-artifacts/source.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: targeted-ui-evidence
+          retention-days: 2
+          path: |
+            qa-artifacts/source.txt
+            qa-artifacts/baseline/report.json
+            qa-artifacts/baseline/*-before-*.png
+            qa-artifacts/quick-collection-add/report.json
+            qa-artifacts/quick-collection-add/*-discover-add-only.png
+            qa-artifacts/quick-collection-add/*-discover-add-only-viewport.png
+            qa-artifacts/quick-collection-add/*-long-list-selection.png
+            qa-artifacts/quick-collection-add/*-long-list-selection-viewport.png
+            qa-artifacts/collection-card-removal/results.json
+            qa-artifacts/collection-card-removal/*-owner-grid-menu.png
+            qa-artifacts/collection-card-removal/*-owner-grid-menu-detail.png

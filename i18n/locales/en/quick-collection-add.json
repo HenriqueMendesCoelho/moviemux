@@ -3,6 +3,7 @@
   "film": "Selected film",
   "choose": "Choose a collection",
   "search": "Search collections",
+  "scrollCollections": "Scroll the list to see more collections.",
   "empty": "No collection is available for this film.",
   "optionalScore": "My rating (optional)",
   "scoreHint": "This is your own rating. It does not reveal round ratings.",

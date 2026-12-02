@@ -107,10 +107,10 @@ const tone = computed(() =>
         <button
           v-if="canRemove"
           type="button"
-          class="mm-danger-action"
+          class="mm-danger-action mm-context-danger"
           @click="emit('remove', film)"
         >
-          {{ t('rankingEntryRecovery.removeConfirm') }}
+          <BaseIcon name="trash" />{{ t('rankingEntryRecovery.removeConfirm') }}
         </button>
       </BaseContextMenu>
     </div>
