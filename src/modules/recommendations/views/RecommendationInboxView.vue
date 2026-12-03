@@ -1215,14 +1215,69 @@ async function addWatchlist(listId: string) {
     padding-inline: 0.5rem;
   }
   .mm-recommendation-summary {
-    grid-template-columns: 46px minmax(0, 1fr) 44px;
-    gap: 0.55rem;
+    position: relative;
+    grid-template-columns: 46px minmax(0, 1fr);
+    align-items: start;
+    gap: 0.5rem;
+  }
+  .mm-recommendation-toggle {
+    position: absolute;
+    inset-inline-end: 0;
+    inset-block-start: 0;
+  }
+  .mm-recommendation-title-row {
+    padding-inline-end: 48px;
+    min-height: 44px;
+    align-content: start;
+  }
+  .mm-recommendation-copy h2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 0.94rem;
+  }
+  .mm-recommendation-identity,
+  .mm-recommendation-name,
+  .mm-recommendation-meta {
+    line-height: 1.25;
+    gap: 0.2rem 0.35rem;
+  }
+  .mm-recommendation-name {
+    flex-basis: 0;
+    min-width: 0;
+    flex-wrap: nowrap;
+  }
+  .mm-recommendation-name > .mm-muted {
+    flex: none;
+  }
+  .mm-recommendation-name strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mm-recommendation-name :deep(.mm-identity-badges) {
+    flex: none;
+  }
+  .mm-recommendation-summary:has(.mm-recommendation-toggle[aria-expanded='true'])
+    .mm-recommendation-name {
+    flex-wrap: wrap;
+  }
+  .mm-recommendation-summary:has(.mm-recommendation-toggle[aria-expanded='true'])
+    .mm-recommendation-name
+    strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .mm-recommendation-summary:has(.mm-recommendation-toggle[aria-expanded='true']) h2 {
+    display: block;
   }
   .mm-recommendation-card {
     padding: 0.6rem;
   }
   .mm-recommendation-preview {
-    -webkit-line-clamp: 2;
+    -webkit-line-clamp: 1;
   }
   .mm-recommendation-title-row {
     gap: 0.25rem;

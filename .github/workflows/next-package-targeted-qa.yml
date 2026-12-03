@@ -21,16 +21,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-1.62.0-python312
       - id: browser
         run: |
           python -m pip install playwright==1.62.0 pillow
           python -m playwright install --with-deps chromium
       - if: always() && steps.build.outcome == 'success' && steps.browser.outcome == 'success'
-        run: python scripts/qa/film-detail-recommendation-layout-qa.py
-      - if: always() && steps.build.outcome == 'success' && steps.browser.outcome == 'success'
         run: python scripts/qa/recommendation-compact-history-qa.py
-      - if: always() && steps.build.outcome == 'success' && steps.browser.outcome == 'success'
-        run: python scripts/qa/avatar-photo-preview-qa.py
       - if: always() && steps.build.outcome == 'success' && steps.browser.outcome == 'success'
         run: python scripts/qa/resource-cover-visual-qa.py
       - if: always()

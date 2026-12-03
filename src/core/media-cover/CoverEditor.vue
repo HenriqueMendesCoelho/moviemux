@@ -328,7 +328,9 @@ function pointerMove(event: PointerEvent) {
 <style scoped>
 .mm-cover-editor {
   min-width: 0;
+  max-width: 100%;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 .mm-cover-editor h2,
@@ -341,7 +343,9 @@ function pointerMove(event: PointerEvent) {
 }
 .mm-cover-crop,
 .mm-cover-existing {
-  width: min(100%, 640px);
+  width: 100%;
+  max-width: 640px;
+  min-width: 0;
 }
 .mm-cover-crop canvas,
 .mm-cover-existing {
@@ -349,6 +353,9 @@ function pointerMove(event: PointerEvent) {
   border: 1px solid var(--mm-border);
   display: block;
   width: 100%;
+  max-width: 100%;
+  height: auto;
+  box-sizing: border-box;
   aspect-ratio: 16/9;
   touch-action: none;
 }
@@ -359,7 +366,9 @@ function pointerMove(event: PointerEvent) {
 }
 .mm-cover-sliders label {
   display: grid;
-  grid-template-columns: minmax(88px, 1fr) 2fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  min-width: 0;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: 12px;
   font-size: 0.85rem;
@@ -373,6 +382,8 @@ function pointerMove(event: PointerEvent) {
 .mm-cover-choose {
   justify-self: start;
   min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
   position: relative;
   cursor: pointer;
   gap: 8px;

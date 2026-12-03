@@ -168,7 +168,10 @@ def visual():
                         zoom.focus();zoom.press("ArrowRight")
                         canvas.focus();canvas.press("ArrowDown")
                         canvas.scroll_into_view_if_needed()
-                        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+2")
+                        document_width=page.evaluate("document.documentElement.scrollWidth")
+                        if document_width>width+2:
+                            print(f"Cover overflow {prefix} {kind}",page.evaluate("""()=>Array.from(document.querySelectorAll('body *')).filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>innerWidth+2&&getComputedStyle(e).position!=='fixed'}).slice(0,20).map(e=>({tag:e.tagName,classes:String(e.className),right:e.getBoundingClientRect().right,scrollWidth:e.scrollWidth,clientWidth:e.clientWidth}))"""))
+                        assert document_width<=width+2,(prefix,kind,document_width,width)
                         assert editor.evaluate("e=>e.scrollWidth<=e.clientWidth+2")
                         page.screenshot(path=OUT/f"{prefix}-{kind}-crop.png",animations="disabled",full_page=True)
                         expected=Image.open(io.BytesIO(base64.b64decode(canvas.evaluate("e=>e.toDataURL('image/png')").split(",")[1]))).convert("RGB")
