@@ -22,7 +22,10 @@ const items = ref<Review[]>([]),
   loading = ref(false),
   error = ref(false),
   initialized = ref(false);
-let initialReadStarted = false;
+// A logical initial read may be superseded by a same-scope revision. Only a
+// dispatched recovery or a terminal result consumes its bounded automatic retry.
+let initialReadFinished = false;
+let initialRetryUsed = false;
 let generation = 0,
   request: AbortController | undefined;
 const pageCount = computed(() => Math.max(1, Math.ceil(total.value / Number(pageSize.value))));
@@ -60,7 +63,8 @@ function clear() {
   loading.value = false;
   error.value = false;
   initialized.value = false;
-  initialReadStarted = false;
+  initialReadFinished = false;
+  initialRetryUsed = false;
 }
 async function load() {
   const started = generation;
@@ -68,8 +72,7 @@ async function load() {
   const req = new AbortController();
   request = req;
   loading.value = true;
-  const mayRecover = !initialReadStarted && !initialized.value;
-  initialReadStarted = true;
+  const mayRecover = !initialReadFinished && !initialRetryUsed && !initialized.value;
   const currentScope = { ...props.scope };
   const query = { page: page.value, size: Number(pageSize.value), sort: order.value };
   const read = () => service.page(currentScope, query, req.signal);
@@ -79,10 +82,17 @@ async function load() {
       result = await read();
     } catch (err) {
       if (!mayRecover || !retryInitialReviewRead(err) || req.signal.aborted) throw err;
-      if (!(await waitForReviewRecovery(req.signal)) || started !== generation) return;
+      if (
+        !(await waitForReviewRecovery(req.signal)) ||
+        started !== generation ||
+        req.signal.aborted
+      )
+        return;
+      initialRetryUsed = true;
       result = await read();
     }
     if (started !== generation || req.signal.aborted) return;
+    initialReadFinished = true;
     if (result.revealed !== true) {
       clear();
       emit('concealed', result.revealed);
@@ -98,6 +108,7 @@ async function load() {
     }
   } catch (err) {
     if (started !== generation || req.signal.aborted) return;
+    initialReadFinished = true;
     const status = (err as { response?: { status?: number } })?.response?.status;
     if (status === 401 || status === 403 || status === 404) {
       clear();

@@ -135,3 +135,69 @@ test('unmount aborts scheduled retry', async () => {
   await new Promise((resolve) => setTimeout(resolve, 500));
   expect(kit.page).toHaveBeenCalledTimes(1);
 });
+
+test('same-scope revision cancels unfinished first read without spending recovery', async () => {
+  const options = mountTable();
+  const pending = Promise.withResolvers<typeof revealedEmpty>();
+  kit.page.mockReturnValueOnce(pending.promise);
+  kit.page.mockRejectedValueOnce(transportFailure(502, { message: 'API unavailable' }));
+  kit.page.mockResolvedValueOnce(revealedEmpty);
+  const w = mount(Table, options);
+  await flushPromises();
+  const firstSignal = kit.page.mock.calls[0][2] as AbortSignal;
+  expect(w.find('.mm-review-skeleton').exists()).toBe(true);
+  await w.setProps({ revision: 1 });
+  expect(firstSignal.aborted).toBe(true);
+  await vi.waitFor(() => expect(w.find('.mm-empty').exists()).toBe(true), { timeout: 1500 });
+  expect(kit.page).toHaveBeenCalledTimes(3);
+  pending.resolve({ ...revealedEmpty, revealed: false });
+  await flushPromises();
+  expect(w.emitted('concealed')).toBeUndefined();
+  expect(w.find('.mm-empty').exists()).toBe(true);
+  w.unmount();
+});
+
+test('revision cancelling the retry delay does not spend the unused retry', async () => {
+  const options = mountTable();
+  kit.page.mockRejectedValueOnce(transportFailure(503));
+  kit.page.mockRejectedValueOnce(transportFailure(503));
+  kit.page.mockResolvedValueOnce(revealedEmpty);
+  const w = mount(Table, options);
+  await flushPromises();
+  expect(kit.page).toHaveBeenCalledTimes(1);
+  await w.setProps({ revision: 1 });
+  await vi.waitFor(() => expect(w.find('.mm-empty').exists()).toBe(true), { timeout: 1500 });
+  expect(kit.page).toHaveBeenCalledTimes(3);
+  w.unmount();
+});
+
+test('a dispatched retry remains spent when a revision supersedes it', async () => {
+  const options = mountTable();
+  const retry = Promise.withResolvers<typeof revealedEmpty>();
+  kit.page.mockRejectedValueOnce(transportFailure(503));
+  kit.page.mockReturnValueOnce(retry.promise);
+  kit.page.mockRejectedValueOnce(transportFailure(503));
+  const w = mount(Table, options);
+  await vi.waitFor(() => expect(kit.page).toHaveBeenCalledTimes(2), { timeout: 1500 });
+  await w.setProps({ revision: 1 });
+  await flushPromises();
+  expect(w.find('[role="alert"]').exists()).toBe(true);
+  retry.resolve(revealedEmpty);
+  await flushPromises();
+  expect(w.find('[role="alert"]').exists()).toBe(true);
+  expect(kit.page).toHaveBeenCalledTimes(3);
+  w.unmount();
+});
+
+test('after a terminal validation error, manual refresh does not reopen automatic recovery', async () => {
+  const options = mountTable();
+  kit.page.mockRejectedValueOnce(new Error('Invalid review projection'));
+  kit.page.mockRejectedValueOnce(transportFailure(503));
+  const w = mount(Table, options);
+  await flushPromises();
+  await w.get('[role="alert"] button').trigger('click');
+  await flushPromises();
+  expect(w.find('[role="alert"]').exists()).toBe(true);
+  expect(kit.page).toHaveBeenCalledTimes(2);
+  w.unmount();
+});
