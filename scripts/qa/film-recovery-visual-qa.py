@@ -55,7 +55,7 @@ try:
                         form.locator('button[type=submit]').click()
                         button=picker.locator('.mm-catalog-results button').first
                         expect(button).to_be_enabled();button.click()
-                        actions=page.locator('.mm-recover-actions')
+                        actions=page.locator('dialog[open] .mm-recover-actions:visible')
                         expect(actions).to_be_visible()
                         assert len(writes)==1
                         rect=actions.evaluate("e=>{const r=e.getBoundingClientRect(),a=[...e.querySelectorAll('button')].map(b=>b.getBoundingClientRect());return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,view:innerWidth,height:innerHeight,buttons:a.map(x=>({top:x.top,width:x.width}))}}")
