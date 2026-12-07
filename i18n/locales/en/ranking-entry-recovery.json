@@ -27,5 +27,8 @@
   "unknown": "We could not confirm the result. Review the updated collection and recently removed films before taking another action.",
   "retry": "Reload recently removed",
   "more": "Load more removed films",
-  "busy": "Wait for the update to finish before leaving."
+  "busy": "Wait for the update to finish before leaving.",
+  "reincludeTitle": "Recover film?",
+  "reincludeHint": "This film was removed less than 24 hours ago. Would you like to recover it? Previous rounds, ratings and comments will be preserved.",
+  "reincludeConfirm": "Recover film"
 }

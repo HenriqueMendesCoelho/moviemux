@@ -3,6 +3,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
 import RankingTmdbPicker from './RankingTmdbPicker.vue';
+import FilmRecoveryDialog from './FilmRecoveryDialog.vue';
+import { confirmFilmRecovery } from '../utils/filmRecoveryConfirmation';
 import {
   normalizeEntryDescription,
   isValidEntryDescription,
@@ -37,6 +39,7 @@ const titleId = useId();
 const queryId = useId();
 const descriptionId = useId();
 const errorId = useId();
+const recoveryDialog = ref<InstanceType<typeof FilmRecoveryDialog>>();
 const opener = ref<HTMLButtonElement>();
 const field = ref<HTMLInputElement>();
 const opened = ref(false);
@@ -103,6 +106,7 @@ function clearSearch() {
 }
 function reset() {
   epoch++;
+  recoveryDialog.value?.cancel();
   clearSearch();
   verifyRequest?.abort();
   opened.value = false;
@@ -263,9 +267,18 @@ async function attach(movieId: string, retry = false) {
   writing.value = true;
   notice.value = '';
   try {
-    const receipt =
-      note === null ? await picker.add(rank, movieId) : await picker.add(rank, movieId, note);
+    const receipt = await confirmFilmRecovery(
+      () => (note === null ? picker.add(rank, movieId) : picker.add(rank, movieId, note)),
+      () => recoveryDialog.value?.ask() ?? Promise.resolve(false),
+      () => start === epoch && allowed.value && opened.value,
+      (recovery) => picker.add(rank, movieId, undefined, recovery.removal_token),
+      movieId,
+    );
     if (start !== epoch) return;
+    if (!receipt) {
+      unresolved.value = undefined;
+      return;
+    }
     unresolved.value = undefined;
     description.value = '';
     notice.value = receipt.disposition === 'new' ? 'added' : 'present';
@@ -501,6 +514,7 @@ async function reconcile() {
         {{ t(`rankingCatalogPicker.${notice}`) }}
       </p>
     </template>
+    <FilmRecoveryDialog ref="recoveryDialog" />
   </section>
 </template>
 <style scoped>

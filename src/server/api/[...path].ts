@@ -104,6 +104,7 @@ import {
   registrationRequestBody,
 } from '../utils/registration-contract';
 import { rankingRequestBody } from '../utils/ranking-requests';
+import { rankingTmdbOperation } from '../utils/ranking-tmdb-contract';
 import {
   allowedApiPath,
   assertRankingReadQuery,
@@ -134,6 +135,10 @@ export default defineEventHandler(async (event) => {
   const manualCatalog = manualCatalogOperation(path, method);
   const registration = registrationOperation(path, method);
   const integration = collectionIntegrationOperation(logical, method);
+  if (catalogPicker === 'attach' || rankingTmdbOperation(logical, method) === 'import') {
+    event.res.headers.set('cache-control', 'no-store, private');
+    event.res.headers.set('referrer-policy', 'no-referrer');
+  }
   if (integration === 'backfill-preview' || integration === 'backfill-submit') {
     event.res.headers.set('cache-control', 'no-store, private');
     event.res.headers.set('referrer-policy', 'no-referrer');

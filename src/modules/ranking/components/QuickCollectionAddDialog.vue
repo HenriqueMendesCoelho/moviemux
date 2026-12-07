@@ -14,7 +14,9 @@ import { collectionPoster } from '../utils/collectionPoster';
 import { isValidEntryDescription, ENTRY_DESCRIPTION_LIMIT } from '../utils/entryDescription';
 import type { RankingSummary } from '../services/RankingService';
 import type { ImportReceipt } from '../services/RankingTmdbPickerService';
-import { CatalogPickerError } from '../services/RankingCatalogPickerService';
+import catalogPicker, { CatalogPickerError } from '../services/RankingCatalogPickerService';
+import FilmRecoveryDialog from './FilmRecoveryDialog.vue';
+import { confirmFilmRecovery } from '../utils/filmRecoveryConfirmation';
 import {
   attachQuickFilm,
   exactCatalogFilm,
@@ -27,6 +29,7 @@ import {
   type QuickCollectionFilm,
 } from '../services/QuickCollectionAddService';
 
+const recoveryDialog = ref<InstanceType<typeof FilmRecoveryDialog>>();
 const props = defineProps<{ modelValue: boolean; film: QuickCollectionFilm }>();
 const emit = defineEmits<{ 'update:modelValue': [value: boolean]; hide: [] }>();
 const { t, locale } = useI18n();
@@ -85,6 +88,7 @@ let generation = 0;
 let request: AbortController | undefined;
 function reset() {
   generation++;
+  recoveryDialog.value?.cancel();
   request?.abort();
   request = undefined;
   choices.value = [];
@@ -215,16 +219,22 @@ async function submit() {
   busy.value = true;
   issue.value = '';
   try {
-    const result = await attachQuickFilm(
-      id,
-      props.film,
-      note.value,
-      language.value,
-      providerEnabled.value,
-      req.signal,
-      wanted !== null,
+    const result = await confirmFilmRecovery(
+      () =>
+        attachQuickFilm(
+          id,
+          props.film,
+          note.value,
+          language.value,
+          providerEnabled.value,
+          req.signal,
+          wanted !== null,
+        ),
+      () => recoveryDialog.value?.ask() ?? Promise.resolve(false),
+      () => current(start, req) && selected.value === id,
+      (recovery) => catalogPicker.add(id, recovery.movie_id, undefined, recovery.removal_token),
     );
-    if (!current(start, req)) return;
+    if (!current(start, req) || !result) return;
     record(id, result);
     if (result.disposition === 'new' && wanted !== null) {
       ratingState.value = 'pending';
@@ -239,6 +249,8 @@ async function submit() {
     if (!current(start, req)) return;
     if (error instanceof QuickAddUnavailable)
       issue.value = error.kind === 'provider' ? 'providerDisabled' : 'permissionChanged';
+    else if (error instanceof CatalogPickerError && error.code === 'ranking.entry_recovery_expired')
+      issue.value = 'recoveryExpired';
     else if (
       [400, 401, 403, 404, 409].includes(
         error instanceof CatalogPickerError
@@ -487,6 +499,7 @@ async function reconcileRating(retry = false) {
         </button>
       </footer>
     </template>
+    <FilmRecoveryDialog ref="recoveryDialog" />
   </BaseModal>
 </template>
 <style scoped>

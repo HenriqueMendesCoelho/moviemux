@@ -7,6 +7,9 @@ import BaseSkeleton from '~/core/components/BaseSkeleton.vue';
 import { normalizeEntryDescription, isValidEntryDescription } from '../utils/entryDescription';
 import { tmdbImageUrl } from '~/modules/movie/utils/MovieStateUtils';
 import catalog from '../services/RankingCatalogService';
+import catalogPicker, { CatalogPickerError } from '../services/RankingCatalogPickerService';
+import FilmRecoveryDialog from './FilmRecoveryDialog.vue';
+import { confirmFilmRecovery } from '../utils/filmRecoveryConfirmation';
 import picker, {
   isTmdbPickerPoster,
   pickerQuery,
@@ -33,6 +36,7 @@ const emit = defineEmits<{
   scopeLost: [status: number];
   interaction: [state: 'idle' | 'draft' | 'pending' | 'uncertain'];
 }>();
+const recoveryDialog = ref<InstanceType<typeof FilmRecoveryDialog>>();
 const user = useUserStore(),
   { t, locale } = useI18n();
 const imageBase = String(useRuntimeConfig().public.tmdbImageBase || '').replace(/\/+$/, '');
@@ -85,6 +89,7 @@ function clearSearch() {
 }
 function reset() {
   scopeEpoch++;
+  recoveryDialog.value?.cancel();
   clearSearch();
   reconcileController?.abort();
   panel.value = false;
@@ -140,8 +145,8 @@ async function hide() {
 function classify(e: unknown, operation: 'search' | 'add') {
   const r = (e as { response?: { status?: number; data?: { data?: { code?: string } } } })
     ?.response;
-  const status = r?.status,
-    code = r?.data?.data?.code;
+  const status = e instanceof CatalogPickerError ? e.status : r?.status,
+    code = e instanceof CatalogPickerError ? e.code : r?.data?.data?.code;
   if (status === 401 || status === 403 || (status === 404 && code === 'ranking.not_found'))
     return { label: 'unavailable', denied: status };
   if (status === 429) return { label: 'retryLater' };
@@ -243,11 +248,21 @@ async function importMovie(tmdbId: number, retry = false) {
   if (retry) unresolved.value = { ...unresolved.value!, ready: false };
   feedback.value = '';
   try {
-    const receipt =
-      note === null
-        ? await picker.add(rankingId, tmdbId, props.enabled)
-        : await picker.add(rankingId, tmdbId, props.enabled, note);
+    const receipt = await confirmFilmRecovery(
+      () =>
+        note === null
+          ? picker.add(rankingId, tmdbId, props.enabled)
+          : picker.add(rankingId, tmdbId, props.enabled, note),
+      () => recoveryDialog.value?.ask() ?? Promise.resolve(false),
+      () => session === scopeEpoch && allowed.value && panel.value,
+      (recovery) =>
+        catalogPicker.add(rankingId, recovery.movie_id, undefined, recovery.removal_token),
+    );
     if (session !== scopeEpoch) return;
+    if (!receipt) {
+      unresolved.value = null;
+      return;
+    }
     unresolved.value = null;
     feedback.value = receipt.disposition === 'new' ? 'added' : 'present';
     if (props.embedded) importedEntries.value.set(tmdbId, receipt.entryId);
@@ -479,6 +494,7 @@ function poster(path: string | null) {
     <p v-if="feedback" :role="feedback === 'added' || feedback === 'present' ? 'status' : 'alert'">
       {{ t(`rankingTmdbPicker.${feedback}`) }}
     </p>
+    <FilmRecoveryDialog ref="recoveryDialog" />
   </section>
 </template>
 <style scoped>

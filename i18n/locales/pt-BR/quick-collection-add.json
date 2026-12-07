@@ -35,5 +35,6 @@
   "checkCollection": "Conferir coleção",
   "notConfirmed": "A consulta não confirmou este filme. Nenhuma nova adição foi tentada.",
   "checkFailed": "Não foi possível conferir a coleção. Tente conferir novamente.",
-  "invalidRatingComment": "Use até 500 caracteres no comentário da avaliação."
+  "invalidRatingComment": "Use até 500 caracteres no comentário da avaliação.",
+  "recoveryExpired": "O prazo de recuperação acabou ou o filme mudou. Confira a coleção antes de tentar de novo."
 }

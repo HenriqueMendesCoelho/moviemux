@@ -265,3 +265,36 @@ test('optional scoped note applies only to explicit selected addition and clears
   await flushPromises();
   expect(kit.externalAdd).toHaveBeenCalledExactlyOnceWith(rank, 123, true, 'Museum movie night');
 });
+
+test.each([false, true])(
+  'explicit recovery decision %s never silently restores',
+  async (confirm) => {
+    const token = '55555555-5555-4555-8555-555555555555';
+    const { FilmRecoveryRequired } =
+      await import('../../src/modules/ranking/utils/filmRecoveryConfirmation');
+    kit.add
+      .mockRejectedValueOnce(
+        new FilmRecoveryRequired({
+          code: 'ranking.entry_recovery_required',
+          movie_id: movie,
+          entry_id: entry,
+          removal_token: token,
+        }),
+      )
+      .mockResolvedValueOnce({ entryId: entry, disposition: 'existing' });
+    const panel = render();
+    await search();
+    await click(en.rankingCatalogPicker.add);
+    expect(kit.add).toHaveBeenCalledTimes(1);
+    expect(panel.emitted('imported')).toBeUndefined();
+    expect(panel.get('dialog').attributes('open')).toBeDefined();
+    await click(confirm ? en.rankingEntryRecovery.reincludeConfirm : en.components.cancel);
+    expect(kit.add).toHaveBeenCalledTimes(confirm ? 2 : 1);
+    if (confirm) {
+      expect(kit.add).toHaveBeenLastCalledWith(rank, movie, undefined, token);
+      expect(panel.emitted('imported')).toEqual([
+        [{ rankingId: rank, entryId: entry, disposition: 'existing' }],
+      ]);
+    } else expect(panel.emitted('imported')).toBeUndefined();
+  },
+);

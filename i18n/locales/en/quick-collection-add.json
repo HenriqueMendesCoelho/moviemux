@@ -35,5 +35,6 @@
   "checkCollection": "Check collection",
   "notConfirmed": "The lookup did not confirm this film. No additional mutation was attempted.",
   "checkFailed": "Could not check the collection. Try checking again.",
-  "invalidRatingComment": "Use up to 500 characters in your review comment."
+  "invalidRatingComment": "Use up to 500 characters in your review comment.",
+  "recoveryExpired": "The recovery window closed or the film changed. Review the collection before trying again."
 }

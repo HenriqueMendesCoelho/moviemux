@@ -103,6 +103,7 @@ import {
   catalogPickerOperation,
   invalidCatalogPicker,
   rankingCatalogPickerError,
+  rankingCatalogPickerRecovery,
   rankingCatalogPickerResponse,
 } from './ranking-catalog-picker';
 import {
@@ -119,6 +120,7 @@ import { fixedUpstream } from './security';
 import { collectionContractPath } from './collection-contract-path';
 import {
   rankingTmdbError,
+  rankingTmdbRecovery,
   rankingTmdbOperation,
   rankingTmdbResponse,
 } from './ranking-tmdb-contract';
@@ -663,6 +665,18 @@ export async function upstreamRequest(
   if (!response.ok) {
     // Only a verified code may cross the boundary, never upstream messages or other fields.
     const operation = rankingTmdbOperation(path, options.method);
+    const confirmation =
+      catalogPicker === 'attach'
+        ? rankingCatalogPickerRecovery(response.status, text)
+        : operation === 'import'
+          ? rankingTmdbRecovery(response.status, text)
+          : undefined;
+    if (confirmation)
+      throw createError({
+        status: 409,
+        data: confirmation,
+        message: 'Explicit recovery confirmation required',
+      });
     const code = admission
       ? collectionAdmissionError(admission, response.status, text)
       : integration

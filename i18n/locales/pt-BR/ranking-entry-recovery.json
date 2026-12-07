@@ -27,5 +27,8 @@
   "unknown": "Não foi possível confirmar o resultado. Confira a coleção atualizada e a lixeira antes de fazer outra alteração.",
   "retry": "Recarregar lixeira",
   "more": "Carregar mais filmes removidos",
-  "busy": "Aguarde a atualização terminar antes de sair."
+  "busy": "Aguarde a atualização terminar antes de sair.",
+  "reincludeTitle": "Recuperar filme?",
+  "reincludeHint": "Este filme foi removido há menos de 24 horas. Deseja recuperá-lo? Suas rodadas, notas e comentários anteriores serão preservados.",
+  "reincludeConfirm": "Recuperar filme"
 }

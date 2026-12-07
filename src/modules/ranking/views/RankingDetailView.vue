@@ -30,7 +30,9 @@ import { rankingIdPattern } from '../services/RankingService';
 import RankingInvitationIssuer from '../components/RankingInvitationIssuer.vue';
 import RankingCatalogPicker from '../components/RankingCatalogPicker.vue';
 import AdministratorManualMovieTab from '~/modules/administrator/components/AdministratorManualMovieTab.vue';
-import catalogPickerService from '../services/RankingCatalogPickerService';
+import catalogPickerService, { CatalogPickerError } from '../services/RankingCatalogPickerService';
+import FilmRecoveryDialog from '../components/FilmRecoveryDialog.vue';
+import { confirmFilmRecovery } from '../utils/filmRecoveryConfirmation';
 import type { ImportReceipt } from '../services/RankingTmdbPickerService';
 import type { CollectionVisibility } from '../services/RankingVisibilityService';
 import RankingVisibilitySettings from '../components/RankingVisibilitySettings.vue';
@@ -87,6 +89,7 @@ async function copyFilmLink() {
     showError(() => t('catalog.copyFailed'));
   }
 }
+const manualRecoveryDialog = ref<InstanceType<typeof FilmRecoveryDialog>>();
 const lastAddedEntry = ref<string | null>(null);
 const lastAddedNew = ref(false);
 const manualOpen = ref(false),
@@ -106,13 +109,25 @@ async function addManualMovie() {
   const started = epoch;
   manualAttaching.value = true;
   try {
-    const result = await catalogPickerService.add(props.rankingId, manualMovie.value);
-    if (started !== epoch) return;
+    const rank = props.rankingId;
+    const movie = manualMovie.value;
+    const result = await confirmFilmRecovery(
+      () => catalogPickerService.add(rank, movie),
+      () => manualRecoveryDialog.value?.ask() ?? Promise.resolve(false),
+      () => started === epoch && canAdd.value && user.isAdmin && manualMovie.value === movie,
+      (recovery) => catalogPickerService.add(rank, movie, undefined, recovery.removal_token),
+      movie,
+    );
+    if (started !== epoch || !result) return;
     refreshAfterImport({ rankingId: props.rankingId, ...result });
     manualMovie.value = null;
     manualOpen.value = false;
-  } catch {
-    if (started === epoch) manualUncertain.value = true;
+  } catch (error) {
+    if (started === epoch) {
+      if (error instanceof CatalogPickerError && error.code === 'ranking.entry_recovery_expired')
+        showError(() => t('rankingEntryRecovery.expired'));
+      else manualUncertain.value = true;
+    }
   } finally {
     if (started === epoch) manualAttaching.value = false;
   }
@@ -698,6 +713,7 @@ async function load(more = false, replace = false) {
 }
 function reset() {
   epoch++;
+  manualRecoveryDialog.value?.cancel();
   lastAddedEntry.value = null;
   showFilmRecovery.value = false;
   manualOpen.value = false;
@@ -879,6 +895,7 @@ async function open(entry: RankingEntry, more = false, refresh = false) {
 }
 function invalidateScope() {
   epoch++;
+  manualRecoveryDialog.value?.cancel();
   lastAddedEntry.value = null;
   showFilmRecovery.value = false;
   manualOpen.value = false;
@@ -1518,6 +1535,7 @@ async function refreshAggregate() {
           >
             {{ t('catalog.addMovie') }}
           </button>
+          <FilmRecoveryDialog ref="manualRecoveryDialog" />
           <p v-if="manualUncertain" role="alert">{{ t('rankingDetail.manualAttachUncertain') }}</p>
         </section>
         <RankingCatalogPicker

@@ -1,4 +1,5 @@
 import api from '~/core/http';
+import { FilmRecoveryRequired, recoveryFromError } from '../utils/filmRecoveryConfirmation';
 import {
   catalogPickerEntryId,
   catalogPickerErrorCode,
@@ -65,16 +66,27 @@ export default {
     rankingId: string,
     movieId: string,
     entryDescription?: string | null,
+    recoveryToken?: string,
   ): Promise<CatalogAttachReceipt> {
     const path = endpoint(rankingId);
-    if (!isCatalogPickerId(movieId))
+    if (
+      !isCatalogPickerId(movieId) ||
+      (recoveryToken !== undefined && !isCatalogPickerId(recoveryToken))
+    )
       throw new CatalogPickerError(400, 'ranking.invalid_catalog_entry');
     const response = await api
       .post(path, {
         movie_id: movieId,
-        ...(entryDescription === undefined ? {} : { entry_description: entryDescription }),
+        ...(recoveryToken === undefined
+          ? entryDescription === undefined
+            ? {}
+            : { entry_description: entryDescription }
+          : { recovery_token: recoveryToken }),
       })
       .catch((error: unknown) => {
+        const receipt = recoveryFromError(error);
+        if (receipt && receipt.movie_id === movieId && recoveryToken === undefined)
+          throw new FilmRecoveryRequired(receipt);
         throw clean('attach', error);
       });
     const entryId = catalogPickerEntryId(response.data);

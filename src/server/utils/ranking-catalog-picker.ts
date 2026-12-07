@@ -13,6 +13,7 @@ import {
   normalizeEntryDescription,
 } from '../../modules/ranking/utils/entryDescription';
 import { exactRecord } from '../../modules/ranking/utils/ratingCopyContract';
+import { recoveryReceipt } from '../../modules/ranking/utils/filmRecoveryConfirmation';
 
 const uuid = '[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}';
 const pathPattern = new RegExp(`^/rankings/${uuid}/entries/catalog(/search)?$`);
@@ -137,6 +138,18 @@ export function rankingCatalogPickerBody(
     const body = catalogPickerSearchBody(parsed);
     return body ? JSON.stringify(body) : invalidCatalogPicker(operation);
   }
+  const confirmation = exactRecord(parsed, 'movie_id', 'recovery_token');
+  if (confirmation) {
+    if (
+      !isCatalogPickerId(confirmation.movie_id) ||
+      !isCatalogPickerId(confirmation.recovery_token)
+    )
+      return invalidCatalogPicker(operation);
+    return JSON.stringify({
+      movie_id: confirmation.movie_id,
+      recovery_token: confirmation.recovery_token,
+    });
+  }
   const plain = exactRecord(parsed, 'movie_id');
   const enriched = exactRecord(parsed, 'movie_id', 'entry_description');
   const movie = (plain || enriched)?.movie_id;
@@ -152,6 +165,9 @@ export function rankingCatalogPickerBody(
       ? { entry_description: typeof note === 'string' ? normalizeEntryDescription(note) : null }
       : {}),
   });
+}
+export function rankingCatalogPickerRecovery(status: number, raw: string) {
+  return recoveryReceipt(status, catalogJson(raw, 1024));
 }
 export function rankingCatalogPickerError(
   operation: CatalogPickerOperation,

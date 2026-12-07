@@ -1,4 +1,5 @@
 import { createError } from 'nuxt/server';
+import { recoveryReceipt } from '../../modules/ranking/utils/filmRecoveryConfirmation';
 import {
   isValidEntryDescription,
   normalizeEntryDescription,
@@ -111,6 +112,11 @@ const importErrors: Record<number, string[]> = {
     'ranking.catalog_identity_conflict',
   ],
 };
+export function rankingTmdbRecovery(status: number, raw: string) {
+  return raw.length <= 1024
+    ? recoveryReceipt(status, Object.fromEntries(flatTokens(raw) ?? []))
+    : undefined;
+}
 export function rankingTmdbError(
   operation: Operation,
   status: number,

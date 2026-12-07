@@ -262,3 +262,39 @@ test('attaches optional scoped note without forwarding additional fields', async
   ).rejects.toMatchObject(invalidAttach);
   expect(fetch).toHaveBeenCalledTimes(1);
 });
+
+test('only exact recovery receipt crosses attach error boundary and confirmation forwards token', async () => {
+  const token = 'dddddddd-4444-4444-8444-444444444444';
+  const recovery = {
+    code: 'ranking.entry_recovery_required',
+    movie_id: movie,
+    entry_id: entry,
+    removal_token: token,
+  };
+  mock(409, JSON.stringify(recovery));
+  await expect(request(route, 'POST', idBody)).rejects.toMatchObject({
+    status: 409,
+    data: recovery,
+  });
+  const confirmed = mock(200, JSON.stringify(receipt));
+  const confirmation = JSON.stringify({ movie_id: movie, recovery_token: token });
+  await expect(request(route, 'POST', confirmation)).resolves.toEqual(receipt);
+  expect(confirmed).toHaveBeenCalledExactlyOnceWith(
+    expect.any(URL),
+    expect.objectContaining({ body: confirmation }),
+  );
+  for (const invalid of [
+    { ...recovery, sensitive: 'private' },
+    { ...recovery, removal_token: 'not-a-token' },
+  ]) {
+    mock(409, JSON.stringify(invalid));
+    const error = await request(route, 'POST', idBody).catch((e) => e);
+    expect(error).not.toHaveProperty('data');
+  }
+  const invalidBody = JSON.stringify({
+    movie_id: movie,
+    recovery_token: token,
+    entry_description: 'do not overwrite',
+  });
+  await expect(request(route, 'POST', invalidBody)).rejects.toMatchObject(invalidAttach);
+});

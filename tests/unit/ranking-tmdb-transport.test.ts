@@ -206,3 +206,24 @@ test('accepts optional scoped entry note on import and rejects invalid notes', (
     ),
   ).toThrow();
 });
+
+test('TMDB conflict forwards exactly the canonical recovery receipt, not provider content', async () => {
+  const recovery = {
+    code: 'ranking.entry_recovery_required',
+    movie_id: '33333333-3333-4333-8333-333333333333',
+    entry_id: entry,
+    removal_token: '44444444-4444-4444-8444-444444444444',
+  };
+  response(409, recovery);
+  await expect(
+    upstreamRequest(path, { method: 'POST', body: '{"tmdb_id":17}' }),
+  ).rejects.toMatchObject({
+    status: 409,
+    data: recovery,
+  });
+  for (const route of [path, path + '/search']) {
+    response(409, route === path ? { ...recovery, internal: 'private' } : recovery);
+    const error = await upstreamRequest(route, { method: 'POST' }).catch((e) => e);
+    expect(error).not.toHaveProperty('data');
+  }
+});
