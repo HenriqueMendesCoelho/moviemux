@@ -819,3 +819,20 @@ p {
   text-align: left;
 }
 button { background:transparent;border:0; } input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea { border:1px solid var(--mm-border);background:var(--mm-surface);color:var(--mm-text);padding:12px 14px;border-radius:11px;min-height:44px;max-width:100%; } input[type=checkbox],input[type=radio] { accent-color:var(--primary);width:16px;height:16px; } input::placeholder,textarea::placeholder { color:var(--mm-muted);opacity:.75; }.mm-filter-bar label,.mm-sort { font-size:11px;color:var(--mm-muted); }.mm-filter-bar input,.mm-filter-bar select,.mm-sort select { font-size:13px; }.mm-genre-picker { position:relative;min-width:190px; }.mm-genre-picker summary { display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:12px 14px;border:1px solid var(--mm-border);border-radius:11px;background:var(--mm-surface);font-size:12px;min-height:44px; }.mm-genre-picker summary>span:first-child { color:var(--mm-muted);font-size:10px; }.mm-genre-picker summary>span:last-child { margin-left:auto; }.mm-genre-options { position:absolute;top:calc(100% + 8px);left:0;z-index:40;width:260px;max-width:calc(100vw - 40px);max-height:320px;overflow:auto;display:grid;gap:4px;padding:12px;border:1px solid var(--mm-border);border-radius:14px;background:var(--mm-surface);box-shadow:0 18px 50px #0004; }.mm-genre-options>label { display:flex;align-items:center;gap:10px;padding:9px;font-size:13px;color:var(--mm-text);border-radius:8px; }.mm-genre-options>label:hover { background:var(--mm-raised); }
+
+/* Native constraints use the same field feedback as component-owned errors. */
+input[aria-invalid='true'],
+textarea[aria-invalid='true'],
+select[aria-invalid='true'],
+.mm-field input[aria-invalid='true'],
+.mm-field textarea[aria-invalid='true'],
+.mm-field select[aria-invalid='true'] {
+  border-color: var(--mm-danger-text);
+}
+.mm-native-error {
+  display: block;
+  flex-basis: 100%;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  margin-top: 4px;
+}

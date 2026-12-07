@@ -7,19 +7,25 @@
         v-bind="inputAttrs()"
         :value="modelValue ?? ''"
         :required="required"
+        ref="inputElement"
+        data-mm-managed-validation
         :aria-invalid="invalid"
-        :aria-describedby="error ? errorId : undefined"
+        :aria-describedby="describedBy()"
         @input="input"
-        @blur="validate" /><input
+        @blur="validate"
+        @invalid.prevent="validate" /><input
         v-else
         v-bind="inputAttrs()"
         :type="type"
         :value="modelValue ?? ''"
         :required="required"
+        ref="inputElement"
+        data-mm-managed-validation
         :aria-invalid="invalid"
-        :aria-describedby="error ? errorId : undefined"
+        :aria-describedby="describedBy()"
         @input="input"
-        @blur="validate" /><button
+        @blur="validate"
+        @invalid.prevent="validate" /><button
         v-if="canClear()"
         type="button"
         class="mm-button mm-button-ghost"
@@ -46,7 +52,8 @@
 import { useI18n } from 'vue-i18n';
 const { t } = useI18n();
 import BaseIcon from './BaseIcon.vue';
-import { ref, useAttrs, useId } from 'vue';
+import { onBeforeUnmount, onMounted, ref, useAttrs, useId, watch } from 'vue';
+import { validityMessage } from '../validation/nativeConstraints';
 defineOptions({ inheritAttrs: false });
 type Rule = (value: string) => boolean | string | Promise<boolean | string>;
 const props = withDefaults(
@@ -69,6 +76,26 @@ const error = ref('');
 const invalid = ref(false);
 const attrs = useAttrs();
 const errorId = useId();
+const inputElement = ref<HTMLInputElement | HTMLTextAreaElement>();
+let form: HTMLFormElement | null = null;
+onMounted(() => {
+  form = inputElement.value?.form ?? null;
+  form?.addEventListener('reset', resetValidation);
+});
+onBeforeUnmount(() => form?.removeEventListener('reset', resetValidation));
+function describedBy() {
+  return (
+    [attrs['aria-describedby'], error.value ? errorId : undefined].filter(Boolean).join(' ') ||
+    undefined
+  );
+}
+watch(
+  () => props.modelValue,
+  () => {
+    if (invalid.value) void validate();
+  },
+  { flush: 'post' },
+);
 function inputAttrs() {
   const { class: _class, style: _style, ...rest } = attrs;
   void _class;
@@ -91,7 +118,10 @@ function input(event: Event) {
 async function validate() {
   const value = props.modelValue || '';
   const result =
-    props.required && !value.trim() ? 'components.required' : await props.customRules?.(value);
+    props.required && !value.trim()
+      ? 'components.required'
+      : ((inputElement.value && validityMessage(inputElement.value)) ??
+        (await props.customRules?.(value)));
   invalid.value = result === false || typeof result === 'string';
   error.value =
     result === false ? 'components.invalidValue' : typeof result === 'string' ? result : '';

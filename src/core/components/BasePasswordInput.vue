@@ -11,10 +11,12 @@
         :value="modelValue"
         :required="required"
         :disabled="disabled"
+        data-mm-managed-validation
         :aria-invalid="invalid"
         :aria-describedby="describedBy()"
         @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
         @blur="validate"
+        @invalid.prevent="validate"
       />
       <button
         type="button"
@@ -40,6 +42,7 @@ import { useI18n } from 'vue-i18n';
 const { t } = useI18n();
 import { onBeforeUnmount, onDeactivated, onMounted, ref, useAttrs, useId, watch } from 'vue';
 import BaseIcon from './BaseIcon.vue';
+import { validityMessage } from '../validation/nativeConstraints';
 defineOptions({ inheritAttrs: false });
 type Rule = (value: string) => boolean | string | Promise<boolean | string>;
 const props = withDefaults(
@@ -84,7 +87,9 @@ watch(
   () => props.modelValue,
   (value) => {
     if (!value) hidePassword();
+    if (invalid.value) void validate();
   },
+  { flush: 'post' },
 );
 watch(
   () => props.disabled,
@@ -94,9 +99,9 @@ watch(
 );
 onMounted(() => {
   form = inputElement.value?.form ?? null;
-  form?.addEventListener('reset', hidePassword);
+  form?.addEventListener('reset', resetValidation);
 });
-onBeforeUnmount(() => form?.removeEventListener('reset', hidePassword));
+onBeforeUnmount(() => form?.removeEventListener('reset', resetValidation));
 onDeactivated(hidePassword);
 function inputAttrs() {
   const { class: _class, style: _style, ...rest } = attrs;
@@ -114,6 +119,8 @@ async function validate() {
   let result: boolean | string | undefined;
   if (props.required && !props.modelValue)
     result = props.errorTextRequired ? 'components.required' : false;
+  else if (inputElement.value && validityMessage(inputElement.value))
+    result = validityMessage(inputElement.value);
   else if (
     props.validPassword &&
     !/^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[@#$!%*?&])[A-Za-z\d@#$!%*?&]{8,70}$/.test(
