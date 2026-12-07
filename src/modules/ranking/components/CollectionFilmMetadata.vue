@@ -5,6 +5,7 @@ import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import KitService from '~/core/services/KitService';
 import { useUserStore } from '~/core/stores/UserStore';
 import { useI18n } from 'vue-i18n';
+import { movieSynopsis } from 'src/core/i18n/movieSynopsis';
 import { useRuntimeConfig } from '#imports';
 import BaseIcon from '~/core/components/BaseIcon.vue';
 import { fullReleaseDate, tmdbPosterSrcset } from '~/modules/movie/utils/MovieStateUtils';
@@ -15,6 +16,7 @@ const props = defineProps<{ detail: LibraryDetail }>();
 const { t, n, te, locale } = useI18n();
 const base = String(useRuntimeConfig().public.tmdbImageBase || '');
 const film = computed(() => props.detail.film);
+const synopsis = computed(() => movieSynopsis(props.detail, locale.value));
 const addedDate = computed(() => {
   const date = new Date(film.value.created_at);
   return Number.isFinite(date.getTime())
@@ -127,7 +129,7 @@ const imdb = computed(() =>
             : genre.name
         }}</span>
       </div>
-      <p v-if="detail.description" class="mm-synopsis">{{ detail.description }}</p>
+      <p v-if="synopsis" class="mm-synopsis">{{ synopsis }}</p>
       <p v-if="detail.director">
         <span class="mm-muted">{{ t('catalog.movie.directing') }}</span> {{ detail.director }}
       </p>

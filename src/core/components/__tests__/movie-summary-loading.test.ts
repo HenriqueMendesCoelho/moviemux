@@ -160,6 +160,24 @@ describe('external rating consent', () => {
   });
 });
 
+describe('summary synopsis localization', () => {
+  it('updates the provider synopsis in place without another provider request', async () => {
+    const i18n = createI18n({ legacy: false, locale: 'pt-BR', messages: { 'pt-BR': pt, en } });
+    mocks.summary.mockResolvedValue({
+      ...record(1),
+      description_pt_br: 'Uma sinopse em português.',
+      description_en: 'An English synopsis.',
+    });
+    const wrapper = shallowMount(Summary, { props: { movieId: 1 }, global: { plugins: [i18n] } });
+    await flushPromises();
+    expect(wrapper.get('.mm-synopsis').text()).toBe('Uma sinopse em português.');
+    i18n.global.locale.value = 'en';
+    await flushPromises();
+    expect(wrapper.get('.mm-synopsis').text()).toBe('An English synopsis.');
+    expect(mocks.summary).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+});
 describe('summary genre localization', () => {
   it('switches known genre labels without changing unknown labels or movie content', async () => {
     const i18n = createI18n({ legacy: false, locale: 'pt-BR', messages: { 'pt-BR': pt, en } });
