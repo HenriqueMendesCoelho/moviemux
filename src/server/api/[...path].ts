@@ -46,6 +46,7 @@ import { collectionLibraryOperation, invalidLibrary } from '../utils/collection-
 import {
   collectionIntegrationOperation,
   invalidDiscordBackfill,
+  invalidDiscordPresentation,
   invalidCollectionIntegration,
 } from '../utils/collection-integrations';
 import {
@@ -139,7 +140,12 @@ export default defineEventHandler(async (event) => {
     event.res.headers.set('cache-control', 'no-store, private');
     event.res.headers.set('referrer-policy', 'no-referrer');
   }
-  if (integration === 'backfill-preview' || integration === 'backfill-submit') {
+  if (
+    integration === 'backfill-preview' ||
+    integration === 'backfill-submit' ||
+    integration === 'presentation-read' ||
+    integration === 'presentation-write'
+  ) {
     event.res.headers.set('cache-control', 'no-store, private');
     event.res.headers.set('referrer-policy', 'no-referrer');
   }
@@ -431,15 +437,30 @@ export default defineEventHandler(async (event) => {
   } else if (leave || recoveryRating) {
     body = undefined;
   } else if (integration) {
+    if (
+      integration === 'presentation-read' &&
+      (event.req.headers.has('transfer-encoding') ||
+        (event.req.headers.has('content-length') &&
+          event.req.headers.get('content-length') !== '0'))
+    )
+      invalidDiscordPresentation();
     try {
       body = await boundedBody(
         event,
-        integration === 'configure' ? 512 : integration === 'backfill-submit' ? 4096 : 0,
+        integration === 'configure'
+          ? 512
+          : integration === 'presentation-write'
+            ? 1024
+            : integration === 'backfill-submit'
+              ? 4096
+              : 0,
         true,
       );
     } catch {
       if (integration === 'backfill-preview' || integration === 'backfill-submit')
         invalidDiscordBackfill();
+      if (integration === 'presentation-read' || integration === 'presentation-write')
+        invalidDiscordPresentation();
       invalidCollectionIntegration();
     }
   } else if (registration && registrationBodyless(registration)) {

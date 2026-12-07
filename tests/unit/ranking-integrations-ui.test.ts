@@ -11,6 +11,8 @@ const kit = vi.hoisted(() => ({
   configure: vi.fn(),
   disconnect: vi.fn(),
   diagnostics: vi.fn(),
+  presentation: vi.fn(),
+  savePresentation: vi.fn(),
   user: null as { user: { generation: string; isLoged: boolean } } | null,
 }));
 vi.mock('~/core/stores/UserStore', () => ({ useUserStore: () => kit.user }));
@@ -57,6 +59,8 @@ beforeEach(() => {
   kit.list.mockResolvedValue(false);
   kit.configure.mockResolvedValue(true);
   kit.disconnect.mockResolvedValue(false);
+  kit.presentation.mockResolvedValue({ role_id: null, bot_name: null });
+  kit.savePresentation.mockImplementation(async (_id, input) => input);
   kit.diagnostics.mockResolvedValue({
     configured: true,
     dispatch_enabled: true,
@@ -227,4 +231,87 @@ test('late owner read from a previous collection cannot restore denied controls'
   await flushPromises();
   expect(view.text()).toContain(en.notAuthorized);
   expect(view.find('input').exists()).toBe(false);
+});
+
+test.each([
+  ['en', en],
+  ['pt-BR', pt],
+] as const)(
+  'presentation controls require a configured owner and save independently (%s)',
+  async (lang, labels) => {
+    kit.list.mockResolvedValue(true);
+    kit.presentation.mockResolvedValue({ role_id: '123456789012345678', bot_name: 'Cinema' });
+    const view = await show(lang);
+    expect(kit.presentation).toHaveBeenCalledExactlyOnceWith(id, expect.any(AbortSignal));
+    expect(view.text()).toContain(labels.presentation.roleHelp);
+    const role = view.get('#collection-discord-role');
+    const name = view.get('#collection-discord-name');
+    expect((role.element as HTMLInputElement).value).toBe('123456789012345678');
+    expect((name.element as HTMLInputElement).value).toBe('Cinema');
+    expect(button(labels.presentation.save).attributes('disabled')).toBeDefined();
+    await role.setValue('invalid');
+    expect(button(labels.presentation.save).attributes('disabled')).toBeDefined();
+    expect(view.text()).toContain(labels.presentation.invalid);
+    await role.setValue('987654321012345678');
+    await name.setValue('🎬 Film club');
+    const hold = Promise.withResolvers<unknown>();
+    kit.savePresentation.mockReturnValueOnce(hold.promise);
+    await view.get('.mm-discord-presentation form').trigger('submit');
+    expect(kit.savePresentation).toHaveBeenCalledExactlyOnceWith(id, {
+      role_id: '987654321012345678',
+      bot_name: '🎬 Film club',
+    });
+    expect(view.emitted('pending')?.at(-1)).toEqual([true]);
+    expect(button(labels.replace).attributes('disabled')).toBeDefined();
+    expect(button(labels.disconnect).attributes('disabled')).toBeDefined();
+    await view.get('.mm-discord-presentation form').trigger('submit');
+    expect(kit.savePresentation).toHaveBeenCalledTimes(1);
+    hold.resolve({ role_id: '987654321012345678', bot_name: '🎬 Film club' });
+    await flushPromises();
+    expect(view.text()).toContain(labels.presentation.saved);
+    expect(view.emitted('pending')?.at(-1)).toEqual([false]);
+    await click(labels.presentation.clear);
+    expect((role.element as HTMLInputElement).value).toBe('');
+    expect((name.element as HTMLInputElement).value).toBe('');
+    expect(kit.savePresentation).toHaveBeenCalledTimes(1);
+    await view.get('.mm-discord-presentation form').trigger('submit');
+    await flushPromises();
+    expect(kit.savePresentation).toHaveBeenLastCalledWith(id, { role_id: null, bot_name: null });
+    expect(kit.configure).not.toHaveBeenCalled();
+    expect(kit.disconnect).not.toHaveBeenCalled();
+  },
+);
+
+test('unconfigured collection never reads or exposes presentation controls', async () => {
+  const view = await show();
+  expect(kit.presentation).not.toHaveBeenCalled();
+  expect(view.find('.mm-discord-presentation').exists()).toBe(false);
+});
+test('late presentation read cannot populate another collection', async () => {
+  kit.list.mockResolvedValueOnce(true).mockRejectedValueOnce({ response: { status: 403 } });
+  const hold = Promise.withResolvers<unknown>();
+  kit.presentation.mockReturnValueOnce(hold.promise);
+  const view = await show();
+  const signal = kit.presentation.mock.calls[0]?.[1] as AbortSignal;
+  await view.setProps({ rankingId: other });
+  expect(signal.aborted).toBe(true);
+  hold.resolve({ role_id: '123456789012345678', bot_name: 'old' });
+  await flushPromises();
+  expect(view.find('.mm-discord-presentation').exists()).toBe(false);
+  expect(view.text()).toContain(en.notAuthorized);
+});
+test('unconfirmed presentation write requires authoritative reload and does not retry', async () => {
+  kit.list.mockResolvedValue(true);
+  kit.savePresentation.mockRejectedValueOnce(new Error('offline'));
+  const view = await show();
+  await view.get('#collection-discord-name').setValue('Cinema');
+  await view.get('.mm-discord-presentation form').trigger('submit');
+  await flushPromises();
+  expect(view.text()).toContain(en.presentation.unknown);
+  expect(view.find('#collection-discord-name').exists()).toBe(false);
+  expect(kit.savePresentation).toHaveBeenCalledTimes(1);
+  kit.presentation.mockResolvedValueOnce({ role_id: null, bot_name: 'Cinema' });
+  await click(en.presentation.reload);
+  expect((view.get('#collection-discord-name').element as HTMLInputElement).value).toBe('Cinema');
+  expect(kit.savePresentation).toHaveBeenCalledTimes(1);
 });

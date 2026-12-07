@@ -99,5 +99,23 @@
     "submissionUncertain": "Part of the selection could not be confirmed. Remaining batches were not submitted. Nothing will be replayed automatically.",
     "submissionStopped": "The operation stopped; remaining batches were not submitted.",
     "reload": "Reload status"
+  },
+  "presentation": {
+    "title": "Message presentation",
+    "hint": "Customize future Discord messages without changing the webhook or existing message links.",
+    "botName": "Bot display name (optional)",
+    "botPlaceholder": "Use the webhook’s default name",
+    "botHelp": "Shown when new messages are created. Leave blank to use the webhook name.",
+    "roleId": "Role ID (optional)",
+    "rolePlaceholder": "Discord role ID, 17–20 digits",
+    "roleHelp": "Only the first automatic message for a new round mentions this role. Updates and bulk history sync do not ping it.",
+    "loading": "Loading message settings…",
+    "save": "Save presentation",
+    "clear": "Clear fields",
+    "invalid": "Enter a role ID of 17–20 digits and a bot name of up to 80 characters, or leave either field blank.",
+    "saved": "Message presentation saved.",
+    "readFailed": "Could not load message settings.",
+    "unknown": "The change could not be confirmed. Reload the presentation settings before editing again.",
+    "reload": "Reload message settings"
   }
 }

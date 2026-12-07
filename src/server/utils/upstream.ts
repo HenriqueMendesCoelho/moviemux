@@ -576,6 +576,8 @@ export async function upstreamRequest(
   } else if (options.shareToken !== undefined) collectionShareNotFound();
   if (admission && path.includes('?')) invalidCollectionAdmission();
   const integrationLimit = collectionIntegrationOperation(path.split('?', 1)[0]!, options.method);
+  const presentation =
+    integrationLimit === 'presentation-read' || integrationLimit === 'presentation-write';
   const backfill =
     integrationLimit === 'backfill-preview' || integrationLimit === 'backfill-submit';
   const copyLimit = rankingRatingCopyOperation(collectionContractPath(path), options.method);
@@ -592,7 +594,7 @@ export async function upstreamRequest(
   try {
     response = await fetch(target, {
       ...(legacyLink ? { cache: 'no-store' as const, signal: AbortSignal.timeout(5000) } : {}),
-      ...(admission || backfill
+      ...(admission || backfill || presentation
         ? { cache: 'no-store' as const, credentials: 'omit' as const }
         : {}),
       method: options.method,
@@ -618,21 +620,23 @@ export async function upstreamRequest(
         size >
         (backfill
           ? 65536
-          : legacyLink
-            ? 256
-            : admission
-              ? admission === 'queue-list'
-                ? 65536
-                : 1024
-              : registration === 'admin-list'
-                ? 65536
-                : registration && registration !== 'signup'
-                  ? 1024
-                  : copyLimit
-                    ? 'destination' in copyLimit
-                      ? 8192
-                      : 2048
-                    : 4 * 1024 * 1024)
+          : presentation
+            ? 1024
+            : legacyLink
+              ? 256
+              : admission
+                ? admission === 'queue-list'
+                  ? 65536
+                  : 1024
+                : registration === 'admin-list'
+                  ? 65536
+                  : registration && registration !== 'signup'
+                    ? 1024
+                    : copyLimit
+                      ? 'destination' in copyLimit
+                        ? 8192
+                        : 2048
+                      : 4 * 1024 * 1024)
       ) {
         await reader.cancel();
         throw createError({ status: 502, message: 'API response too large' });
@@ -644,7 +648,7 @@ export async function upstreamRequest(
   try {
     const bytes = Buffer.concat(chunks);
     text =
-      admission || backfill || (registration && registration !== 'signup')
+      admission || backfill || presentation || (registration && registration !== 'signup')
         ? new TextDecoder('utf-8', { fatal: true }).decode(bytes)
         : bytes.toString('utf8');
   } catch {

@@ -5,6 +5,10 @@ import { useUserStore } from '~/core/stores/UserStore';
 import BaseConfirmDialog from '~/core/components/BaseConfirmDialog.vue';
 import CollectionDiscordBackfillButton from './CollectionDiscordBackfillButton.vue';
 import service from '../services/RankingIntegrationsService';
+import {
+  discordPresentation,
+  type DiscordPresentation,
+} from '../utils/discordPresentationContract';
 
 const props = withDefaults(defineProps<{ rankingId: string; active?: boolean }>(), {
   active: true,
@@ -23,6 +27,7 @@ async function diagnose() {
     !props.active ||
     !owner.value ||
     diagnosing.value ||
+    presentationWriting.value ||
     writing.value ||
     checking.value ||
     confirming.value
@@ -52,7 +57,33 @@ const writing = ref(false);
 const confirming = ref(false);
 const denied = ref(false);
 const historyPending = ref(false);
-const pending = computed(() => writing.value || confirming.value || historyPending.value);
+const presentation = ref<DiscordPresentation | null>(null);
+const roleId = ref('');
+const botName = ref('');
+const presentationChecking = ref(false);
+const presentationWriting = ref(false);
+const presentationNotice = ref('');
+let presentationRequest: AbortController | undefined;
+const presentationBusy = computed(() => presentationChecking.value || presentationWriting.value);
+const presentationDraft = computed<DiscordPresentation | null>(() => {
+  try {
+    return discordPresentation({
+      role_id: roleId.value.trim() || null,
+      bot_name: botName.value.trim() || null,
+    });
+  } catch {
+    return null;
+  }
+});
+const presentationDirty = computed(
+  () =>
+    !!presentation.value &&
+    (roleId.value !== (presentation.value.role_id ?? '') ||
+      botName.value !== (presentation.value.bot_name ?? '')),
+);
+const pending = computed(
+  () => writing.value || confirming.value || historyPending.value || presentationWriting.value,
+);
 watch(pending, (value) => emit('pending', value), { flush: 'sync' });
 const checking = ref(false);
 const notice = ref('');
@@ -62,10 +93,96 @@ let epoch = 0;
 let mounted = false;
 let request: AbortController | undefined;
 
+function clearPresentation() {
+  presentationRequest?.abort();
+  presentationRequest = undefined;
+  presentation.value = null;
+  roleId.value = '';
+  botName.value = '';
+  presentationChecking.value = false;
+  presentationWriting.value = false;
+  presentationNotice.value = '';
+}
+function applyPresentation(value: DiscordPresentation) {
+  presentation.value = value;
+  roleId.value = value.role_id ?? '';
+  botName.value = value.bot_name ?? '';
+}
+async function readPresentation() {
+  if (!props.active || !owner.value || current.value !== true || presentationBusy.value) return;
+  const started = epoch;
+  presentationRequest?.abort();
+  const req = new AbortController();
+  presentationRequest = req;
+  presentationChecking.value = true;
+  presentationNotice.value = '';
+  try {
+    const result = await service.presentation(props.rankingId, req.signal);
+    if (started === epoch && !req.signal.aborted) applyPresentation(result);
+  } catch (error) {
+    if (started === epoch && !req.signal.aborted) {
+      if ([401, 403, 404].includes(status(error) ?? 0)) deny();
+      else {
+        clearPresentation();
+        presentationNotice.value = 'readFailed';
+      }
+    }
+  } finally {
+    if (started === epoch && !req.signal.aborted) presentationChecking.value = false;
+  }
+}
+async function savePresentation() {
+  const input = presentationDraft.value;
+  if (
+    !props.active ||
+    !owner.value ||
+    !user.user.isLoged ||
+    current.value !== true ||
+    !presentation.value ||
+    !presentationDirty.value ||
+    presentationBusy.value ||
+    writing.value ||
+    checking.value ||
+    confirming.value ||
+    historyPending.value ||
+    uncertain.value
+  )
+    return;
+  if (!input) {
+    presentationNotice.value = 'invalid';
+    return;
+  }
+  const started = epoch;
+  const target = props.rankingId;
+  presentationWriting.value = true;
+  presentationNotice.value = '';
+  try {
+    const value = await service.savePresentation(target, input);
+    if (started !== epoch) return;
+    applyPresentation(value);
+    presentationNotice.value = 'saved';
+  } catch (error) {
+    if (started !== epoch) return;
+    const code = status(error);
+    if ([401, 403, 404].includes(code ?? 0)) deny();
+    else if (code === 400) presentationNotice.value = 'invalid';
+    else {
+      // Do not suggest a retry after an ambiguous mutation or a removed integration.
+      presentation.value = null;
+      roleId.value = '';
+      botName.value = '';
+      presentationNotice.value = 'unknown';
+    }
+  } finally {
+    if (started === epoch) presentationWriting.value = false;
+  }
+}
+
 function clear() {
   epoch++;
   request?.abort();
   diagnosticRequest?.abort();
+  clearPresentation();
   diagnostic.value = undefined;
   diagnosing.value = false;
   diagnosticError.value = false;
@@ -90,6 +207,7 @@ function suspend() {
   epoch++;
   request?.abort();
   diagnosticRequest?.abort();
+  clearPresentation();
   webhook.value = '';
   diagnostic.value = undefined;
   diagnosing.value = false;
@@ -104,7 +222,14 @@ function status(error: unknown): number | undefined {
   return (error as { response?: { status?: number } })?.response?.status;
 }
 async function read() {
-  if (!props.active || !user.user.isLoged || writing.value || checking.value || confirming.value)
+  if (
+    !props.active ||
+    !user.user.isLoged ||
+    writing.value ||
+    checking.value ||
+    confirming.value ||
+    presentationWriting.value
+  )
     return;
   const started = epoch;
   request?.abort();
@@ -116,6 +241,8 @@ async function read() {
     if (started !== epoch) return;
     owner.value = true;
     current.value = value;
+    clearPresentation();
+    if (value) void readPresentation();
     if (uncertain.value) notice.value = 'checked';
     else if (notice.value === 'readFailed') notice.value = '';
     uncertain.value = false;
@@ -164,6 +291,7 @@ async function save(disconnect = false) {
     writing.value ||
     checking.value ||
     uncertain.value ||
+    presentationBusy.value ||
     (!disconnect && confirming.value)
   )
     return;
@@ -188,6 +316,8 @@ async function save(disconnect = false) {
       : await service.configure(target, credential);
     if (started !== epoch) return;
     current.value = result;
+    clearPresentation();
+    if (result) void readPresentation();
     diagnostic.value = undefined;
     notice.value = disconnect ? 'disconnectedNotice' : 'saved';
   } catch (error) {
@@ -213,6 +343,7 @@ function confirmDisconnect() {
     !current.value ||
     writing.value ||
     checking.value ||
+    presentationBusy.value ||
     confirming.value
   )
     return;
@@ -235,7 +366,7 @@ function confirmedDisconnect() {
   <section
     v-if="active && user.user.isLoged"
     class="mm-integrations-settings"
-    :aria-busy="writing || checking"
+    :aria-busy="writing || checking || presentationBusy"
   >
     <header class="mm-integration-heading">
       <div class="mm-integration-brand">
@@ -286,14 +417,16 @@ function confirmedDisconnect() {
             maxlength="300"
             inputmode="url"
             spellcheck="false"
-            :disabled="writing || checking || uncertain || confirming"
+            :disabled="writing || checking || uncertain || confirming || presentationBusy"
           />
         </div>
         <div class="mm-integration-actions">
           <button
             type="submit"
             class="mm-button mm-button-primary"
-            :disabled="writing || checking || uncertain || confirming || !webhook"
+            :disabled="
+              writing || checking || uncertain || confirming || presentationBusy || !webhook
+            "
           >
             {{ t(current ? 'rankingIntegrations.replace' : 'rankingIntegrations.connect') }}
           </button>
@@ -301,7 +434,7 @@ function confirmedDisconnect() {
             v-if="current"
             type="button"
             class="mm-button mm-integration-disconnect"
-            :disabled="writing || checking || uncertain || confirming"
+            :disabled="writing || checking || uncertain || confirming || presentationBusy"
             @click="confirmDisconnect"
           >
             {{ t('rankingIntegrations.disconnect') }}
@@ -323,6 +456,113 @@ function confirmedDisconnect() {
         {{ t('rankingIntegrations.check') }}
       </button>
     </div>
+    <section v-if="owner && current === true" class="mm-diagnostics mm-discord-presentation">
+      <div class="mm-diagnostics-heading">
+        <div>
+          <h3>{{ t('rankingIntegrations.presentation.title') }}</h3>
+          <p class="mm-integration-help">{{ t('rankingIntegrations.presentation.hint') }}</p>
+        </div>
+      </div>
+      <p v-if="presentationChecking" class="mm-integration-help" role="status">
+        {{ t('rankingIntegrations.presentation.loading') }}
+      </p>
+      <form v-if="presentation" class="mm-presentation-form" @submit.prevent="savePresentation">
+        <div class="mm-presentation-fields">
+          <div class="mm-integration-field">
+            <label for="collection-discord-name">{{
+              t('rankingIntegrations.presentation.botName')
+            }}</label>
+            <input
+              id="collection-discord-name"
+              v-model="botName"
+              type="text"
+              autocomplete="off"
+              class="mm-input"
+              maxlength="160"
+              aria-describedby="collection-discord-name-help"
+              :placeholder="t('rankingIntegrations.presentation.botPlaceholder')"
+              :disabled="presentationBusy || writing || checking || confirming || historyPending"
+            />
+            <p id="collection-discord-name-help" class="mm-integration-help mm-field-help">
+              {{ t('rankingIntegrations.presentation.botHelp') }}
+            </p>
+          </div>
+          <div class="mm-integration-field">
+            <label for="collection-discord-role">{{
+              t('rankingIntegrations.presentation.roleId')
+            }}</label>
+            <input
+              id="collection-discord-role"
+              v-model="roleId"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              spellcheck="false"
+              class="mm-input"
+              maxlength="20"
+              aria-describedby="collection-discord-role-help"
+              :placeholder="t('rankingIntegrations.presentation.rolePlaceholder')"
+              :disabled="presentationBusy || writing || checking || confirming || historyPending"
+            />
+            <p id="collection-discord-role-help" class="mm-integration-help mm-field-help">
+              {{ t('rankingIntegrations.presentation.roleHelp') }}
+            </p>
+          </div>
+        </div>
+        <div class="mm-integration-actions">
+          <button
+            type="submit"
+            class="mm-button mm-button-primary"
+            :disabled="
+              !presentationDirty ||
+              !presentationDraft ||
+              presentationBusy ||
+              writing ||
+              checking ||
+              confirming ||
+              historyPending
+            "
+          >
+            {{ t('rankingIntegrations.presentation.save') }}
+          </button>
+          <button
+            type="button"
+            class="mm-button"
+            :disabled="
+              (!roleId && !botName) ||
+              presentationBusy ||
+              writing ||
+              checking ||
+              confirming ||
+              historyPending
+            "
+            @click="
+              roleId = '';
+              botName = '';
+            "
+          >
+            {{ t('rankingIntegrations.presentation.clear') }}
+          </button>
+        </div>
+        <p v-if="!presentationDraft" class="mm-presentation-validation" role="alert">
+          {{ t('rankingIntegrations.presentation.invalid') }}
+        </p>
+      </form>
+      <div v-if="presentationNotice" class="mm-integration-feedback">
+        <p :role="presentationNotice === 'saved' ? 'status' : 'alert'">
+          {{ t(`rankingIntegrations.presentation.${presentationNotice}`) }}
+        </p>
+        <button
+          v-if="!presentation && !presentationChecking"
+          type="button"
+          class="mm-button"
+          :disabled="presentationBusy || checking || writing || confirming || historyPending"
+          @click="readPresentation"
+        >
+          {{ t('rankingIntegrations.presentation.reload') }}
+        </button>
+      </div>
+    </section>
     <section v-if="owner && current === true" class="mm-diagnostics">
       <div class="mm-diagnostics-heading">
         <div>
@@ -331,7 +571,7 @@ function confirmedDisconnect() {
         </div>
         <CollectionDiscordBackfillButton
           :ranking-id="rankingId"
-          :disabled="writing || checking || confirming || uncertain"
+          :disabled="writing || checking || confirming || uncertain || presentationBusy"
           @pending="historyPending = $event"
         />
       </div>
@@ -345,7 +585,7 @@ function confirmedDisconnect() {
         <button
           type="button"
           class="mm-button"
-          :disabled="diagnosing || writing || confirming || checking"
+          :disabled="diagnosing || writing || confirming || checking || presentationWriting"
           @click="diagnose"
         >
           {{ t('rankingIntegrations.checkDiagnostics') }}
@@ -462,7 +702,8 @@ function confirmedDisconnect() {
   line-height: 1.6;
   margin: 0;
 }
-.mm-integration-form {
+.mm-integration-form,
+.mm-presentation-form {
   display: grid;
   gap: 14px;
   min-width: 0;
@@ -486,6 +727,20 @@ function confirmedDisconnect() {
   min-width: 0;
   min-height: 44px;
   max-width: 100%;
+}
+.mm-presentation-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.mm-field-help {
+  font-size: 0.78rem;
+}
+.mm-presentation-validation {
+  margin: 0;
+  color: var(--mm-danger-text);
+  font-size: 0.8rem;
 }
 .mm-integration-actions {
   align-items: stretch;
