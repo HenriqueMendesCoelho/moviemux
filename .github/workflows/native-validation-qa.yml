@@ -1,0 +1,32 @@
+name: MovieMux native validation QA
+on:
+  push:
+    branches: [review/native-form-validation]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test && pnpm lint && pnpm typecheck && pnpm build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - run: python scripts/qa/native-validation-visual-qa.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-form-validation-qa
+          path: qa-artifacts/native-validation/
+          retention-days: 1
