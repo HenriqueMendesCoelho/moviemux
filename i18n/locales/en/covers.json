@@ -23,5 +23,6 @@
   "retry": "Refresh cover",
   "reconciled": "The request was not confirmed. Refresh and verify the current cover.",
   "uncertain": "Unable to verify the current cover. Refresh before trying again.",
+  "settingsShort": "Cover",
   "settings": "Cover settings"
 }

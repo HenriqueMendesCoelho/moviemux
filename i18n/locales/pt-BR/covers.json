@@ -23,5 +23,6 @@
   "retry": "Atualizar capa",
   "reconciled": "A solicitação não foi confirmada. Atualize e confira a capa atual.",
   "uncertain": "Não foi possível verificar a capa atual. Atualize antes de tentar novamente.",
+  "settingsShort": "Capa",
   "settings": "Configurações da capa"
 }

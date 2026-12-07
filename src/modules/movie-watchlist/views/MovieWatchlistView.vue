@@ -46,11 +46,14 @@
           <button
             v-if="coversOn"
             type="button"
-            class="mm-button"
+            class="mm-button mm-cover-settings-entry"
             :disabled="mutationBlocked"
+            :aria-label="t('covers.settings')"
             @click="coverSettings = true"
           >
-            <BaseIcon name="edit" />{{ t('covers.settings') }}
+            <BaseIcon name="edit" />
+            <span class="mm-cover-settings-full">{{ t('covers.settings') }}</span>
+            <span class="mm-cover-settings-short">{{ t('covers.settingsShort') }}</span>
           </button>
           <BaseModal
             v-if="coversOn"
@@ -843,7 +846,13 @@ function cancelReorder() {
 .mm-list-utilities {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   gap: 16px;
+}
+.mm-cover-settings-short {
+  display: none;
 }
 .mm-visibility-control {
   display: inline-flex;
@@ -1043,9 +1052,31 @@ function cancelReorder() {
     margin-bottom: 12px;
   }
   .mm-list-utilities {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
-    justify-content: space-between;
     gap: 8px;
+  }
+  .mm-list-utilities > :deep(.mm-button),
+  .mm-list-utilities > .mm-visibility-control {
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px;
+    gap: 6px;
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+  }
+  .mm-list-utilities > :deep(.mm-button svg),
+  .mm-visibility-control input {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+  }
+  .mm-cover-settings-full {
+    display: none;
+  }
+  .mm-cover-settings-short {
+    display: inline;
   }
   .mm-reorder-toolbar {
     padding: 8px;
