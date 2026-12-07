@@ -1,0 +1,48 @@
+name: V47 consolidated release verification
+on:
+  push:
+    branches: [review/v47-release]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - id: build
+        run: pnpm build
+      - run: |
+          pnpm test:ssr
+          pnpm test:pwa
+          pnpm test:session
+          pnpm test:socket
+          pnpm test:turnstile
+          pnpm test:health
+          pnpm test:i18n:ssr
+      - uses: actions/setup-python@v5
+        if: success()
+        with:
+          python-version: '3.12'
+      - if: success()
+        run: |
+          python -m pip install playwright==1.62.0 pillow
+          python -m playwright install --with-deps chromium
+          python scripts/qa/resource-cover-visual-qa.py
+      - if: always()
+        run: mkdir -p qa-artifacts && git rev-parse HEAD > qa-artifacts/source.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v47-consolidated-qa
+          retention-days: 1
+          path: qa-artifacts/
