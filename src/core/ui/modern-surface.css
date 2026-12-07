@@ -3,6 +3,7 @@
    Existing semantic tokens are retained so every feature inherits the same treatment. */
 :root {
   --mm-bg: #0c1119;
+  --mm-success-text: #78dca0;
   --mm-muted: #aab5c7;
   --mm-surface: rgba(23, 32, 46, 0.68);
   --mm-raised: rgba(34, 47, 64, 0.88);
@@ -29,6 +30,7 @@
 }
 :root[data-theme='light'] {
   --mm-bg: #f2f5f9;
+  --mm-success-text: #087840;
   --mm-muted: #3e4b60;
   --mm-surface: rgba(255, 255, 255, 0.68);
   --mm-raised: rgba(233, 239, 246, 0.94);

@@ -69,9 +69,6 @@ defineExpose({ ask, cancel: () => answer(false) });
   background: color-mix(in srgb, currentColor 10%, transparent);
   border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
 }
-:global(:root[data-theme='light']) .mm-recover-confirm {
-  color: var(--mm-success-text, #087840);
-}
 .mm-recover-cancel {
   color: var(--mm-danger-text);
 }
