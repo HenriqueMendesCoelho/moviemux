@@ -1,0 +1,51 @@
+{
+  "title": "Roulette",
+  "subtitle": "Choose the next film together using participants’ own lists.",
+  "backEvents": "Events",
+  "create": "Create event",
+  "retry": "Try again",
+  "loading": "Loading…",
+  "unavailable": "Could not load the event.",
+  "closed": "This event has closed or is no longer available.",
+  "mutationError": "Could not confirm the action. Check the current state before trying again.",
+  "conflict": "Could not complete the draw. Reconfirm lists, ensure there are films, and refresh the event.",
+  "noEvents": "No active events for you in this collection.",
+  "host": "Host",
+  "invited": "Invitation",
+  "refresh": "Refresh",
+  "chooseRule": "Participation rule",
+  "chooseMembers": "Invite members",
+  "soloHint": "You can start alone. Unaccepted invitations do not prevent a draw.",
+  "more": "Show more",
+  "cancel": "Cancel",
+  "readyCount": "{count} participants ready",
+  "contribution": "My lists",
+  "reconfirm": "Reconfirm",
+  "consentHint": "Only you can see your list names. The draw may reveal a film title from any of your contributed lists.",
+  "noLists": "You have no eligible lists for this rule.",
+  "public": "Public",
+  "private": "Private",
+  "consent": "I agree to contribute these lists under the event rule.",
+  "confirm": "Confirm participation",
+  "result": "Draw result",
+  "drawNumber": "Draw {number}",
+  "untitled": "Untitled film",
+  "waitingResult": "The result will appear here for everyone.",
+  "spin": "Spin roulette",
+  "close": "Close event",
+  "leave": "Leave event",
+  "rules": {
+    "ALL": "All my lists",
+    "ALL_PUBLIC": "All my public lists",
+    "SELECTED": "Selected lists"
+  },
+  "details": {
+    "ALL": "Includes all your lists, public and private, only after your consent.",
+    "ALL_PUBLIC": "Includes all your public lists. Private lists are excluded.",
+    "SELECTED": "Each participant chooses their own lists, including private lists only with consent."
+  },
+  "states": {
+    "READY": "Ready",
+    "INVITED": "Awaiting consent"
+  }
+}

@@ -109,3 +109,48 @@ export function ownStatus(value: unknown, round: string): OwnStatus {
     ...(recovery !== undefined ? { recoverableUntil: recovery as string | null } : {}),
   };
 }
+
+export type Participant = Pick<Review, 'public_code' | 'display_name' | 'deleted' | 'own'>;
+export type ParticipationPage = {
+  round_id: string;
+  revealed: boolean | null;
+  items: Participant[];
+  total: number;
+};
+
+export function participationPage(v: unknown, round: string): ParticipationPage {
+  const x = obj(v);
+  check(
+    Object.keys(x).length === 4 &&
+      x.round_id === round &&
+      (typeof x.revealed === 'boolean' || x.revealed === null) &&
+      Array.isArray(x.items) &&
+      x.items.length <= 50 &&
+      typeof x.total === 'number' &&
+      Number.isSafeInteger(x.total) &&
+      x.total >= x.items.length,
+  );
+  if (x.revealed !== false) check(x.items.length === 0 && x.total === 0);
+  const seen = new Set<string>();
+  const items = x.items.map((value) => {
+    const y = obj(value);
+    check(
+      Object.keys(y).length === 4 &&
+        typeof y.public_code === 'string' &&
+        id.test(y.public_code) &&
+        !seen.has(y.public_code) &&
+        (y.display_name === null ||
+          (typeof y.display_name === 'string' && !y.display_name.includes('@'))) &&
+        typeof y.deleted === 'boolean' &&
+        typeof y.own === 'boolean',
+    );
+    seen.add(y.public_code);
+    return {
+      public_code: y.public_code,
+      display_name: y.display_name,
+      deleted: y.deleted,
+      own: y.own,
+    } as Participant;
+  });
+  return { round_id: round, revealed: x.revealed, items, total: x.total as number };
+}

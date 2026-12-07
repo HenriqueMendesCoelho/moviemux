@@ -197,3 +197,49 @@ describe('independent series and season rating scopes', () => {
     }
   });
 });
+
+it('preserves optional comments and rejects invalid values without accepting extra fields', () => {
+  for (const op of ['rate', 'seriesRate', 'seasonRate'] as const) {
+    expect(JSON.parse(tvBody(op, '{"score":0,"comment":"A note"}')!)).toEqual({
+      score: 0,
+      comment: 'A note',
+    });
+    expect(JSON.parse(tvBody(op, '{"score":0,"comment":null}')!)).toEqual({
+      score: 0,
+      comment: null,
+    });
+    expect(() => tvBody(op, '{"score":0,"comment":42}')).toThrow();
+    expect(() => tvBody(op, JSON.stringify({ score: 0, comment: 'x'.repeat(501) }))).toThrow();
+    expect(() => tvBody(op, '{"score":0,"comment":"fine","other":1}')).toThrow();
+  }
+});
+it('only projects own comment on detail and revealed review comments', () => {
+  const hidden = {
+    episode_id: p,
+    episode_number: 1,
+    air_date: null,
+    runtime: null,
+    revealed: false,
+    own_score: 0,
+    own_comment: 'my opinion',
+    can_reveal: true,
+    review_count: null,
+    total_score: null,
+    average_rating: null,
+  };
+  expect(tvResponse(tvOperation(episode, 'GET')!, 200, hidden)).toMatchObject({
+    own_comment: 'my opinion',
+  });
+  expect(
+    tvResponse(tvOperation(episode + '/reviews', 'GET')!, 200, {
+      revealed: false,
+      reviews: [{ display_name: 'Peer', score: 3, comment: 'concealed' }],
+    }),
+  ).toEqual({ revealed: false, reviews: [] });
+  expect(
+    tvResponse(tvOperation(episode + '/reviews', 'GET')!, 200, {
+      revealed: true,
+      reviews: [{ display_name: 'Peer', score: 3, comment: 'shown' }],
+    }),
+  ).toMatchObject({ reviews: [{ comment: 'shown' }] });
+});

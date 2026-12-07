@@ -65,6 +65,7 @@ export interface Episode {
   own_score: number | null;
 }
 export interface RatingSummary {
+  own_comment?: string | null;
   own_score: number | null;
   revealed: boolean;
   can_reveal: boolean;
@@ -83,6 +84,7 @@ export interface SeasonRating extends RatingSummary {
 export type ScopedRating = SeriesRating | SeasonRating;
 export type RatingScope = { kind: 'series' } | { kind: 'season'; seasonId: string };
 export interface Review {
+  comment?: string | null;
   display_name: string;
   progression_badge?: BadgeProjection;
   avatar_url?: string;

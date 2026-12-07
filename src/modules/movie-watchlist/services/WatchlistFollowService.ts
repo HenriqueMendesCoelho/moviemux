@@ -4,6 +4,7 @@ import {
   isFollowLimit,
   isWatchlistId,
   readFollowedPage,
+  readFollowerPage,
   readFollowStatus,
 } from '../follow-contract';
 
@@ -20,6 +21,20 @@ export const WatchlistFollowService = {
     });
     const page = readFollowedPage(result.data, limit, after);
     if (!page) throw new Error('Invalid followed list response');
+    return page;
+  },
+  async followers(id: string, after?: string, limit = FOLLOWED_LIMIT) {
+    if (
+      !isWatchlistId(id) ||
+      !isFollowLimit(limit) ||
+      (after !== undefined && !isWatchlistId(after))
+    )
+      throw new Error('Invalid follower list page');
+    const result = await http.get('/user/wishlist/' + id + '/followers', {
+      params: { limit, ...(after ? { after } : {}) },
+    });
+    const page = readFollowerPage(result.data, limit, after);
+    if (!page) throw new Error('Invalid follower page response');
     return page;
   },
   async status(id: string) {

@@ -7,7 +7,6 @@ import { collectionPoster } from '../utils/collectionPoster';
 const props = defineProps<{ collectionId: string; generation: string; coverImages?: string[] }>();
 const root = ref<HTMLElement>();
 const images = ref<string[]>([]);
-const customReady = ref(false);
 const base = String(useRuntimeConfig().public.tmdbImageBase || '');
 let observer: IntersectionObserver | undefined;
 let controller: AbortController | undefined;
@@ -65,12 +64,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div
-    ref="root"
-    class="collection-cover"
-    :class="{ 'custom-ready': customReady }"
-    aria-hidden="true"
-  >
+  <div ref="root" class="collection-cover" aria-hidden="true">
     <div class="cover-icon">
       <svg viewBox="0 0 100 80" fill="none">
         <rect
@@ -122,18 +116,18 @@ onBeforeUnmount(() => {
       kind="collection"
       :resource-id="collectionId"
       lazy
-      @ready="customReady = $event"
     />
   </div>
 </template>
 
 <style scoped>
 .collection-cover {
-  flex: 0 0 146px;
+  flex: 0 0 auto;
   position: relative;
   display: grid;
   place-items: center;
-  height: 146px;
+  width: 100%;
+  aspect-ratio: 16/9;
   overflow: hidden;
   isolation: isolate;
   color: var(--mm-link);
@@ -141,11 +135,6 @@ onBeforeUnmount(() => {
     radial-gradient(ellipse at 50% 80%, #00f6ff18, transparent 80%),
     linear-gradient(145deg, var(--mm-raised), var(--mm-bg));
   border-bottom: 1px solid var(--mm-border);
-}
-.collection-cover.custom-ready {
-  flex-basis: auto;
-  height: auto;
-  aspect-ratio: 16/9;
 }
 .custom-collection-cover {
   position: absolute;

@@ -37,6 +37,12 @@
               @change="onShareToggle"
             /><span>{{ t('library.publicList') }}</span></label
           >
+          <WatchlistFollowers
+            v-if="watchlist.shareable && !allowDrag"
+            :key="viewKey"
+            :list-id="watchlist.id"
+            :disabled="mutationBlocked"
+          />
           <button
             v-if="coversOn"
             type="button"
@@ -307,6 +313,7 @@ import BaseDialogFormMovieSummary from 'src/core/components/BaseDialogFormMovieS
 import MovieWatchlistPageTitle from '../components/MovieWatchlistPageTitle.vue';
 import MovieWatchlistCleanupBtn from '../components/MovieWatchlistCleanupBtn.vue';
 import WatchlistFollowControls from '../components/WatchlistFollowControls.vue';
+import WatchlistFollowers from '../components/WatchlistFollowers.vue';
 import WatchlistCollectionIntersection from '../components/WatchlistCollectionIntersection.vue';
 import MovieWatchlistImageCard from '../components/MovieWatchlistImageCard.vue';
 import MovieWatchlistService from '../services/MovieWatchlistService';

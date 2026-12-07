@@ -39,7 +39,8 @@
     "MANAGE_MEMBERS": "Member administration grant",
     "REVEAL_OWN_ENTRY": "Reveal ratings for films they added",
     "EDIT_COVER": "Edit collection cover",
-    "REVEAL_ENTRY": "Reveal ratings for any film"
+    "REVEAL_ENTRY": "Reveal ratings for any film",
+    "CREATE_ROULETTE_EVENT": "Create roulette events"
   },
   "search": "Search loaded members",
   "notFound": "No loaded members match your search.",

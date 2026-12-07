@@ -4,7 +4,8 @@ export type NotificationKind =
   | 'COLLECTION_MOVIE_ADDED'
   | 'RECOMMENDATION_RECEIVED'
   | 'FRIENDSHIP_REQUESTED'
-  | 'WATCHLIST_MOVIE_ADDED';
+  | 'WATCHLIST_MOVIE_ADDED'
+  | 'WATCHLIST_FOLLOWED';
 export interface NotificationItem {
   notification_id: string;
   kind: NotificationKind;
@@ -75,7 +76,7 @@ export function readNotificationItem(value: unknown): NotificationItem | undefin
       (row.collection_name !== null && !text(row.collection_name, 120))
     )
       return;
-  } else if (row.kind === 'WATCHLIST_MOVIE_ADDED') {
+  } else if (row.kind === 'WATCHLIST_MOVIE_ADDED' || row.kind === 'WATCHLIST_FOLLOWED') {
     if (
       !isNotificationId(row.scope_id) ||
       row.scope_id !== row.target_id ||
@@ -137,6 +138,7 @@ export function notificationDestination(item: NotificationItem) {
         name: 'collection-film',
         params: { rankingId: item.scope_id!, entryId: item.target_id },
       };
+    case 'WATCHLIST_FOLLOWED':
     case 'WATCHLIST_MOVIE_ADDED':
       return { name: 'movie-watchlist-id', params: { id: item.target_id } };
     case 'RECOMMENDATION_RECEIVED':

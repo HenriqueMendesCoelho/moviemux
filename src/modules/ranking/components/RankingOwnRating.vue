@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import { useI18n } from 'vue-i18n';
 import RatingCommentField from './RatingCommentField.vue';
 import { normalizeRatingComment } from '../utils/ratingComment';
+import MediaScorePicker from '~/core/components/MediaScorePicker.vue';
 import BaseModal from '~/core/components/BaseModal.vue';
 import SelfIdentityBadges from '~/modules/progression/components/SelfIdentityBadges.vue';
 import reviewService from '../services/CollectionRoundReviewsService';
@@ -355,24 +356,17 @@ async function save() {
         <SelfIdentityBadges ref="identity" class="mm-own-identity" show-name />
         <p>{{ targetLabel }}</p>
         <label :for="inputId">{{ t('rankingOwnRating.score') }}</label>
-        <div
+        <MediaScorePicker
           v-if="autoStatus"
-          class="mm-score-options"
-          role="group"
-          :aria-label="t('rankingOwnRating.score')"
-        >
-          <button
-            v-for="score in 11"
-            :key="score"
-            type="button"
-            class="mm-score-option"
-            :aria-pressed="draft === String(score - 1)"
-            :disabled="pending"
-            @click="draft = String(score - 1)"
-          >
-            {{ score - 1 }}
-          </button>
-        </div>
+          :model-value="/^(?:[0-9]|10)$/.test(draft) ? Number(draft) : null"
+          :label="t('rankingOwnRating.score')"
+          :disabled="pending"
+          @update:model-value="
+            (score) => {
+              if (score !== null) draft = String(score);
+            }
+          "
+        />
         <input
           :id="inputId"
           ref="field"
@@ -420,31 +414,6 @@ async function save() {
   font-weight: 650;
 }
 
-.mm-score-options {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
-}
-.mm-score-option {
-  min-height: 44px;
-  padding: 8px;
-  border: 1px solid var(--mm-border);
-  border-radius: 10px;
-  background: var(--mm-raised);
-  color: var(--mm-text);
-  font-weight: 700;
-  cursor: pointer;
-}
-.mm-score-option[aria-pressed='true'] {
-  color: var(--mm-link);
-  border-color: var(--mm-link);
-  background: var(--mm-surface);
-}
-@media (max-width: 420px) {
-  .mm-score-options {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
 .mm-own-actions {
   display: flex;
   flex-wrap: wrap;

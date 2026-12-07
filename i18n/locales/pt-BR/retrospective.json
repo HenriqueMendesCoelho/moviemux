@@ -1,0 +1,23 @@
+{
+  "title": "Retrospectiva",
+  "eyebrow": "Seu ano no MovieMux",
+  "subtitle": "Relembre sua atividade de cinema no ano.",
+  "personal": "Minha retrospectiva",
+  "collection": "Coleção",
+  "scope": "Escopo",
+  "year": "Ano",
+  "collectionError": "Não foi possível carregar as coleções.",
+  "retry": "Tentar novamente",
+  "loading": "Carregando retrospectiva…",
+  "error": "Não foi possível carregar a retrospectiva.",
+  "partial": "Os dados deste ano ainda estão em andamento.",
+  "empty": "Nenhuma avaliação registrada neste período.",
+  "films": "Filmes",
+  "ratings": "Avaliações",
+  "hours": "Horas estimadas",
+  "average": "Média",
+  "monthly": "Avaliações por mês",
+  "topFilms": "Destaques do ano",
+  "untitled": "Filme sem título",
+  "estimate": "O tempo é estimado pelas rodadas avaliadas, não pelo tempo real assistido."
+}

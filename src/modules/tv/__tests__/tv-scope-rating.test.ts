@@ -155,3 +155,27 @@ test('account generation invalidates pending reveal confirmation and old data', 
   expect(w.text()).not.toContain('Revelar notas');
   w.unmount();
 });
+
+test('comment draft saves with zero and clears when scope changes', async () => {
+  api.scopeRating.mockResolvedValue({ entry_id: e, ...hidden, own_comment: 'series opinion' });
+  const w = component();
+  await flushPromises();
+  expect(w.get('textarea').element.value).toBe('series opinion');
+  await w.get('textarea').setValue('changed');
+  await w
+    .findAll('button')
+    .find((b) => b.text() === 'Salvar')!
+    .trigger('click');
+  await flushPromises();
+  expect(api.scopeRate).toHaveBeenCalledWith(c, e, { kind: 'series' }, 0, 'changed');
+  api.scopeRating.mockResolvedValue({
+    season_id: s,
+    season_number: 1,
+    ...hidden,
+    own_comment: null,
+  });
+  await w.setProps({ scope: { kind: 'season', seasonId: s } });
+  await flushPromises();
+  expect(w.get('textarea').element.value).toBe('');
+  w.unmount();
+});

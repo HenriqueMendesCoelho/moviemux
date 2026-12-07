@@ -1,3 +1,4 @@
+import { avatarProjection } from '../profile/avatar/contract';
 export const FOLLOWED_LIMIT = 20;
 export type FollowStatus = { following: boolean; muted: boolean };
 export type FollowedWatchlist = {
@@ -80,6 +81,42 @@ export function readFollowedPage(
       items.length !== limit ||
       page.next_cursor !== items.at(-1)?.id ||
       page.next_cursor === after)
+  )
+    return;
+  return { items, next_cursor: page.next_cursor as string | null };
+}
+
+export type WatchlistFollower = { id: string; name: string; avatar_url: string | null };
+export type WatchlistFollowerPage = { items: WatchlistFollower[]; next_cursor: string | null };
+export function readFollowerPage(
+  value: unknown,
+  limit: number,
+  after?: string,
+): WatchlistFollowerPage | undefined {
+  const page = exactRecord(value, ['items', 'next_cursor']);
+  if (!page || !isFollowLimit(limit) || !Array.isArray(page.items) || page.items.length > limit)
+    return;
+  const items: WatchlistFollower[] = [];
+  let previous = after;
+  for (const item of page.items) {
+    const row = exactRecord(item, ['id', 'name', 'avatar_url']);
+    if (
+      !row ||
+      !isWatchlistId(row.id) ||
+      (previous !== undefined && row.id <= previous) ||
+      !text(row.name, 150)
+    )
+      return;
+    const avatar = avatarProjection(row.avatar_url);
+    if (avatar === undefined) return;
+    items.push({ id: row.id, name: row.name, avatar_url: avatar });
+    previous = row.id;
+  }
+  if (
+    page.next_cursor !== null &&
+    (!isWatchlistId(page.next_cursor) ||
+      items.length !== limit ||
+      page.next_cursor !== items.at(-1)?.id)
   )
     return;
   return { items, next_cursor: page.next_cursor as string | null };

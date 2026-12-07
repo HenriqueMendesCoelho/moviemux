@@ -67,15 +67,27 @@ export const tvApi = {
     ).data,
   scopeReviews: async (id: string, e: string, scope: RatingScope) =>
     (await api.get<Reviews>(scopedRating(id, e, scope) + '/reviews')).data,
-  scopeRate: async (id: string, e: string, scope: RatingScope, score: number) =>
-    api.put(scopedRating(id, e, scope) + '/rating/me', { score }),
+  scopeRate: async (
+    id: string,
+    e: string,
+    scope: RatingScope,
+    score: number,
+    comment?: string | null,
+  ) =>
+    api.put(scopedRating(id, e, scope) + '/rating/me', {
+      score,
+      ...(comment === undefined ? {} : { comment }),
+    }),
   scopeReveal: async (id: string, e: string, scope: RatingScope) =>
     api.post(scopedRating(id, e, scope) + '/reveal'),
   episode: async (id: string, e: string, p: string) =>
     (await api.get<EpisodeDetail>(episode(id, e, p))).data,
   reviews: async (id: string, e: string, p: string) =>
     (await api.get<Reviews>(episode(id, e, p) + '/reviews')).data,
-  rate: async (id: string, e: string, p: string, score: number) =>
-    api.put(episode(id, e, p) + '/rating/me', { score }),
+  rate: async (id: string, e: string, p: string, score: number, comment?: string | null) =>
+    api.put(episode(id, e, p) + '/rating/me', {
+      score,
+      ...(comment === undefined ? {} : { comment }),
+    }),
   reveal: async (id: string, e: string, p: string) => api.post(episode(id, e, p) + '/reveal'),
 };

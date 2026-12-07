@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MediaScorePicker from '~/core/components/MediaScorePicker.vue';
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRuntimeConfig } from '#imports';
@@ -440,18 +441,13 @@ async function reconcileRating(retry = false) {
             <fieldset v-if="canRate" class="mm-quick-score" :disabled="busy">
               <legend>{{ t('quickCollectionAdd.optionalScore') }}</legend>
               <p class="mm-muted">{{ t('quickCollectionAdd.scoreHint') }}</p>
-              <div class="mm-quick-scores">
-                <button
-                  v-for="value in 11"
-                  :key="value"
-                  type="button"
-                  class="mm-button"
-                  :aria-pressed="score === value - 1"
-                  @click="score = score === value - 1 ? null : value - 1"
-                >
-                  {{ value - 1 }}
-                </button>
-              </div>
+              <MediaScorePicker
+                v-model="score"
+                class="mm-quick-scores"
+                :label="t('quickCollectionAdd.optionalScore')"
+                :disabled="busy"
+                allow-deselect
+              />
               <button v-if="score !== null" type="button" class="mm-link" @click="score = null">
                 {{ t('quickCollectionAdd.clearScore') }}
               </button>
@@ -644,22 +640,6 @@ async function reconcileRating(retry = false) {
   font-size: 0.8rem;
   margin: 4px 0 8px;
 }
-.mm-quick-scores {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px;
-}
-.mm-quick-scores button {
-  min-width: 0;
-  padding: 4px;
-  min-height: 44px;
-}
-.mm-quick-scores button[aria-pressed='true'] {
-  background: var(--mm-link);
-  color: var(--mm-bg);
-  border-color: var(--mm-link);
-  font-weight: 700;
-}
 .mm-quick-actions {
   display: flex;
   align-items: center;
@@ -725,14 +705,6 @@ async function reconcileRating(retry = false) {
     gap: 4px;
     font-size: 0.84rem;
     line-height: 1.2;
-  }
-  .mm-quick-scores {
-    gap: 4px;
-  }
-}
-@media (max-width: 340px) {
-  .mm-quick-scores {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 </style>

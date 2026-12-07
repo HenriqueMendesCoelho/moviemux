@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import RatingCommentField from '../ranking/components/RatingCommentField.vue';
+import { normalizeRatingComment } from '../ranking/utils/ratingComment';
+import MediaScorePicker from '~/core/components/MediaScorePicker.vue';
+import MediaReviewIdentity from '~/core/components/MediaReviewIdentity.vue';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import AccountAvatar from '~/core/components/AccountAvatar.vue';
-import AccountIdentityBadges from '~/modules/progression/components/AccountIdentityBadges.vue';
 import SelfIdentityBadges from '~/modules/progression/components/SelfIdentityBadges.vue';
 import BaseConfirmDialog from '~/core/components/BaseConfirmDialog.vue';
 import BaseSkeleton from '~/core/components/BaseSkeleton.vue';
@@ -22,6 +24,8 @@ const user = useUserStore();
 const detail = ref<ScopedRating>();
 const reviews = ref<Review[]>([]);
 const ownScore = ref<number | null>(null);
+const commentDraft = ref('');
+const commentError = ref(false);
 const loading = ref(true);
 const busy = ref(false);
 const error = ref(false);
@@ -46,6 +50,8 @@ function reset() {
   detail.value = undefined;
   reviews.value = [];
   ownScore.value = null;
+  commentDraft.value = '';
+  commentError.value = false;
   error.value = false;
   loading.value = true;
   busy.value = false;
@@ -83,11 +89,14 @@ async function load() {
     }
     detail.value = data;
     ownScore.value = data.own_score;
+    commentDraft.value = data.own_comment ?? '';
   } catch {
     if (valid(epoch)) {
       detail.value = undefined;
       reviews.value = [];
       ownScore.value = null;
+      commentDraft.value = '';
+      commentError.value = false;
       error.value = true;
     }
   } finally {
@@ -114,7 +123,22 @@ async function mutate(work: (ctx: ReturnType<typeof context>) => Promise<unknown
 function save() {
   const score = ownScore.value;
   if (!props.canRate || !isScore(score)) return;
-  void mutate(({ collection, entry, scope }) => tvApi.scopeRate(collection, entry, scope, score));
+  let comment: string | null | undefined;
+  try {
+    comment =
+      detail.value?.own_comment === undefined
+        ? undefined
+        : normalizeRatingComment(commentDraft.value);
+    commentError.value = false;
+  } catch {
+    commentError.value = true;
+    return;
+  }
+  void mutate(({ collection, entry, scope }) =>
+    comment === undefined
+      ? tvApi.scopeRate(collection, entry, scope, score)
+      : tvApi.scopeRate(collection, entry, scope, score, comment),
+  );
 }
 function askReveal() {
   if (busy.value || loading.value || !detail.value?.can_reveal || detail.value.revealed) return;
@@ -167,20 +191,13 @@ onBeforeUnmount(() => {
     <template v-else-if="detail">
       <div v-if="canRate" class="tw:grid tw:gap-2">
         <span>{{ t('tv.ownScore') }} <SelfIdentityBadges :show-name="true" /></span>
-        <div class="tw:flex tw:flex-wrap tw:gap-2">
-          <button
-            v-for="score in 11"
-            :key="score"
-            type="button"
-            class="mm-button tw:min-w-10"
-            :class="{ 'mm-button-primary': ownScore === score - 1 }"
-            :aria-pressed="ownScore === score - 1"
-            :disabled="busy"
-            @click="ownScore = score - 1"
-          >
-            {{ score - 1 }}
-          </button>
-        </div>
+        <MediaScorePicker v-model="ownScore" :label="t('tv.ownScore')" :disabled="busy" />
+        <RatingCommentField
+          v-if="detail.own_comment !== undefined"
+          v-model="commentDraft"
+          :disabled="busy"
+        />
+        <p v-if="commentError" role="alert">{{ t('rankingOwnRating.invalidComment') }}</p>
         <button
           type="button"
           class="mm-button mm-button-primary tw:justify-self-start"
@@ -190,26 +207,29 @@ onBeforeUnmount(() => {
           {{ t('tv.save') }}
         </button>
       </div>
-      <p v-else>{{ t('tv.ownScore') }}: {{ detail.own_score ?? '–' }}</p>
+      <template v-else>
+        <p>{{ t('tv.ownScore') }}: {{ detail.own_score ?? '–' }}</p>
+        <p v-if="detail.own_comment" class="tw:whitespace-pre-wrap tw:break-words">
+          {{ detail.own_comment }}
+        </p>
+      </template>
       <template v-if="detail.revealed">
         <strong>{{ t('tv.average') }}: {{ detail.average_rating ?? '–' }}</strong>
         <div
           v-for="(r, i) in reviews"
           :key="i"
-          class="tw:flex tw:justify-between tw:rounded-lg tw:bg-sky-500/5 tw:p-3"
+          class="tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:gap-2 tw:rounded-lg tw:bg-sky-500/5 tw:p-3"
         >
-          <span
-            class="mm-tv-review-identity tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-1"
-          >
-            <AccountAvatar
-              class="mm-inline-avatar"
-              :name="r.display_name"
-              :avatar-url="r.avatar_url"
-            />
-            <span class="tw:min-w-0 tw:break-words">{{ r.display_name }}</span>
-            <AccountIdentityBadges :badge="r.progression_badge" />
-          </span>
+          <MediaReviewIdentity
+            class="mm-tv-review-identity"
+            :label="r.display_name"
+            :avatar-url="r.avatar_url"
+            :badge="r.progression_badge"
+          />
           <strong class="tw:shrink-0">{{ r.score }}</strong>
+          <p v-if="r.comment" class="tw:col-span-full tw:whitespace-pre-wrap tw:break-words">
+            {{ r.comment }}
+          </p>
         </div>
       </template>
       <template v-else>
@@ -228,13 +248,3 @@ onBeforeUnmount(() => {
     <BaseConfirmDialog ref="confirm" @ok="reveal" @cancel="revealEpoch = undefined" />
   </section>
 </template>
-
-<style scoped>
-.mm-inline-avatar {
-  width: 28px;
-  height: 28px;
-  vertical-align: middle;
-  font-size: 0.7rem;
-  margin-inline-end: 4px;
-}
-</style>

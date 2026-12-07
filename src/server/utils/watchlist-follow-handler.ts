@@ -10,10 +10,13 @@ import {
   isFollowLimit,
   readFollowStatus,
   readFollowedPage,
+  readFollowerPage,
 } from '../../modules/movie-watchlist/follow-contract';
 
 export function watchlistFollowOperation(path: string, method: string) {
   if (path === '/user/wishlist/followed' && method === 'GET') return 'list';
+  const followers = /^\/user\/wishlist\/([^/]+)\/followers$/.exec(path);
+  if (followers && isWatchlistId(followers[1]) && method === 'GET') return 'followers';
   const match = /^\/user\/wishlist\/([^/]+)\/follow$/.exec(path);
   if (match && isWatchlistId(match[1])) {
     if (method === 'GET') return 'status';
@@ -33,7 +36,8 @@ export function followQuery(operation: string, raw?: string) {
     limit: FOLLOWED_LIMIT,
   };
   if (raw === undefined) return result;
-  if (operation !== 'list' || !raw || raw.length > 100) return invalid();
+  if ((operation !== 'list' && operation !== 'followers') || !raw || raw.length > 100)
+    return invalid();
   const params = new URLSearchParams();
   for (const pair of raw.split('&')) {
     const [key, value, ...extra] = pair.split('=');
@@ -165,7 +169,11 @@ export default defineEventHandler(async (event) => {
     return badResponse();
   }
   const valid =
-    operation === 'list' ? readFollowedPage(data, page.limit, page.after) : readFollowStatus(data);
+    operation === 'list'
+      ? readFollowedPage(data, page.limit, page.after)
+      : operation === 'followers'
+        ? readFollowerPage(data, page.limit, page.after)
+        : readFollowStatus(data);
   if (!valid || (operation === 'follow' && 'following' in valid && !valid.following))
     return badResponse();
   return valid;

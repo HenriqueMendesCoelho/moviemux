@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import RatingCommentField from '../ranking/components/RatingCommentField.vue';
+import { normalizeRatingComment } from '../ranking/utils/ratingComment';
+import MediaScorePicker from '~/core/components/MediaScorePicker.vue';
+import MediaReviewIdentity from '~/core/components/MediaReviewIdentity.vue';
 import AccountAvatar from '~/core/components/AccountAvatar.vue';
 import AccountIdentityBadges from '~/modules/progression/components/AccountIdentityBadges.vue';
 import SelfIdentityBadges from '~/modules/progression/components/SelfIdentityBadges.vue';
@@ -9,8 +13,11 @@ import BaseContainerMain from '~/core/components/BaseContainerMain.vue';
 import BaseConfirmDialog from '~/core/components/BaseConfirmDialog.vue';
 import BaseSkeleton from '~/core/components/BaseSkeleton.vue';
 import BaseIcon from '~/core/components/BaseIcon.vue';
-import RecommendMediaButton from '~/modules/recommendations/components/RecommendMediaButton.vue';
-import { tmdbImageUrl } from '~/modules/movie/utils/MovieStateUtils';
+import BaseToolbarSearch from '~/core/components/BaseToolbarSearch.vue';
+import FilmCardDensityToggle from '~/core/components/FilmCardDensityToggle.vue';
+import { useFilmCardDensity } from '~/core/composables/useFilmCardDensity';
+import TvPosterCard from './TvPosterCard.vue';
+import '~/core/ui/film-card-density.css';
 import { useUserStore } from '~/core/stores/UserStore';
 import { tvApi } from './api';
 import TvScopeRating from './TvScopeRating.vue';
@@ -30,8 +37,7 @@ import type {
   Series,
 } from './contract';
 const { t, locale } = useI18n();
-const imageBase = String(useRuntimeConfig().public.tmdbImageBase || '');
-const failedPosters = ref(new Set<number>());
+const density = useFilmCardDensity();
 const route = useRoute(),
   router = useRouter(),
   user = useUserStore();
@@ -64,11 +70,18 @@ const members = ref<Member[]>([]),
 const cursor = ref<string | null>(null),
   searchPage = ref(1),
   searchTotal = ref(0);
+const committedQuery = ref(''),
+  committedLanguage = ref<'pt-BR' | 'en-US'>('en-US'),
+  searchBusy = ref(false),
+  searchError = ref(false),
+  searched = ref(false);
 const name = ref(''),
   admission = ref<Admission>('INVITATION'),
   email = ref(''),
   query = ref(''),
   ownScore = ref<number | null>(null);
+const commentDraft = ref(''),
+  commentError = ref(false);
 const busy = ref(false),
   loading = ref(true),
   error = ref(false),
@@ -104,7 +117,7 @@ function reset() {
   ratingScope.value = undefined;
   reviews.value = [];
   members.value = [];
-  searchResults.value = [];
+  clearSearch();
   cursor.value = null;
   busy.value = false;
   error.value = false;
@@ -118,6 +131,8 @@ function reset() {
   name.value = '';
   admission.value = 'INVITATION';
   ownScore.value = null;
+  commentDraft.value = '';
+  commentError.value = false;
   confirmation = undefined;
 }
 function denied(err: unknown) {
@@ -291,19 +306,60 @@ function saveGrants(m: Member) {
     }
   });
 }
-async function search(page = 1) {
-  const value = query.value.trim();
-  if (!value || Array.from(value).length > 100 || busy.value) return;
-  const seq = ++searchRequest;
-  await action(async (epoch) => {
-    searchResults.value = [];
-    const response = await tvApi.search(value, locale.value === 'pt-BR' ? 'pt-BR' : 'en-US', page);
+function clearSearch() {
+  searchRequest++;
+  query.value = '';
+  committedQuery.value = '';
+  searchResults.value = [];
+  searchPage.value = 1;
+  searchTotal.value = 0;
+  searchBusy.value = false;
+  searchError.value = false;
+  searched.value = false;
+}
+function toggleSearch() {
+  searchOpen.value = !searchOpen.value;
+  if (!searchOpen.value) clearSearch();
+}
+async function search(page = 1, submit = true) {
+  const value = submit ? query.value.trim() : committedQuery.value;
+  if (!searchOpen.value || !has('ADD_ENTRY') || !value || Array.from(value).length > 100) return;
+  if (submit && searchBusy.value && value === committedQuery.value) return;
+  if (!submit && (searchBusy.value || page < 1 || page > Math.max(1, searchTotal.value))) return;
+  const seq = ++searchRequest,
+    epoch = current;
+  if (submit) {
+    committedQuery.value = value;
+    committedLanguage.value = locale.value === 'pt-BR' ? 'pt-BR' : 'en-US';
+    searchTotal.value = 0;
+    searchPage.value = 1;
+  }
+  searchResults.value = [];
+  searchPage.value = page;
+  searchBusy.value = true;
+  searchError.value = false;
+  searched.value = true;
+  try {
+    const response = await tvApi.search(value, committedLanguage.value, page);
     if (epoch === current && seq === searchRequest) {
       searchResults.value = response.items;
       searchPage.value = response.page;
       searchTotal.value = response.total_pages;
     }
-  });
+  } catch (err) {
+    if (epoch !== current || seq !== searchRequest) return;
+    if (denied(err)) fail(err);
+    else searchError.value = true;
+  } finally {
+    if (epoch === current && seq === searchRequest) searchBusy.value = false;
+  }
+}
+function submitSearch() {
+  if (!query.value.trim()) return clearSearch();
+  void search();
+}
+function retrySearch() {
+  void search(searchPage.value, false);
 }
 function add(s: Series) {
   void action(async (epoch) => {
@@ -317,6 +373,8 @@ function openRatingScope(scope: RatingScope) {
   selectedEpisode.value = undefined;
   reviews.value = [];
   ownScore.value = null;
+  commentDraft.value = '';
+  commentError.value = false;
   ratingScope.value = scope;
 }
 async function chooseSeason(s: Season) {
@@ -328,6 +386,8 @@ async function chooseSeason(s: Season) {
   selectedEpisode.value = undefined;
   reviews.value = [];
   ownScore.value = null;
+  commentDraft.value = '';
+  commentError.value = false;
   if (!s.synced) return;
   const epoch = current;
   try {
@@ -359,11 +419,14 @@ async function chooseEpisode(id: string) {
   selectedEpisode.value = undefined;
   reviews.value = [];
   ownScore.value = null;
+  commentDraft.value = '';
+  commentError.value = false;
   try {
     const detail = await tvApi.episode(c, e, id);
     if (epoch !== current || req !== episodeRequest) return;
     selectedEpisode.value = detail;
     ownScore.value = detail.own_score;
+    commentDraft.value = detail.own_comment ?? '';
     if (detail.revealed) {
       const result = await tvApi.reviews(c, e, id);
       if (epoch === current && req === episodeRequest && result.revealed)
@@ -377,8 +440,19 @@ function updateOwn() {
   const selected = selectedEpisode.value,
     score = ownScore.value;
   if (!selected || !isScore(score) || !has('RATE_OWN')) return;
+  let comment: string | null | undefined;
+  try {
+    comment =
+      selected.own_comment === undefined ? undefined : normalizeRatingComment(commentDraft.value);
+    commentError.value = false;
+  } catch {
+    commentError.value = true;
+    return;
+  }
   void action(async (epoch) => {
-    await tvApi.rate(collectionId.value, entryId.value, selected.episode_id, score);
+    if (comment === undefined)
+      await tvApi.rate(collectionId.value, entryId.value, selected.episode_id, score);
+    else await tvApi.rate(collectionId.value, entryId.value, selected.episode_id, score, comment);
     if (epoch === current) void progression.refresh();
     if (epoch === current && selectedEpisode.value?.episode_id === selected.episode_id) {
       await chooseEpisode(selected.episode_id);
@@ -403,14 +477,10 @@ function reveal() {
     }),
   );
 }
-const poster = (s: Series) =>
-  failedPosters.value.has(s.tmdb_id)
-    ? ''
-    : tmdbImageUrl(imageBase, s.poster_path ?? undefined, 'w185');
 let stopWatch: (() => void) | undefined;
 onMounted(() => {
   stopWatch = watch(
-    () => [route.path, user.user.generation, user.user.isLoged],
+    () => [route.path, user.user.id, user.user.generation, user.user.isLoged],
     () => void reload(),
     { immediate: true, flush: 'sync' },
   );
@@ -525,11 +595,7 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
       </section>
       <template v-if="collection && !loading && !error && !entryId">
         <div class="tw:flex tw:flex-wrap tw:gap-2">
-          <button
-            v-if="has('ADD_ENTRY')"
-            class="mm-button mm-button-primary"
-            @click="searchOpen = !searchOpen"
-          >
+          <button v-if="has('ADD_ENTRY')" class="mm-button mm-button-primary" @click="toggleSearch">
             {{ t('tv.add') }}</button
           ><button
             v-if="collection.owned || has('INVITE_MEMBER')"
@@ -622,82 +688,83 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
           v-if="searchOpen && has('ADD_ENTRY')"
           class="mm-panel mm-glass-panel tw:grid tw:gap-4 tw:p-5"
         >
-          <form class="tw:flex tw:flex-wrap tw:items-end tw:gap-2" @submit.prevent="search()">
-            <label class="tw:min-w-0 tw:flex-1"
-              >{{ t('tv.search')
-              }}<input v-model="query" required maxlength="100" class="mm-input tw:mt-1" /></label
-            ><button class="mm-button mm-button-primary" :disabled="busy">
-              {{ t('tv.search') }}
-            </button>
+          <form
+            class="mm-browse-toolbar tw:flex tw:min-w-0 tw:items-end tw:gap-2"
+            @submit.prevent="submitSearch"
+          >
+            <BaseToolbarSearch
+              id="tv-catalog-search"
+              class="tw:min-w-0 tw:flex-1"
+              :label="t('tv.search')"
+              :has-value="!!query"
+              :clear-label="t('catalog.clearSearch')"
+              :submit-label="t('tv.search')"
+              @clear="clearSearch"
+            >
+              <input
+                id="tv-catalog-search"
+                v-model="query"
+                type="search"
+                maxlength="100"
+                autocomplete="off"
+                class="mm-toolbar-search-input"
+                @input="!query.trim() && clearSearch()"
+              />
+            </BaseToolbarSearch>
           </form>
-          <div v-for="s in searchResults" :key="s.tmdb_id" class="tw:flex tw:items-center tw:gap-3">
-            <img
-              v-if="poster(s)"
-              :src="poster(s)"
-              @error="failedPosters.add(s.tmdb_id)"
-              alt=""
-              class="tw:h-16 tw:w-11 tw:rounded-md tw:object-cover"
-              loading="lazy"
-            /><span
-              v-else
-              class="tw:grid tw:h-16 tw:w-11 tw:shrink-0 tw:place-items-center tw:rounded-md tw:bg-sky-500/15"
-              ><BaseIcon name="grid"
-            /></span>
-            <span class="tw:min-w-0 tw:flex-1">{{ s.name }}</span>
-            <div class="tw:flex tw:flex-wrap tw:justify-end tw:gap-1">
-              <RecommendMediaButton
-                media-type="TV"
-                :tmdb-id="s.tmdb_id"
-                :title="s.name"
-                :poster="s.poster_path"
-              /><button class="mm-button" :disabled="busy" @click="add(s)">
-                {{ t('tv.add') }}
-              </button>
-            </div>
+          <BaseSkeleton v-if="searchBusy" shape="block" height="6rem" />
+          <div v-else-if="searchError" role="alert">
+            <p>{{ t('tv.error') }}</p>
+            <button class="mm-button" type="button" @click="retrySearch">
+              {{ t('tv.retry') }}
+            </button>
+          </div>
+          <p v-else-if="searched && !searchResults.length" class="mm-muted">
+            {{ t('tv.noSeries') }}
+          </p>
+          <div class="mm-film-grid" :class="{ 'mm-compact': density === 'compact' }">
+            <TvPosterCard
+              v-for="s in searchResults"
+              :key="s.tmdb_id"
+              :series="s"
+              :busy="busy"
+              :can-add="has('ADD_ENTRY')"
+              @add="add(s)"
+            />
           </div>
           <div v-if="searchTotal > 1" class="tw:flex tw:items-center tw:justify-between tw:gap-2">
             <button
               class="mm-button"
-              :disabled="busy || searchPage <= 1"
-              @click="search(searchPage - 1)"
+              type="button"
+              :disabled="searchBusy || searchPage <= 1"
+              @click="search(searchPage - 1, false)"
+              :aria-label="t('catalog.movie.previousPage')"
             >
-              ←</button
-            ><span>{{ searchPage }} / {{ searchTotal }}</span
-            ><button
+              ←
+            </button>
+            <span>{{ searchPage }} / {{ searchTotal }}</span>
+            <button
               class="mm-button"
-              :disabled="busy || searchPage >= searchTotal"
-              @click="search(searchPage + 1)"
+              type="button"
+              :disabled="searchBusy || searchPage >= searchTotal"
+              @click="search(searchPage + 1, false)"
+              :aria-label="t('catalog.movie.nextPage')"
             >
               →
             </button>
           </div>
         </section>
-        <div class="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2 tw:lg:grid-cols-3">
-          <article v-for="s in entries" :key="s.entry_id" class="mm-panel tw:grid tw:gap-2 tw:p-3">
-            <NuxtLink
-              :to="base + '/' + collectionId + '/' + s.entry_id"
-              class="tw:flex tw:items-center tw:gap-3 tw:min-w-0 tw:rounded-lg"
-            >
-              <img
-                v-if="poster(s)"
-                :src="poster(s)"
-                @error="failedPosters.add(s.tmdb_id)"
-                alt=""
-                class="tw:h-24 tw:w-16 tw:shrink-0 tw:rounded-lg tw:object-cover"
-                loading="lazy"
-              /><span
-                v-else
-                class="tw:grid tw:h-24 tw:w-16 tw:shrink-0 tw:place-items-center tw:rounded-lg tw:bg-sky-500/15"
-                ><BaseIcon name="grid" /></span
-              ><strong class="tw:min-w-0">{{ s.name }}</strong>
-            </NuxtLink>
-            <RecommendMediaButton
-              media-type="TV"
-              :tmdb-id="s.tmdb_id"
-              :title="s.name"
-              :poster="s.poster_path"
-            />
-          </article>
+        <div class="mm-density-heading">
+          <h2>{{ t('tv.title') }}</h2>
+          <FilmCardDensityToggle v-model="density" />
+        </div>
+        <div class="mm-film-grid" :class="{ 'mm-compact': density === 'compact' }">
+          <TvPosterCard
+            v-for="s in entries"
+            :key="s.entry_id"
+            :series="s"
+            :to="base + '/' + collectionId + '/' + s.entry_id"
+          />
         </div>
         <p v-if="!entries.length" class="mm-panel tw:p-8 tw:text-center">{{ t('tv.noSeries') }}</p>
         <button v-if="cursor" class="mm-button tw:self-center" :disabled="busy" @click="more">
@@ -784,18 +851,13 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
           <h2>{{ t('tv.episode') }} {{ selectedEpisode.episode_number }}</h2>
           <div v-if="has('RATE_OWN')" class="tw:grid tw:gap-2">
             <span>{{ t('tv.ownScore') }} <SelfIdentityBadges :show-name="true" /></span>
-            <div class="tw:flex tw:flex-wrap tw:gap-2">
-              <button
-                v-for="score in 11"
-                :key="score"
-                class="mm-button tw:min-w-10"
-                :class="{ 'mm-button-primary': ownScore === score - 1 }"
-                :aria-pressed="ownScore === score - 1"
-                @click="ownScore = score - 1"
-              >
-                {{ score - 1 }}
-              </button>
-            </div>
+            <MediaScorePicker v-model="ownScore" :label="t('tv.ownScore')" :disabled="busy" />
+            <RatingCommentField
+              v-if="selectedEpisode.own_comment !== undefined"
+              v-model="commentDraft"
+              :disabled="busy"
+            />
+            <p v-if="commentError" role="alert">{{ t('rankingOwnRating.invalidComment') }}</p>
             <button
               class="mm-button mm-button-primary tw:justify-self-start"
               :disabled="busy || ownScore === null"
@@ -804,25 +866,29 @@ useHead(() => ({ title: 'MovieMux - ' + t('tv.title') }));
               {{ t('tv.save') }}
             </button>
           </div>
+          <p
+            v-if="!has('RATE_OWN') && selectedEpisode.own_comment"
+            class="tw:whitespace-pre-wrap tw:break-words"
+          >
+            {{ selectedEpisode.own_comment }}
+          </p>
           <template v-if="selectedEpisode.revealed"
             ><strong>{{ t('tv.average') }}: {{ selectedEpisode.average_rating ?? '–' }}</strong>
             <div
               v-for="(r, i) in reviews"
               :key="i"
-              class="tw:flex tw:justify-between tw:rounded-lg tw:bg-sky-500/5 tw:p-3"
+              class="tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:gap-2 tw:rounded-lg tw:bg-sky-500/5 tw:p-3"
             >
-              <span
-                class="mm-tv-review-identity tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-1"
-              >
-                <AccountAvatar
-                  class="mm-inline-avatar"
-                  :name="r.display_name"
-                  :avatar-url="r.avatar_url"
-                />
-                <span class="tw:min-w-0 tw:break-words">{{ r.display_name }}</span>
-                <AccountIdentityBadges :badge="r.progression_badge" />
-              </span>
+              <MediaReviewIdentity
+                class="mm-tv-review-identity"
+                :label="r.display_name"
+                :avatar-url="r.avatar_url"
+                :badge="r.progression_badge"
+              />
               <strong class="tw:shrink-0">{{ r.score }}</strong>
+              <p v-if="r.comment" class="tw:col-span-full tw:whitespace-pre-wrap tw:break-words">
+                {{ r.comment }}
+              </p>
             </div></template
           >
           <template v-else

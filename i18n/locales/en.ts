@@ -1,3 +1,5 @@
+import roulette from './en/roulette.json';
+import retrospective from './en/retrospective.json';
 import covers from './en/covers.json';
 import notifications from './en/notifications.json';
 import quickCollectionAdd from './en/quick-collection-add.json';
@@ -33,6 +35,8 @@ import rankingVisibility from './en/ranking-visibility.json';
 import rankingRatingCopy from './en/ranking-rating-copy.json';
 import rankingIntegrations from './en/ranking-integrations.json';
 export default {
+  retrospective,
+  roulette,
   covers,
   notifications,
   quickCollectionAdd,

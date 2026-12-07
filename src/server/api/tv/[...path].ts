@@ -21,7 +21,8 @@ export default defineEventHandler(async (event) => {
   try {
     if (event.url.search.length > 1025) throw new Error('Query too large');
     query = tvQuery(operation.op, event.url.searchParams);
-    const rawBody = await boundedBody(event, 2048, true);
+    const rating = ['rate', 'seriesRate', 'seasonRate'].includes(operation.op);
+    const rawBody = await boundedBody(event, rating ? 4096 : 2048, true);
     body = tvBody(operation.op, rawBody);
     if (
       body !== undefined &&

@@ -47,6 +47,7 @@ const links = [
     label: 'shell.watchlists',
     path: 'M8 5h13 M8 12h13 M8 19h13 M3 5h.01 M3 12h.01 M3 19h.01',
   },
+  { name: 'retrospective', label: 'retrospective.title', path: 'M4 20V10 M10 20V4 M16 20v-7 M22 20V7' },
   { name: 'recommendations', label: 'recommendations.title', path: 'M3 5h18v13H3z M3 6l9 7 9-7' },
   {
     name: 'friends',
@@ -79,7 +80,7 @@ const links = [
       ><NuxtLink
         v-if="
           (!link.admin || user.isAdmin) &&
-          (!['recommendations', 'friends'].includes(link.name) || user.user.isLoged)
+          (!['recommendations', 'friends', 'retrospective'].includes(link.name) || user.user.isLoged)
         "
         :to="
           link.name === 'collection-statistics-start' ? statisticsDestination : { name: link.name }

@@ -1,0 +1,51 @@
+{
+  "title": "Roleta",
+  "subtitle": "Decidam o próximo filme juntos, usando as listas de cada participante.",
+  "backEvents": "Eventos",
+  "create": "Criar evento",
+  "retry": "Tentar novamente",
+  "loading": "Carregando…",
+  "unavailable": "Não foi possível carregar o evento.",
+  "closed": "Este evento foi encerrado ou não está mais disponível.",
+  "mutationError": "Não foi possível confirmar a ação. Confira o estado antes de tentar novamente.",
+  "conflict": "A escolha não pôde ser concluída. Confirme as listas novamente, verifique se há filmes e atualize o evento.",
+  "noEvents": "Nenhum evento ativo para você nesta coleção.",
+  "host": "Anfitrião",
+  "invited": "Convite",
+  "refresh": "Atualizar",
+  "chooseRule": "Regra de participação",
+  "chooseMembers": "Convidar membros",
+  "soloHint": "Você pode criar o evento sozinho. Convites não aceitos não impedem o sorteio.",
+  "more": "Mostrar mais",
+  "cancel": "Cancelar",
+  "readyCount": "{count} participantes prontos",
+  "contribution": "Minhas listas",
+  "reconfirm": "Reconfirmar",
+  "consentHint": "Somente você verá os nomes das suas listas. O resultado do sorteio pode revelar o título de um filme de qualquer uma delas.",
+  "noLists": "Você não possui listas elegíveis para esta regra.",
+  "public": "Pública",
+  "private": "Privada",
+  "consent": "Concordo em contribuir com estas listas de acordo com a regra do evento.",
+  "confirm": "Confirmar participação",
+  "result": "Filme sorteado",
+  "drawNumber": "Sorteio {number}",
+  "untitled": "Filme sem título",
+  "waitingResult": "O resultado aparecerá aqui para todos.",
+  "spin": "Girar roleta",
+  "close": "Encerrar evento",
+  "leave": "Sair do evento",
+  "rules": {
+    "ALL": "Todas as minhas listas",
+    "ALL_PUBLIC": "Todas as minhas listas públicas",
+    "SELECTED": "Listas escolhidas"
+  },
+  "details": {
+    "ALL": "Inclui todas as suas listas, públicas e privadas, somente após seu consentimento.",
+    "ALL_PUBLIC": "Inclui todas as suas listas públicas. Listas privadas não serão incluídas.",
+    "SELECTED": "Cada participante escolhe as próprias listas, incluindo privadas apenas com consentimento."
+  },
+  "states": {
+    "READY": "Pronto",
+    "INVITED": "Aguardando aceite"
+  }
+}

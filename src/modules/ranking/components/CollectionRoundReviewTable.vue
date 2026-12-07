@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import AccountAvatar from '~/core/components/AccountAvatar.vue';
-import AccountIdentityBadges from '~/modules/progression/components/AccountIdentityBadges.vue';
+import MediaReviewIdentity from '~/core/components/MediaReviewIdentity.vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
@@ -212,28 +211,23 @@ onBeforeUnmount(clear);
             :class="{ 'mm-own-review': rating.own }"
           >
             <td>
-              <div class="mm-review-person">
-                <AccountAvatar
-                  class="mm-review-avatar"
-                  :name="label(rating)"
-                  :avatar-url="rating.avatar_url"
-                />
-                <div class="mm-review-identity">
-                  <div class="mm-review-name">
-                    {{ label(rating) }}
-                    <AccountIdentityBadges
-                      v-if="rating.display_name && !rating.deleted"
-                      :badge="rating.progression_badge"
-                    />
-                    <span v-if="rating.own" class="mm-person-label">{{
-                      t('catalog.movie.you')
-                    }}</span>
-                  </div>
-                  <small :title="dateTooltip(rating)" :aria-label="dateTooltip(rating)">{{
-                    date(rating)
-                  }}</small>
-                </div>
-              </div>
+              <MediaReviewIdentity
+                :label="label(rating)"
+                :avatar-url="rating.avatar_url"
+                :badge="
+                  rating.display_name && !rating.deleted ? rating.progression_badge : undefined
+                "
+                :own="rating.own"
+              >
+                <template #own>
+                  <span v-if="rating.own" class="mm-person-label">{{
+                    t('catalog.movie.you')
+                  }}</span>
+                </template>
+                <small :title="dateTooltip(rating)" :aria-label="dateTooltip(rating)">{{
+                  date(rating)
+                }}</small>
+              </MediaReviewIdentity>
               <p v-if="rating.comment" class="mm-review-comment">{{ rating.comment }}</p>
             </td>
             <td>
@@ -352,38 +346,11 @@ onBeforeUnmount(clear);
   width: 24%;
   text-align: center;
 }
-.mm-review-person {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.mm-review-avatar {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  flex-shrink: 0;
-  border-radius: 12px;
-  border: 1px solid var(--mm-border);
-  background: color-mix(in srgb, var(--mm-link) 10%, var(--mm-raised));
-  color: var(--mm-link);
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-.mm-review-identity {
-  min-width: 0;
-}
-.mm-review-identity small {
+small[aria-label] {
   color: var(--mm-muted);
   font-size: 0.72rem;
   display: block;
   margin-top: 3px;
-}
-.mm-own-review .mm-review-avatar {
-  border-color: var(--mm-link);
-}
-.mm-review-name {
-  font-weight: 600;
 }
 .mm-person-label {
   display: inline-block;
@@ -497,13 +464,6 @@ onBeforeUnmount(clear);
   .mm-rating-table tr.mm-own-review {
     border-color: var(--mm-link);
     background: var(--mm-raised);
-  }
-  .mm-review-name {
-    overflow-wrap: anywhere;
-  }
-  .mm-review-avatar {
-    width: 32px;
-    height: 32px;
   }
   .mm-review-controls {
     grid-template-columns: minmax(0, 1fr) 85px;

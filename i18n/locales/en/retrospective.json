@@ -1,0 +1,23 @@
+{
+  "title": "Retrospective",
+  "eyebrow": "Your year on MovieMux",
+  "subtitle": "Look back on your movie activity this year.",
+  "personal": "My retrospective",
+  "collection": "Collection",
+  "scope": "Scope",
+  "year": "Year",
+  "collectionError": "Collections could not be loaded.",
+  "retry": "Try again",
+  "loading": "Loading retrospective…",
+  "error": "Could not load the retrospective.",
+  "partial": "This year is still in progress.",
+  "empty": "No ratings recorded in this period.",
+  "films": "Movies",
+  "ratings": "Ratings",
+  "hours": "Estimated hours",
+  "average": "Average",
+  "monthly": "Ratings by month",
+  "topFilms": "Highlights of the year",
+  "untitled": "Untitled movie",
+  "estimate": "Time is estimated from rated rounds, not actual watch time."
+}

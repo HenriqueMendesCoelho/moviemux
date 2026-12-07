@@ -144,6 +144,8 @@ describe('migration contracts', () => {
         'progression',
         'ranking',
         'recommendations',
+        'retrospective',
+        'roulette',
         'tv',
       ].sort(),
     );

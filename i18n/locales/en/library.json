@@ -173,5 +173,10 @@
   "followedFailed": "Could not load followed lists.",
   "noFollowedLists": "You are not following any lists yet. Open a shared list to follow it and receive new film notices.",
   "followedMore": "Show more",
-  "followedHelp": "Follow shared lists and receive notices when new films are added."
+  "followedHelp": "Follow shared lists and receive notices when new films are added.",
+  "followers": "Followers",
+  "followersLoading": "Loading followers…",
+  "followersEmpty": "No one follows this list yet.",
+  "followersError": "Could not load followers.",
+  "followersMore": "Show more"
 }

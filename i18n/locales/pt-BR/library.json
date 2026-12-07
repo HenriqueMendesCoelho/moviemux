@@ -173,5 +173,10 @@
   "followedFailed": "Não foi possível carregar as listas seguidas.",
   "noFollowedLists": "Você ainda não segue nenhuma lista. Abra uma lista compartilhada para seguir e receber avisos de filmes novos.",
   "followedMore": "Mostrar mais",
-  "followedHelp": "Acompanhe listas compartilhadas e receba avisos quando novos filmes forem adicionados."
+  "followedHelp": "Acompanhe listas compartilhadas e receba avisos quando novos filmes forem adicionados.",
+  "followers": "Seguidores",
+  "followersLoading": "Carregando seguidores…",
+  "followersEmpty": "Ninguém segue esta lista ainda.",
+  "followersError": "Não foi possível verificar os seguidores.",
+  "followersMore": "Mostrar mais"
 }

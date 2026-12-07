@@ -1,3 +1,7 @@
+import {
+  normalizeRatingComment,
+  ratingCommentProjection,
+} from '../../modules/ranking/utils/ratingComment';
 import { avatarForVisibleName } from '../../modules/profile/avatar/visibleProjection';
 import { badgeForVisibleName } from '../../modules/progression/utils/badgeProjection';
 import { tvCapabilities, tvUuid, isScore } from '../../modules/tv/contract';
@@ -216,8 +220,9 @@ export function tvBody(op: Op, raw: string): string | undefined {
     case 'rate':
     case 'seriesRate':
     case 'seasonRate':
-      exact(v, ['score']);
+      exact(v, Object.hasOwn(v, 'comment') ? ['score', 'comment'] : ['score']);
       score(v.score);
+      if (Object.hasOwn(v, 'comment')) normalizeRatingComment(v.comment);
       break;
   }
   // Keep the validated raw body so backend strict duplicate/trailing-token validation remains authoritative.
@@ -267,6 +272,9 @@ function ratingSummary(v: Record<string, unknown>) {
   };
   return {
     own_score: nullable(v.own_score, score),
+    ...(Object.hasOwn(v, 'own_comment')
+      ? { own_comment: normalizeRatingComment(v.own_comment) }
+      : {}),
     revealed,
     can_reveal: flag(v.can_reveal),
     review_count: revealed ? num(v.review_count) : null,
@@ -429,6 +437,7 @@ export function tvResponse(
               return {
                 display_name: str(r.display_name, 160),
                 score: score(r.score),
+                ...ratingCommentProjection(r.comment),
                 ...(badge ? { progression_badge: badge } : {}),
                 ...(avatar ? { avatar_url: avatar } : {}),
               };

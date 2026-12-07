@@ -65,6 +65,20 @@ describe('watchlist follow transport', () => {
     expect(() => parseFollowBody('{"unknown":true}')).toThrow();
     expect(() => followQuery('list', 'limit=51')).toThrow();
   });
+  it('retrieves follower directory through authenticated fixed GET with bounded response', async () => {
+    const target = '/user/wishlist/' + id + '/followers';
+    expect(watchlistFollowOperation(target, 'GET')).toBe('followers');
+    expect(watchlistFollowOperation(target, 'PUT')).toBeUndefined();
+    expect(followQuery('followers', 'limit=1&after=' + id)).toMatchObject({ limit: 1, after: id });
+    const page = { items: [{ id, name: 'Viewer', avatar_url: null }], next_cursor: null };
+    kit.fetch.mockResolvedValueOnce(new Response(JSON.stringify(page), { status: 200 }));
+    const { value, res } = request(target);
+    await expect(value).resolves.toEqual(page);
+    expect(res.get('cache-control')).toBe('no-store, private');
+    expect(String(kit.fetch.mock.calls[0][0])).toBe('http://127.0.0.1:18081/api/monolith' + target);
+    kit.fetch.mockResolvedValueOnce(new Response('', { status: 404 }));
+    await expect(request(target).value).rejects.toMatchObject({ status: 404 });
+  });
   it('forwards confirmed follow and no-store only to fixed route', async () => {
     kit.fetch.mockResolvedValue(
       new Response(JSON.stringify({ following: true, muted: true }), { status: 200 }),

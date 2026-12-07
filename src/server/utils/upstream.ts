@@ -39,6 +39,9 @@ import {
 import { createError, useRuntimeConfig } from 'nuxt/server';
 import {
   reviewOperation,
+  participationOperation,
+  participationQuery,
+  participationResponse,
   reviewQuery,
   reviewResponse,
   ownReviewOperation,
@@ -210,6 +213,7 @@ export function allowedApiPath(path: string, method: string): boolean {
     Boolean(preferenceOperation(path, method)) ||
     Boolean(ownReviewOperation(path, method)) ||
     Boolean(reviewOperation(path, method)) ||
+    Boolean(participationOperation(path, method)) ||
     Boolean(roundRevealOperation(path, method)) ||
     entryDescriptionOperation(path, method) ||
     Boolean(collectionLibraryOperation(path, method)) ||
@@ -266,6 +270,10 @@ export function assertRankingReadQuery(
   if (ownReviewOperation(pathname, method)) {
     if (query.size || hasQueryDelimiter)
       throw createError({ status: 400, message: 'Invalid own-rating query' });
+    return;
+  }
+  if (participationOperation(pathname, method)) {
+    participationQuery(query);
     return;
   }
   if (reviewOperation(pathname, method)) {
@@ -805,6 +813,8 @@ export async function upstreamRequest(
   }
   const own = ownReviewOperation(path.split('?')[0] || '', options.method);
   if (own) return ownReviewResponse(own, response.status, data);
+  const participants = participationOperation(path.split('?')[0] || '', options.method);
+  if (participants) return participationResponse(participants, response.status, data);
   const review = reviewOperation(path.split('?')[0] || '', options.method);
   if (review) return reviewResponse(review, response.status, data);
   if (collectionStatisticsOperation(path.split('?')[0] || '', options.method))

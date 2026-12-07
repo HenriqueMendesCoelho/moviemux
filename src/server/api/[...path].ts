@@ -37,7 +37,11 @@ import { protectedBody, turnstileAction } from '../utils/turnstile';
 import { revokeSession } from '../utils/session-registry';
 import { boundedBody } from '../utils/body';
 import { collectionContractPath } from '../utils/collection-contract-path';
-import { reviewOperation, ownReviewOperation } from '../utils/collection-round-reviews';
+import {
+  reviewOperation,
+  ownReviewOperation,
+  participationOperation,
+} from '../utils/collection-round-reviews';
 import { collectionLibraryOperation, invalidLibrary } from '../utils/collection-library';
 import {
   collectionIntegrationOperation,
@@ -122,7 +126,10 @@ export default defineEventHandler(async (event) => {
   const adminEdit = adminCatalogEditOperation(path, method);
   const archive = collectionArchiveOperation(logical, method);
   const description = entryDescriptionOperation(logical, method);
-  const review = reviewOperation(logical, method) || ownReviewOperation(logical, method);
+  const review =
+    reviewOperation(logical, method) ||
+    ownReviewOperation(logical, method) ||
+    participationOperation(logical, method);
   const catalogPicker = catalogPickerOperation(logical, method);
   const manualCatalog = manualCatalogOperation(path, method);
   const registration = registrationOperation(path, method);

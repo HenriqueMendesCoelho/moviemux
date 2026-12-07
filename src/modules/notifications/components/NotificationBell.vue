@@ -159,6 +159,10 @@ function description(item: NotificationItem) {
       return t('notifications.collectionMovie', {
         collection: item.collection_name ?? t('notifications.unnamedCollection'),
       });
+    case 'WATCHLIST_FOLLOWED':
+      return t('notifications.watchlistFollowed', {
+        collection: item.collection_name ?? t('notifications.unnamedWatchlist'),
+      });
     case 'WATCHLIST_MOVIE_ADDED':
       return t('notifications.watchlistMovie', {
         collection: item.collection_name ?? t('notifications.unnamedWatchlist'),

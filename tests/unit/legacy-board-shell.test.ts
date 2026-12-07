@@ -39,6 +39,7 @@ test.each([
             ...(!active ? ['home'] : []),
             'movie-discover',
             'movie-watchlist-list',
+            'retrospective',
             'recommendations',
             'friends',
             ...(!active ? ['movie-charts', 'add'] : ['collection-statistics-start']),

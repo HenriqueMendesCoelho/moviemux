@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { reactive } from 'vue';
-import { readFollowedPage, readFollowStatus } from 'src/modules/movie-watchlist/follow-contract';
+import {
+  readFollowedPage,
+  readFollowStatus,
+  readFollowerPage,
+} from 'src/modules/movie-watchlist/follow-contract';
 import { notificationDestination, readNotificationItem } from 'src/modules/notifications/contract';
 const kit = vi.hoisted(() => ({
   user: { user: { id: 'reader', generation: 'one', isLoged: true } },
@@ -9,12 +13,14 @@ const kit = vi.hoisted(() => ({
   follow: vi.fn(),
   unfollow: vi.fn(),
   page: vi.fn(),
+  followers: vi.fn(),
 }));
 vi.mock('src/core/stores/UserStore', () => ({ useUserStore: () => reactive(kit.user) }));
 vi.mock('src/modules/movie-watchlist/services/WatchlistFollowService', () => ({
   WatchlistFollowService: kit,
 }));
 import Controls from 'src/modules/movie-watchlist/components/WatchlistFollowControls.vue';
+import Followers from 'src/modules/movie-watchlist/components/WatchlistFollowers.vue';
 import Section from 'src/modules/movie-watchlist/components/FollowedWatchlistsSection.vue';
 const id = '00000000-0000-4000-8000-000000000001';
 const id2 = '00000000-0000-4000-8000-000000000002';
@@ -50,6 +56,25 @@ describe('follow contract', () => {
     expect(readFollowedPage({ items: [row, row], next_cursor: null }, 20)).toBeUndefined();
     expect(readFollowedPage({ items: [row], next_cursor: id2 }, 1)).toBeUndefined();
   });
+  it('requires bounded, ordered minimal follower identities', () => {
+    const follower = { id, name: 'Viewer', avatar_url: null };
+    const next = { id: id2, name: 'Reader', avatar_url: null };
+    expect(readFollowerPage({ items: [follower, next], next_cursor: id2 }, 2)?.items).toEqual([
+      follower,
+      next,
+    ]);
+    expect(readFollowerPage({ items: [next, follower], next_cursor: null }, 2)).toBeUndefined();
+    expect(readFollowerPage({ items: [follower], next_cursor: null }, 1, id)).toBeUndefined();
+    expect(
+      readFollowerPage({ items: [{ ...follower, muted: true }], next_cursor: null }, 1),
+    ).toBeUndefined();
+    expect(
+      readFollowerPage(
+        { items: [{ ...follower, avatar_url: 'https://example.invalid/img' }], next_cursor: null },
+        1,
+      ),
+    ).toBeUndefined();
+  });
   it('routes watchlist notices only to the expected list', () => {
     const item = {
       notification_id: id2,
@@ -68,6 +93,19 @@ describe('follow contract', () => {
       params: { id },
     });
     expect(readNotificationItem({ ...item, target_id: id2 })).toBeUndefined();
+    const followNotice = readNotificationItem({
+      ...item,
+      kind: 'WATCHLIST_FOLLOWED',
+      title: 'Viewer',
+    });
+    expect(followNotice).toBeDefined();
+    expect(notificationDestination(followNotice!)).toEqual({
+      name: 'movie-watchlist-id',
+      params: { id },
+    });
+    expect(
+      readNotificationItem({ ...item, kind: 'WATCHLIST_FOLLOWED', scope_id: id2 }),
+    ).toBeUndefined();
   });
 });
 describe('follow controls', () => {
@@ -133,6 +171,43 @@ describe('followed section', () => {
     expect(kit.page).toHaveBeenLastCalledWith(id);
     expect(wrapper.findAll('article')).toHaveLength(2);
     expect(wrapper.text()).not.toContain('Excluir');
+    wrapper.unmount();
+  });
+});
+
+describe('owner follower directory', () => {
+  it('fetches only on open and paginates current identities', async () => {
+    const first = { id, name: 'First follower', avatar_url: null };
+    const second = { id: id2, name: 'Second follower', avatar_url: null };
+    kit.followers.mockResolvedValueOnce({ items: [first], next_cursor: id });
+    kit.followers.mockResolvedValueOnce({ items: [second], next_cursor: null });
+    const wrapper = mount(Followers, { props: { listId: id, disabled: false } });
+    expect(kit.followers).not.toHaveBeenCalled();
+    await wrapper.get('button').trigger('click');
+    await flushPromises();
+    expect(kit.followers).toHaveBeenCalledWith(id, undefined);
+    expect(wrapper.text()).toContain('First follower');
+    const more = wrapper.findAll('button').find((button) => button.text() === 'Mostrar mais')!;
+    await more.trigger('click');
+    await flushPromises();
+    expect(kit.followers).toHaveBeenLastCalledWith(id, id);
+    expect(wrapper.text()).toContain('Second follower');
+    wrapper.unmount();
+  });
+  it('discards pending directory upon active account change', async () => {
+    let resolve!: (v: unknown) => void;
+    kit.followers.mockImplementationOnce(
+      () =>
+        new Promise((r) => {
+          resolve = r;
+        }),
+    );
+    const wrapper = mount(Followers, { props: { listId: id, disabled: false } });
+    await wrapper.get('button').trigger('click');
+    reactive(kit.user).user.generation = 'another';
+    resolve({ items: [{ id, name: 'Private follower', avatar_url: null }], next_cursor: null });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('Private follower');
     wrapper.unmount();
   });
 });

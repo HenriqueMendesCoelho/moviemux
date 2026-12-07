@@ -12,6 +12,7 @@ import { formatRatingMean } from '../utils/formatRatingMean';
 import RankingOwnRating from './RankingOwnRating.vue';
 import RankingRatingCopy from './RankingRatingCopy.vue';
 import CollectionRoundReviewTable from './CollectionRoundReviewTable.vue';
+import CollectionRoundParticipants from './CollectionRoundParticipants.vue';
 import RankingManualReveal from './RankingManualReveal.vue';
 
 const props = defineProps<{
@@ -352,6 +353,12 @@ function confirmed() {
             @confirmed="confirmed"
           />
         </div>
+        <CollectionRoundParticipants
+          v-if="fullFilm && projection.revealed === false"
+          :scope="scope()"
+          :revision="reviewRevision"
+          @scope-lost="ownScopeLost"
+        />
         <CollectionRoundReviewTable
           v-if="fullFilm && projection.revealed === true"
           :scope="scope()"

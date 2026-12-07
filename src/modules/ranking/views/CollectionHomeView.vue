@@ -27,6 +27,7 @@ import BaseSelect from '~/core/components/BaseSelect.vue';
 import BaseMultiSelect from '~/core/components/BaseMultiSelect.vue';
 import '~/core/ui/filter-toolbar.css';
 import ResourceCoverImage from '~/core/media-cover/ResourceCoverImage.vue';
+import { coverEnabled } from '~/core/media-cover/contract';
 import CollectionPosterCard from '../components/CollectionPosterCard.vue';
 import RankingEntryRecovery from '../components/RankingEntryRecovery.vue';
 import CollectionSwitcher from '../components/CollectionSwitcher.vue';
@@ -42,6 +43,7 @@ import type {
 const props = defineProps<{ rankingId: string }>();
 const { t, n, te, locale } = useI18n();
 const user = useUserStore();
+const coversEnabled = coverEnabled(useRuntimeConfig().public.coverImagesEnabled);
 const collectionEntryChanges = useCollectionEntryChanges();
 const name = ref<string | null>(null),
   authorized = ref(false),
@@ -729,13 +731,14 @@ watch(locale, () => {
     <NuxtLink class="mm-contextual-back" to="/movies/collections"
       ><BaseIcon name="chevron-left" />{{ t('rankingDetail.back') }}</NuxtLink
     >
-    <ResourceCoverImage
-      v-if="authorized"
-      kind="collection"
-      :resource-id="rankingId"
-      class="mm-home-custom-cover"
-    />
-    <header class="mm-collection-heading">
+    <header class="mm-collection-heading" :class="{ 'mm-cover-hero': coversEnabled }">
+      <ResourceCoverImage
+        v-if="coversEnabled && authorized"
+        kind="collection"
+        :resource-id="rankingId"
+        class="mm-home-custom-cover"
+        enhance
+      />
       <h1 tabindex="-1">
         <CollectionSwitcher
           v-if="authorized"
@@ -744,6 +747,14 @@ watch(locale, () => {
         /><span v-else>{{ t('catalog.collection') }}</span>
       </h1>
       <div class="mm-collection-actions">
+        <NuxtLink
+          v-if="authorized"
+          class="mm-button"
+          :to="href + '/roulette'"
+          :aria-label="t('roulette.title')"
+        >
+          <span aria-hidden="true">✦</span>{{ t('roulette.title') }}
+        </NuxtLink>
         <NuxtLink
           v-if="authorized"
           class="mm-button"
@@ -1019,10 +1030,84 @@ watch(locale, () => {
   </BaseContainerMain>
 </template>
 <style scoped>
+.mm-collection-heading.mm-cover-hero {
+  position: relative;
+  isolation: isolate;
+  min-height: clamp(142px, 18vw, 232px);
+  padding: clamp(16px, 3vw, 28px);
+  margin-bottom: 24px;
+  border: 1px solid var(--mm-border);
+  border-radius: var(--mm-radius);
+  background: var(--mm-surface);
+  box-shadow: var(--mm-shadow-panel);
+}
+.mm-home-custom-cover {
+  position: absolute;
+  inset: 0 0 0 35%;
+  border-radius: inherit;
+  overflow: hidden;
+  z-index: -2;
+}
 .mm-home-custom-cover:deep(img) {
-  max-width: 640px;
-  margin: 0 auto 16px;
-  border-radius: 14px;
+  object-fit: cover;
+  object-position: center;
+  mask-image: linear-gradient(to right, transparent, #000 40%);
+}
+.mm-cover-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    var(--mm-bg) 0%,
+    color-mix(in srgb, var(--mm-bg) 84%, transparent) 48%,
+    color-mix(in srgb, var(--mm-bg) 55%, transparent) 100%
+  );
+  pointer-events: none;
+  z-index: -1;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .mm-cover-hero::before {
+    background: var(--mm-bg);
+    opacity: 0.94;
+  }
+}
+.mm-cover-hero h1 {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mm-cover-hero .mm-collection-actions {
+  padding: 5px;
+  border-radius: var(--mm-control-radius);
+  background: color-mix(in srgb, var(--mm-bg) 76%, transparent);
+}
+@media (max-width: 600px) {
+  .mm-collection-heading.mm-cover-hero {
+    min-height: 136px;
+    padding: 12px;
+  }
+  .mm-cover-hero h1 {
+    flex-basis: 100%;
+  }
+  .mm-home-custom-cover {
+    inset: 0;
+  }
+  .mm-home-custom-cover:deep(img) {
+    mask-image: none;
+  }
+  .mm-cover-hero::before {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--mm-bg) 68%, transparent),
+      var(--mm-bg)
+    );
+  }
+  .mm-cover-hero .mm-collection-actions {
+    padding: 0;
+    background: transparent;
+  }
 }
 .mm-collection-heading {
   display: flex;
