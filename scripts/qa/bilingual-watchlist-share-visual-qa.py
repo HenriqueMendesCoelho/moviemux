@@ -92,6 +92,18 @@ try:
                         page.goto(ORIGIN + "/movie/watchlist/list-1", wait_until="domcontentloaded")
                         button = page.locator(".mm-copy-list-link")
                         expect(button).to_be_visible()
+                        # A component success style must never recolor the root or page heading.
+                        colors = page.evaluate("""() => {
+                          const root=document.documentElement;
+                          const probe=document.createElement('span');
+                          probe.style.color='var(--mm-text)';
+                          document.body.append(probe);
+                          const expected=getComputedStyle(probe).color;
+                          probe.remove();
+                          return {root:getComputedStyle(root).color, heading:getComputedStyle(document.querySelector('.mm-list-heading h1')).color, expected};
+                        }""")
+                        assert colors["root"] == colors["expected"], colors
+                        assert colors["heading"] == colors["expected"], colors
                         expect(button).to_have_attribute("aria-label", "Copy link" if locale == "en" else "Copiar link")
                         rect = button.bounding_box()
                         assert rect and rect["height"] >= 44 and rect["x"] >= 0 and rect["x"] + rect["width"] <= width + 2
