@@ -69,7 +69,7 @@ import { useI18n } from 'vue-i18n';
 const { t } = useI18n();
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { useUserStore } from 'src/core/stores/UserStore';
-const copyToClipboard = (text: string) => navigator.clipboard.writeText(text);
+import { copyWatchlistLink } from '../utils/watchlistShareLink';
 
 import BaseContainerMain from 'src/core/components/BaseContainerMain.vue';
 
@@ -133,18 +133,22 @@ async function reload() {
 }
 
 async function copyWatchlistUrl(id?: string) {
-  if (!id) {
-    return;
+  if (!id) return;
+  const account = userStore.user.id;
+  const list = watchlists.value.find((candidate) => candidate.id === id);
+  const current = () =>
+    !disposed &&
+    !loading.value &&
+    !loadError.value &&
+    userStore.user.isLoged &&
+    userStore.user.id === account &&
+    watchlists.value.some((candidate) => candidate.id === id && candidate.shareable === true);
+  if (!current()) return;
+  const copied = await copyWatchlistLink(list, current);
+  if (current()) {
+    if (copied) showSuccess(() => t('library.linkCopied'));
+    else showError(() => t('library.copyLinkFailed'));
   }
-
-  const url = `${window.location.origin}/movie/watchlist/${id}`;
-  try {
-    await copyToClipboard(url);
-    showSuccess('library.linkCopied');
-  } catch {
-    showError('library.copyLinkFailed');
-  }
-  return url ? url : '';
 }
 function openDialogConfirm(watchlist: WatchlistType) {
   if (deleting.value || !userStore.user.isLoged || watchlist.user.id !== userStore.user.id) return;

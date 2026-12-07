@@ -13,6 +13,17 @@
       >
         <BaseIcon name="edit" /><span>{{ t('library.rename') }}</span>
       </button>
+      <button
+        v-if="canCopyLink && watchlist?.shareable"
+        class="mm-rename-trigger mm-copy-list-link"
+        type="button"
+        :disabled="copying"
+        :aria-label="t('library.copyLink')"
+        :title="t('library.copyLink')"
+        @click="copyLink"
+      >
+        <BaseIcon name="share" /><span>{{ t('library.copyLink') }}</span>
+      </button>
     </div>
     <div class="mm-list-heading-meta">
       <span>{{ t('library.movieCount', watchlist?.movies_wishlists.length || 0) }}</span
@@ -52,9 +63,12 @@ import BaseModal from 'src/core/components/BaseModal.vue';
 import BaseIcon from 'src/core/components/BaseIcon.vue';
 import MovieWatchlistTooltipInfo from './MovieWatchlistTooltipInfo.vue';
 import { useUserStore } from 'src/core/stores/UserStore';
+import { showError, showSuccess } from 'src/core/utils/NotificationUtils';
+import { copyWatchlistLink } from '../utils/watchlistShareLink';
 const props = defineProps<{
   watchlist?: WatchlistType;
   disabled?: boolean;
+  canCopyLink?: boolean;
   rename: (name: string) => Promise<boolean>;
 }>();
 const userStore = useUserStore();
@@ -63,6 +77,7 @@ const isOwner = computed(
 );
 const editing = ref(false);
 const saving = ref(false);
+const copying = ref(false);
 const name = ref('');
 let generation = 0;
 watch(
@@ -71,9 +86,30 @@ watch(
     generation++;
     editing.value = false;
     saving.value = false;
+    copying.value = false;
   },
 );
 onBeforeUnmount(() => generation++);
+async function copyLink() {
+  const list = props.watchlist;
+  if (!list || copying.value || !props.canCopyLink || !list.shareable) return;
+  const version = generation;
+  const current = () =>
+    version === generation &&
+    props.canCopyLink === true &&
+    props.watchlist?.id === list.id &&
+    props.watchlist.shareable === true;
+  copying.value = true;
+  try {
+    const copied = await copyWatchlistLink(list, current);
+    if (current()) {
+      if (copied) showSuccess(() => t('library.linkCopied'));
+      else showError(() => t('library.copyLinkFailed'));
+    }
+  } finally {
+    if (version === generation) copying.value = false;
+  }
+}
 function beginEdit() {
   if (!isOwner.value || props.disabled) return;
   name.value = props.watchlist?.name || '';

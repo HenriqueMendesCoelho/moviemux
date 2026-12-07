@@ -182,3 +182,19 @@ test.each([false, true])(
     }
   },
 );
+
+test('share action is available for a loaded public visitor list but not stale or private lists', async () => {
+  mocks.searchWatchlistById.mockResolvedValue({ ...list('a', 'someone-else'), shareable: true });
+  const wrapper = await create();
+  const heading = () => wrapper.getComponent({ name: 'MovieWatchlistPageTitle' });
+  expect(heading().props('canCopyLink')).toBe(true);
+  expect(heading().props('disabled')).toBe(true); // no owner-specific mutation rights
+  const pending = deferred<WatchlistType>();
+  mocks.searchWatchlistById.mockReturnValue(pending.promise);
+  mocks.route.params.id = 'b';
+  await flushPromises();
+  expect(wrapper.findComponent({ name: 'MovieWatchlistPageTitle' }).exists()).toBe(false);
+  pending.resolve(list('b'));
+  await flushPromises();
+  expect(heading().props('canCopyLink')).toBe(false);
+});
