@@ -10,9 +10,17 @@ import type {
   MovieSummaryTypeKit,
 } from 'src/core/types/movie/MovieType';
 import type Movie from 'src/core/domain/movie/movie';
+import type { LocalizedMovieSynopsis } from 'src/core/i18n/movieSynopsis';
 
 const BASE_URL = '';
 const API_MOVIE = `${BASE_URL}/movie`;
+
+export function legacyMovieWritePayload(payload: MovieRequestType): MovieRequestType {
+  const result: MovieRequestType & LocalizedMovieSynopsis = { ...payload };
+  delete result.description_pt_br;
+  delete result.description_en;
+  return result;
+}
 
 /** Spring uses one-indexed request parameters and zero-indexed response metadata. */
 function emptyMoviePage(page: number, size: number): MoviePageableType {
@@ -80,11 +88,14 @@ export default {
     return res.status === 204 ? emptyMoviePage(page, size) : res.data;
   },
   async createMovie(payload: MovieRequestType): Promise<Movie> {
-    const res = await axios.post(`${API_MOVIE}`, payload);
+    const res = await axios.post(`${API_MOVIE}`, legacyMovieWritePayload(payload));
     return res.data;
   },
   async updateMovie(payload: MovieRequestType): Promise<Movie> {
-    const res = await axios.put(`${API_MOVIE}/${payload.id}/update`, payload);
+    const res = await axios.put(
+      `${API_MOVIE}/${payload.id}/update`,
+      legacyMovieWritePayload(payload),
+    );
     return res.data;
   },
   async deleteMovie(movieId: string): Promise<void> {

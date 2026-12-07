@@ -15,6 +15,7 @@
           :key="viewKey"
           :watchlist="watchlist"
           :disabled="mutationBlocked"
+          :can-copy-link="canCopyLink"
           :rename="renameWatchlist"
         />
         <WatchlistFollowControls
@@ -442,6 +443,15 @@ const isOwner = computed(
     !!watchlist.value &&
     userStore.user.isLoged &&
     watchlist.value.user.id === userStore.user.id &&
+    watchlist.value.id === String(route.params.id || ''),
+);
+const canCopyLink = computed(
+  () =>
+    !loading.value &&
+    !saving.value &&
+    !error.value &&
+    userStore.user.isLoged &&
+    watchlist.value?.shareable === true &&
     watchlist.value.id === String(route.params.id || ''),
 );
 const mutationBlocked = computed(

@@ -1,3 +1,4 @@
+import { localizedMovieSynopsis, type LocalizedMovieSynopsis } from '~/core/i18n/movieSynopsis';
 import { avatarForVisibleName } from '../../profile/avatar/visibleProjection';
 import { badgeForVisibleName, type BadgeProjection } from '../../progression/utils/badgeProjection';
 import { isValidEntryDescription, normalizeEntryDescription } from './entryDescription';
@@ -43,7 +44,7 @@ export type LibraryRound = {
   can_reveal?: boolean;
 };
 export type LibraryRoundPage = { items: LibraryRound[]; next_cursor: number | null };
-export type LibraryDetail = {
+export type LibraryDetail = LocalizedMovieSynopsis & {
   film: LibraryCard;
   description: string | null;
   entry_description?: string | null;
@@ -189,6 +190,7 @@ export function libraryDetail(v: unknown, entry: string): LibraryDetail {
   for (const k of keys) check(text(x[k]));
   return {
     film,
+    ...localizedMovieSynopsis(x),
     genres: genres(x.genres),
     repeat_rounds_enabled: x.repeat_rounds_enabled,
     latest_round: latest,

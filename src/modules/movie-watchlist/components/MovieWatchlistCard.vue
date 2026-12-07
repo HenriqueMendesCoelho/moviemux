@@ -42,6 +42,7 @@
         </div>
         <MovieWatchlistCardContextMenu
           :disabled="disabled"
+          :shareable="wishlist.shareable === true"
           @delete="emit('delete')"
           @copy-url="emit('copy-url')"
         />

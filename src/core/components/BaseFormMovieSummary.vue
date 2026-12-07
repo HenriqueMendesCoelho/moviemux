@@ -92,7 +92,7 @@
           }}</span>
         </div>
         <h3>{{ t('components.synopsis') }}</h3>
-        <p class="mm-synopsis">{{ movie.description || t('components.noSynopsis') }}</p>
+        <p class="mm-synopsis">{{ movieSynopsis(movie, locale) || t('components.noSynopsis') }}</p>
         <div class="mm-actions">
           <QuickCollectionAddButton v-if="quickFilm" :film="quickFilm" />
           <RecommendMediaButton
@@ -162,6 +162,7 @@
 </template>
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
+import { localizedMovieSynopsis, movieSynopsis } from 'src/core/i18n/movieSynopsis';
 const { t, te, locale } = useI18n();
 import { standardGenreId } from 'src/modules/movie-charts/utils/monthLabels';
 function genreLabel(name: string) {
@@ -247,21 +248,24 @@ async function getMovie() {
     // on another catalogue request just to look up unused genre identifiers.
     const genres = (res.genres || []).map((name, index) => ({ id: index, name }));
     if (id !== request) return;
-    movie.value = new Movie(
-      '',
-      res.tmdb_id,
-      res.imdb_id,
-      res.portuguese_title,
-      res.english_title,
-      res.original_title,
-      res.director,
-      image(res.url_image_portuguese || res.url_image_english),
-      res.portuguese_url_trailer,
-      res.english_url_trailer,
-      res.description,
-      genres,
-      res.release_date ? new Date(res.release_date) : undefined,
-      res.runtime,
+    movie.value = Object.assign(
+      new Movie(
+        '',
+        res.tmdb_id,
+        res.imdb_id,
+        res.portuguese_title,
+        res.english_title,
+        res.original_title,
+        res.director,
+        image(res.url_image_portuguese || res.url_image_english),
+        res.portuguese_url_trailer,
+        res.english_url_trailer,
+        res.description,
+        genres,
+        res.release_date ? new Date(res.release_date) : undefined,
+        res.runtime,
+      ),
+      localizedMovieSynopsis(res),
     );
   } catch {
     if (id === request) {
