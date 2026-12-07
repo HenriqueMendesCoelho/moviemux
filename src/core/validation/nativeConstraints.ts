@@ -36,6 +36,7 @@ export function installNativeConstraintFeedback(
   const feedback = new WeakMap<ConstraintControl, Feedback>();
   let firstInvalid: ConstraintControl | undefined;
   let sequence = 0;
+  let focusTimer: ReturnType<typeof setTimeout> | undefined;
 
   function clear(control: ConstraintControl) {
     const current = feedback.get(control);
@@ -79,11 +80,14 @@ export function installNativeConstraintFeedback(
     if (!control.hasAttribute('data-mm-managed-validation')) display(control, key);
     if (!firstInvalid) {
       firstInvalid = control;
-      queueMicrotask(() => {
+      // Chromium can drain microtasks between individual invalid events. Keep the
+      // first control across the entire native validation pass.
+      focusTimer = setTimeout(() => {
+        focusTimer = undefined;
         const first = firstInvalid;
         firstInvalid = undefined;
         if (first?.isConnected && !first.disabled) first.focus();
-      });
+      }, 0);
     }
   }
 
@@ -112,6 +116,8 @@ export function installNativeConstraintFeedback(
   root.addEventListener('change', change, true);
   root.addEventListener('reset', reset, true);
   return () => {
+    clearTimeout(focusTimer);
+    firstInvalid = undefined;
     root.removeEventListener('invalid', invalid, true);
     root.removeEventListener('input', change, true);
     root.removeEventListener('change', change, true);
