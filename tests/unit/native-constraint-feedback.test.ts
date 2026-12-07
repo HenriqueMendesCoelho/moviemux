@@ -19,7 +19,7 @@ describe('native field constraints', () => {
     const invalid = new Event('invalid', { cancelable: true });
     expect(email!.dispatchEvent(invalid)).toBe(false);
     expect(password!.dispatchEvent(new Event('invalid', { cancelable: true }))).toBe(false);
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(document.activeElement).toBe(email);
     expect(document.querySelectorAll('.mm-native-error')).toHaveLength(2);
     expect(email!.nextElementSibling?.textContent).toBe('components.required');
