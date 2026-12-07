@@ -99,5 +99,23 @@
     "submissionUncertain": "Não foi possível confirmar uma parte da seleção. Os lotes restantes não foram enviados. Não vamos repetir automaticamente.",
     "submissionStopped": "A operação foi interrompida; os lotes restantes não foram enviados.",
     "reload": "Recarregar status"
+  },
+  "presentation": {
+    "title": "Apresentação das mensagens",
+    "hint": "Personalize as próximas mensagens no Discord sem trocar o webhook nem perder os vínculos das mensagens existentes.",
+    "botName": "Nome de exibição do bot (opcional)",
+    "botPlaceholder": "Usar o nome padrão do webhook",
+    "botHelp": "Aparece quando novas mensagens são criadas. Deixe em branco para usar o nome do webhook.",
+    "roleId": "ID do cargo (opcional)",
+    "rolePlaceholder": "ID do cargo no Discord, de 17 a 20 dígitos",
+    "roleHelp": "Apenas a primeira mensagem automática de uma nova rodada menciona este cargo. Atualizações e sincronização do histórico não fazem menções.",
+    "loading": "Carregando configurações das mensagens…",
+    "save": "Salvar apresentação",
+    "clear": "Limpar campos",
+    "invalid": "Digite um ID de 17 a 20 dígitos e um nome de até 80 caracteres, ou deixe qualquer um dos campos em branco.",
+    "saved": "Apresentação das mensagens salva.",
+    "readFailed": "Não foi possível carregar as configurações das mensagens.",
+    "unknown": "Não foi possível confirmar a alteração. Recarregue as configurações de apresentação antes de editar novamente.",
+    "reload": "Recarregar configurações"
   }
 }

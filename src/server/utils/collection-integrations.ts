@@ -7,13 +7,21 @@ import {
   discordBackfillResult,
   type DiscordBackfillPreview,
 } from '../../modules/ranking/utils/discordBackfillContract';
+import { discordPresentation } from '../../modules/ranking/utils/discordPresentationContract';
 import { discordDiagnostics } from '../../modules/ranking/utils/discordDiagnosticsContract';
 import { collectionContractPath } from './collection-contract-path';
 const uuid = '[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}';
 const root = new RegExp(`^/rankings/${uuid}/integrations$`);
 const discord = new RegExp(`^/rankings/${uuid}/integrations/discord$`);
 export type IntegrationOperation =
-  'list' | 'configure' | 'disconnect' | 'diagnostics' | 'backfill-preview' | 'backfill-submit';
+  | 'list'
+  | 'configure'
+  | 'disconnect'
+  | 'diagnostics'
+  | 'backfill-preview'
+  | 'backfill-submit'
+  | 'presentation-read'
+  | 'presentation-write';
 export function collectionIntegrationOperation(
   path: string,
   method: string,
@@ -26,6 +34,10 @@ export function collectionIntegrationOperation(
     if (method === 'GET') return 'backfill-preview';
     if (method === 'POST') return 'backfill-submit';
   }
+  if (path.endsWith('/presentation') && discord.test(path.slice(0, -13))) {
+    if (method === 'GET') return 'presentation-read';
+    if (method === 'PATCH') return 'presentation-write';
+  }
   if (discord.test(path)) {
     if (method === 'PUT') return 'configure';
     if (method === 'DELETE') return 'disconnect';
@@ -37,6 +49,13 @@ export function invalidCollectionIntegration(): never {
     status: 400,
     message: 'Invalid collection integration request',
     data: { code: 'integration.invalid_discord_webhook' },
+  });
+}
+export function invalidDiscordPresentation(): never {
+  throw createError({
+    status: 400,
+    message: 'Invalid Discord presentation request',
+    data: { code: 'integration.invalid_discord_presentation' },
   });
 }
 export function invalidDiscordBackfill(): never {
@@ -54,6 +73,8 @@ export function collectionIntegrationQuery(
   if (operation !== 'backfill-preview') {
     if (query.size || hasQueryDelimiter) {
       if (operation === 'backfill-submit') invalidDiscordBackfill();
+      if (operation === 'presentation-read' || operation === 'presentation-write')
+        invalidDiscordPresentation();
       invalidCollectionIntegration();
     }
     return undefined;
@@ -83,6 +104,19 @@ export function collectionIntegrationBody(
   body?: string,
   contentType?: string,
 ): string | undefined {
+  if (operation === 'presentation-write') {
+    try {
+      if (contentType !== 'application/json' || !body || body.length > 1024)
+        return invalidDiscordPresentation();
+      return JSON.stringify(discordPresentation(JSON.parse(body)));
+    } catch {
+      return invalidDiscordPresentation();
+    }
+  }
+  if (operation === 'presentation-read') {
+    if (body) invalidDiscordPresentation();
+    return undefined;
+  }
   if (operation === 'backfill-submit') {
     try {
       if (contentType !== 'application/json' || !body || body.length > 4096)
@@ -170,6 +204,19 @@ export function collectionIntegrationResponse(
       throw createError({ status: 502, message: 'Invalid Discord history response' });
     }
   }
+  if (operation === 'presentation-read' || operation === 'presentation-write') {
+    try {
+      const result = discordPresentation(data);
+      if (operation === 'presentation-write') {
+        const expected = discordPresentation(JSON.parse(requestBody ?? 'null'));
+        if (expected.role_id !== result.role_id || expected.bot_name !== result.bot_name)
+          throw new Error('Unconfirmed presentation');
+      }
+      return { status, data: result };
+    } catch {
+      throw createError({ status: 502, message: 'Invalid Discord presentation response' });
+    }
+  }
   if (operation === 'diagnostics') {
     try {
       return { status, data: discordDiagnostics(data) };
@@ -215,6 +262,17 @@ export function collectionIntegrationError(
             : status === 503
               ? ['integration.key_unavailable']
               : [];
+    return typeof data.code === 'string' && allowed.includes(data.code) ? data.code : undefined;
+  }
+  if (operation === 'presentation-read' || operation === 'presentation-write') {
+    const allowed =
+      status === 404
+        ? ['ranking.not_found']
+        : status === 409
+          ? ['ranking.archived_read_only', 'integration.not_configured']
+          : status === 400 && operation === 'presentation-write'
+            ? ['integration.invalid_discord_presentation']
+            : [];
     return typeof data.code === 'string' && allowed.includes(data.code) ? data.code : undefined;
   }
   const expected =

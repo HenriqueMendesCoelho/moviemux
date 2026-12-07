@@ -1,4 +1,4 @@
-name: V48 consolidated release verification
+name: V48–49 consolidated release verification
 on:
   push:
     branches: [review/v48-recovery]
@@ -38,6 +38,7 @@ jobs:
           python -m pip install playwright==1.62.0 pillow
           python -m playwright install --with-deps chromium
           python scripts/qa/film-recovery-visual-qa.py
+          python scripts/qa/discord-presentation-visual-qa.py
       - if: always()
         run: mkdir -p qa-artifacts && git rev-parse HEAD > qa-artifacts/source.txt
       - if: always()

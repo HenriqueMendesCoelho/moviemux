@@ -1,3 +1,7 @@
+import {
+  discordPresentation,
+  type DiscordPresentation,
+} from '../utils/discordPresentationContract';
 import { discordDiagnostics } from '../utils/discordDiagnosticsContract';
 import api from '~/core/http';
 import { rankingIdPattern } from './RankingService';
@@ -20,6 +24,20 @@ function configured(data: unknown): boolean {
   return data.configured;
 }
 export default {
+  async presentation(id: string, signal?: AbortSignal): Promise<DiscordPresentation> {
+    const { status, data } = await api.get(endpoint(id) + '/discord/presentation', { signal });
+    if (status !== 200) throw new Error('Invalid presentation response');
+    return discordPresentation(data);
+  },
+  async savePresentation(id: string, input: DiscordPresentation): Promise<DiscordPresentation> {
+    const expected = discordPresentation(input);
+    const { status, data } = await api.patch(endpoint(id) + '/discord/presentation', expected);
+    if (status !== 200) throw new Error('Unconfirmed Discord presentation');
+    const confirmed = discordPresentation(data);
+    if (confirmed.role_id !== expected.role_id || confirmed.bot_name !== expected.bot_name)
+      throw new Error('Unconfirmed Discord presentation');
+    return confirmed;
+  },
   async diagnostics(id: string, signal?: AbortSignal) {
     const result = await api.get(endpoint(id) + '/discord/diagnostics', { signal });
     if (result.status !== 200) throw new Error('Invalid diagnostics');

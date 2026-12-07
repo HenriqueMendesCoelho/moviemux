@@ -576,18 +576,30 @@ async function submit() {
   gap: 8px;
   min-width: 0;
   flex: 1 1 220px;
-  position: relative;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--mm-border);
+  border-radius: var(--mm-control-radius, 12px);
+  background: var(--mm-control-bg, var(--mm-surface));
+}
+.mm-history-search:focus-within {
+  outline: var(--mm-focus-width, 2px) solid var(--mm-focus-ring, var(--mm-link));
+  outline-offset: var(--mm-focus-offset, 2px);
 }
 .mm-history-search > svg {
-  position: absolute;
-  left: 12px;
+  flex: 0 0 20px;
   color: var(--mm-muted);
 }
-.mm-history-search > input {
+label.mm-history-search > input.mm-input[type='search'] {
   min-height: 44px;
-  width: 100%;
+  flex: 1 1 0;
+  width: 0;
   min-width: 0;
-  padding-left: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+  box-shadow: none;
 }
 .mm-history-select {
   color: var(--mm-success-text, var(--mm-link));
