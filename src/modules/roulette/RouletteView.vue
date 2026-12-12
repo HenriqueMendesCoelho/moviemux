@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import BaseContainerMain from '~/core/components/BaseContainerMain.vue';
+import BaseDialogFormMovieSummary from '~/core/components/BaseDialogFormMovieSummary.vue';
 import BaseIcon from '~/core/components/BaseIcon.vue';
 import { tmdbImageUrl } from '~/modules/movie/utils/MovieStateUtils';
 import { useUserStore } from '~/core/stores/UserStore';
@@ -31,6 +32,7 @@ const creating = ref(false),
   editing = ref(false),
   loadingMembers = ref(false);
 const polling = ref(false);
+const summaryMovieId = ref<number>();
 let epoch = 0,
   mounted = false;
 const imageBase = String(useRuntimeConfig().public.tmdbImageBase || '').replace(/\/$/, '');
@@ -58,6 +60,22 @@ const title = computed(() => {
         : winner.title_english || winner.title) || t('roulette.untitled')
     : '';
 });
+function openWinnerDetails() {
+  const winner = room.value?.winner;
+  if (!winner) return;
+  summaryMovieId.value = winner.tmdb_id;
+}
+
+function updateDetailsVisibility(isOpen: boolean) {
+  if (!isOpen) summaryMovieId.value = undefined;
+}
+
+watch(
+  () => (room.value?.winner ? room.value.id : undefined),
+  () => updateDetailsVisibility(false),
+  { flush: 'sync' },
+);
+
 const current = (key: string, generation: number) =>
   mounted && scope.value === key && epoch === generation;
 function resetRoom() {
@@ -513,21 +531,27 @@ onBeforeUnmount(() => {
       <article class="roulette-stage roulette-panel tw:grid tw:gap-4">
         <p class="mm-muted">{{ t('roulette.result') }}</p>
         <div class="roulette-wheel" aria-hidden="true">✦</div>
-        <div
-          v-if="room.winner"
-          :key="room.winner.revision"
-          aria-live="polite"
-          class="tw:text-center"
-        >
-          <img
-            v-if="poster"
-            class="roulette-poster"
-            :src="poster"
-            alt=""
-            width="120"
-            height="180"
-          /><small>{{ t('roulette.drawNumber', { number: room.winner.revision }) }}</small>
-          <h2 class="tw:text-2xl tw:font-bold tw:break-words">{{ title }}</h2>
+        <div v-if="room.winner" aria-live="polite" class="tw:min-w-0 tw:text-center">
+          <small class="mm-muted">{{
+            t('roulette.drawNumber', { number: room.winner.revision })
+          }}</small>
+          <button
+            type="button"
+            class="roulette-winner"
+            aria-haspopup="dialog"
+            @click="openWinnerDetails"
+          >
+            <img
+              v-if="poster"
+              class="roulette-poster"
+              :src="poster"
+              alt=""
+              width="120"
+              height="180"
+            />
+            <span class="tw:text-xl tw:font-bold">{{ title }}</span>
+            <span class="roulette-winner-action">{{ t('roulette.viewDetails') }}</span>
+          </button>
         </div>
         <p v-else class="mm-muted tw:text-center">{{ t('roulette.waitingResult') }}</p>
         <button
@@ -559,6 +583,11 @@ onBeforeUnmount(() => {
         {{ t('roulette.leave') }}
       </button>
     </section>
+    <BaseDialogFormMovieSummary
+      :model-value="summaryMovieId !== undefined"
+      :movie-id="summaryMovieId"
+      @update:model-value="updateDetailsVisibility"
+    />
   </BaseContainerMain>
 </template>
 <style scoped>
@@ -619,12 +648,36 @@ onBeforeUnmount(() => {
   background:
     radial-gradient(circle at 50% 30%, var(--mm-tint), transparent 75%), var(--mm-glass-raised);
 }
+.roulette-winner {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-height: 44px;
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--mm-control-radius);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.roulette-winner:hover,
+.roulette-winner:focus-visible {
+  border-color: var(--mm-border);
+  background: var(--mm-tint);
+}
+.roulette-winner-action {
+  color: var(--mm-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .roulette-poster {
   display: block;
   width: 120px;
   height: 180px;
   object-fit: cover;
-  margin: 0 auto 12px;
   border-radius: 12px;
   border: 1px solid var(--mm-border);
 }

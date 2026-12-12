@@ -11,6 +11,7 @@ import {
   readOwnLists,
 } from '../../src/modules/roulette/contract';
 import en from '../../i18n/locales/en';
+import BaseDialogFormMovieSummary from '../../src/core/components/BaseDialogFormMovieSummary.vue';
 import View from '../../src/modules/roulette/RouletteView.vue';
 
 const collection = '11111111-1111-4111-8111-111111111111';
@@ -147,4 +148,60 @@ test('host explicitly consents, draws, then clears on account change', async () 
   await flushPromises();
   expect(w.text()).not.toContain('Winning film');
   w.unmount();
+});
+
+test('opens the visible winner in the shared summary and preserves the draw on close', async () => {
+  const winner = {
+    tmdb_id: 291272,
+    title: 'Ainda Estamos Aqui',
+    title_english: 'We Are Still Here',
+    poster_path: null,
+    revision: 1,
+  };
+  const drawn = {
+    ...room,
+    state: 'READY',
+    revision: 1,
+    ready_count: 1,
+    participants: [{ ...room.participants[0], state: 'READY' }],
+    winner,
+  };
+  kit.user = reactive({ user: { id: person, generation: 'a', isLoged: true } });
+  kit.service.lobby.mockResolvedValue({ can_create: true, events: [drawn] });
+  kit.service.room.mockResolvedValue(drawn);
+  vi.stubGlobal('useNuxtApp', () => ({ runWithContext: (fn: () => unknown) => fn() }));
+  const w = mount(View, {
+    props: { collectionId: collection },
+    global: {
+      plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })],
+      stubs: {
+        BaseContainerMain: { template: '<main><slot /></main>' },
+        BaseDialogFormMovieSummary: true,
+        NuxtLink: true,
+      },
+    },
+  });
+  try {
+    await flushPromises();
+    expect(w.find('.roulette-winner').exists()).toBe(false);
+    await w.get('.roulette-event').trigger('click');
+    await flushPromises();
+    expect(w.get('.roulette-winner').text()).toContain('We Are Still Here');
+    const dialog = w.getComponent(BaseDialogFormMovieSummary);
+    expect(dialog.props('modelValue')).toBe(false);
+    await w.get('.roulette-winner').trigger('click');
+    expect(dialog.props('modelValue')).toBe(true);
+    expect(dialog.props('movieId')).toBe(291272);
+    dialog.vm.$emit('update:modelValue', false);
+    await flushPromises();
+    expect(dialog.props('modelValue')).toBe(false);
+    expect(w.get('.roulette-winner').text()).toContain('We Are Still Here');
+    await w.get('.roulette-winner').trigger('click');
+    kit.user.user.generation = 'b';
+    await flushPromises();
+    expect(dialog.props('modelValue')).toBe(false);
+    expect(dialog.props('movieId')).toBeUndefined();
+  } finally {
+    w.unmount();
+  }
 });
