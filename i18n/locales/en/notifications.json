@@ -15,6 +15,7 @@
   "recommendation": "You received a recommendation",
   "friendship": "New friend request",
   "watchlistMovie": "New film in the list {collection}",
+  "watchlistMovieWithOwner": "New film in {collection} by {owner}",
   "unnamedWatchlist": "a list",
   "watchlistFollowed": "Started following {collection}"
 }

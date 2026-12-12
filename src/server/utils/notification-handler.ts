@@ -8,6 +8,7 @@ import {
   isNotificationId,
   isNotificationLimit,
   NOTIFICATION_LIMIT,
+  NOTIFICATION_OWNER_HEADER,
   readNotificationCount,
   readNotificationPage,
 } from '../../modules/notifications/contract';
@@ -85,6 +86,8 @@ export default defineEventHandler(async (event) => {
         ? event.url.search.slice(1)
         : undefined;
   const page = notificationQuery(operation, rawQuery);
+  const includeWatchlistOwner =
+    operation === 'list' && event.req.headers.get(NOTIFICATION_OWNER_HEADER) === '1';
   if (
     event.req.headers.has('transfer-encoding') ||
     (event.req.headers.has('content-length') && event.req.headers.get('content-length') !== '0')
@@ -108,6 +111,7 @@ export default defineEventHandler(async (event) => {
       headers: {
         accept: 'application/json',
         authorization: `Bearer ${session.secure.accessToken}`,
+        ...(includeWatchlistOwner ? { [NOTIFICATION_OWNER_HEADER]: '1' } : {}),
       },
     });
   } catch {
@@ -139,7 +143,7 @@ export default defineEventHandler(async (event) => {
   const valid =
     operation === 'count'
       ? readNotificationCount(data)
-      : readNotificationPage(data, page.limit, page.after);
+      : readNotificationPage(data, page.limit, page.after, includeWatchlistOwner);
   if (!valid) return invalidResponse();
   return valid;
 });

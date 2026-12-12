@@ -61,6 +61,22 @@ describe('notification contract', () => {
     expect(readNotificationCount({ count: 0 })).toEqual({ count: 0 });
     expect(readNotificationCount({ count: -1 })).toBeUndefined();
   });
+  it('accepts a bounded watchlist owner only for opted-in movie notices', () => {
+    const watchlist = { ...item, kind: 'WATCHLIST_MOVIE_ADDED', scope_id: target };
+    const page = (entry: object) => ({ items: [entry], next_cursor: null });
+    const attributed = { ...watchlist, watchlist_owner_name: 'Lia' };
+    expect(readNotificationPage(page(attributed), 20)).toBeUndefined();
+    expect(readNotificationPage(page(attributed), 20, undefined, true)?.items).toEqual([
+      attributed,
+    ]);
+    expect(readNotificationPage(page(watchlist), 20, undefined, true)?.items).toEqual([watchlist]);
+    expect(
+      readNotificationPage(page({ ...attributed, watchlist_owner_name: ' ' }), 20, undefined, true),
+    ).toBeUndefined();
+    expect(
+      readNotificationPage(page({ ...item, watchlist_owner_name: 'Lia' }), 20, undefined, true),
+    ).toBeUndefined();
+  });
   it('constructs only known route destinations', () => {
     expect(notificationDestination(item)).toEqual({
       name: 'collection-film',
@@ -105,6 +121,37 @@ describe('notification bell', () => {
     expect(wrapper.find('.notification-popover').exists()).toBe(false);
     expect(document.activeElement).toBe(wrapper.get('.notification-toggle').element);
     wrapper.unmount();
+  });
+  it('distinguishes followed lists with identical names and handles old responses', async () => {
+    const movie: NotificationItem = {
+      ...item,
+      kind: 'WATCHLIST_MOVIE_ADDED',
+      scope_id: target,
+      collection_name: 'Genérica',
+    };
+    kit.page.mockResolvedValue({
+      items: [
+        { ...movie, watchlist_owner_name: 'Lia' },
+        { ...movie, notification_id: scope, watchlist_owner_name: 'Rafa' },
+        { ...movie, notification_id: target },
+      ],
+      next_cursor: null,
+    });
+    const wrapper = mount(Bell);
+    try {
+      await wrapper.get('.notification-toggle').trigger('click');
+      await flushPromises();
+      expect(wrapper.findAll('.notification-description').map((row) => row.text())).toEqual([
+        'Novo filme na lista Genérica, de Lia',
+        'Novo filme na lista Genérica, de Rafa',
+        'Novo filme na lista Genérica',
+      ]);
+      await wrapper.findAll('.notification-link')[1].trigger('click');
+      await flushPromises();
+      expect(kit.push).toHaveBeenCalledWith(notificationDestination(movie));
+    } finally {
+      wrapper.unmount();
+    }
   });
   it('marks and follows an authorized destination only after confirmation', async () => {
     const wrapper = mount(Bell);

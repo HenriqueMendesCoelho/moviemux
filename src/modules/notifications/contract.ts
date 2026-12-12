@@ -1,3 +1,4 @@
+export const NOTIFICATION_OWNER_HEADER = 'x-moviemux-notification-owner';
 export const NOTIFICATION_LIMIT = 20;
 export const NOTIFICATION_MAX_LIMIT = 50;
 export type NotificationKind =
@@ -15,6 +16,7 @@ export interface NotificationItem {
   collection_name: string | null;
   scope_id: string | null;
   target_id: string;
+  watchlist_owner_name?: string;
 }
 export interface NotificationPage {
   items: NotificationItem[];
@@ -50,8 +52,11 @@ function timestamp(value: unknown): value is string {
     Number.isFinite(Date.parse(value))
   );
 }
-export function readNotificationItem(value: unknown): NotificationItem | undefined {
-  const row = record(value, [
+export function readNotificationItem(
+  value: unknown,
+  includeWatchlistOwner = false,
+): NotificationItem | undefined {
+  const keys = [
     'notification_id',
     'kind',
     'created_at',
@@ -60,7 +65,10 @@ export function readNotificationItem(value: unknown): NotificationItem | undefin
     'collection_name',
     'scope_id',
     'target_id',
-  ]);
+  ];
+  if (includeWatchlistOwner && value && Object.hasOwn(value, 'watchlist_owner_name'))
+    keys.push('watchlist_owner_name');
+  const row = record(value, keys);
   if (
     !row ||
     !isNotificationId(row.notification_id) ||
@@ -68,6 +76,12 @@ export function readNotificationItem(value: unknown): NotificationItem | undefin
     !timestamp(row.created_at) ||
     typeof row.unread !== 'boolean' ||
     !text(row.title, 150)
+  )
+    return;
+  const owner = row.watchlist_owner_name;
+  if (
+    Object.hasOwn(row, 'watchlist_owner_name') &&
+    (row.kind !== 'WATCHLIST_MOVIE_ADDED' || !text(owner, 150))
   )
     return;
   if (row.kind === 'COLLECTION_MOVIE_ADDED') {
@@ -95,12 +109,14 @@ export function readNotificationItem(value: unknown): NotificationItem | undefin
     collection_name: row.collection_name,
     scope_id: row.scope_id,
     target_id: row.target_id,
+    ...(text(owner, 150) ? { watchlist_owner_name: owner } : {}),
   } as NotificationItem;
 }
 export function readNotificationPage(
   value: unknown,
   limit: number,
   after?: string,
+  includeWatchlistOwner = false,
 ): NotificationPage | undefined {
   const row = record(value, ['items', 'next_cursor']);
   if (!row || !isNotificationLimit(limit) || !Array.isArray(row.items) || row.items.length > limit)
@@ -108,7 +124,7 @@ export function readNotificationPage(
   const items: NotificationItem[] = [];
   const ids = new Set<string>();
   for (const entry of row.items) {
-    const item = readNotificationItem(entry);
+    const item = readNotificationItem(entry, includeWatchlistOwner);
     if (!item || ids.has(item.notification_id) || item.notification_id === after) return;
     ids.add(item.notification_id);
     items.push(item);

@@ -3,6 +3,7 @@ import {
   isNotificationId,
   isNotificationLimit,
   NOTIFICATION_LIMIT,
+  NOTIFICATION_OWNER_HEADER,
   readNotificationCount,
   readNotificationPage,
 } from './contract';
@@ -12,9 +13,10 @@ export const NotificationService = {
     if (!isNotificationLimit(limit) || (after !== undefined && !isNotificationId(after)))
       throw new Error('Invalid notification page');
     const result = await http.get('/notifications', {
+      headers: { [NOTIFICATION_OWNER_HEADER]: '1' },
       params: { limit, ...(after ? { after } : {}) },
     });
-    const page = readNotificationPage(result.data, limit, after);
+    const page = readNotificationPage(result.data, limit, after, true);
     if (!page) throw new Error('Invalid notification response');
     return page;
   },

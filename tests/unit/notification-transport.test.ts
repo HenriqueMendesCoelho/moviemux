@@ -98,3 +98,36 @@ describe('notification BFF', () => {
     expect(kit.status).toHaveBeenCalledWith(expect.anything(), 204);
   });
 });
+
+it('forwards the owner opt-in only for list requests and passes through a bounded owner', async () => {
+  const row = {
+    notification_id: id,
+    kind: 'WATCHLIST_MOVIE_ADDED',
+    created_at: '2026-12-02T12:20:00Z',
+    unread: true,
+    title: 'Film',
+    collection_name: 'Shared',
+    scope_id: id,
+    target_id: id,
+  };
+  const attributed = { ...row, watchlist_owner_name: 'Owner' };
+  const page = (item: object) => ({ items: [item], next_cursor: null });
+  const header = 'x-moviemux-notification-owner';
+  kit.fetch.mockResolvedValueOnce(Response.json(page(attributed)));
+  await expect(request('/notifications', 'GET', { [header]: '1' }).value).resolves.toEqual(
+    page(attributed),
+  );
+  expect(kit.fetch.mock.calls[0]?.[1].headers[header]).toBe('1');
+  kit.fetch.mockResolvedValueOnce(Response.json(page(row)));
+  await expect(request('/notifications', 'GET', { [header]: '1' }).value).resolves.toEqual(
+    page(row),
+  );
+  kit.fetch.mockResolvedValueOnce(Response.json(page(row)));
+  await expect(request('/notifications').value).resolves.toEqual(page(row));
+  expect(kit.fetch.mock.calls[2]?.[1].headers[header]).toBeUndefined();
+  kit.fetch.mockResolvedValueOnce(Response.json({ count: 1 }));
+  await expect(
+    request('/notifications/unread-count', 'GET', { [header]: '1' }).value,
+  ).resolves.toEqual({ count: 1 });
+  expect(kit.fetch.mock.calls[3]?.[1].headers[header]).toBeUndefined();
+});

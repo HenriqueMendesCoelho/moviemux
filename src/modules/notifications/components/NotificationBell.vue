@@ -164,9 +164,15 @@ function description(item: NotificationItem) {
         collection: item.collection_name ?? t('notifications.unnamedWatchlist'),
       });
     case 'WATCHLIST_MOVIE_ADDED':
-      return t('notifications.watchlistMovie', {
-        collection: item.collection_name ?? t('notifications.unnamedWatchlist'),
-      });
+      return t(
+        item.watchlist_owner_name
+          ? 'notifications.watchlistMovieWithOwner'
+          : 'notifications.watchlistMovie',
+        {
+          collection: item.collection_name ?? t('notifications.unnamedWatchlist'),
+          owner: item.watchlist_owner_name,
+        },
+      );
     case 'RECOMMENDATION_RECEIVED':
       return t('notifications.recommendation');
     case 'FRIENDSHIP_REQUESTED':
