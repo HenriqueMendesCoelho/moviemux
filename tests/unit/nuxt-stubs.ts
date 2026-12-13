@@ -13,7 +13,11 @@ export const useRuntimeConfig = () => ({
 });
 export const useHead = () => undefined;
 export const useCookie = () => ref<string | null>(null);
-export const useNuxtApp = () => ({ $api: {}, $pwa: undefined });
+export const useNuxtApp = () => ({
+  $api: {},
+  $pwa: undefined,
+  runWithContext: <T>(action: () => T) => action(),
+});
 export const navigateTo = (destination: unknown) => destination;
 export const defineNuxtRouteMiddleware = <T>(handler: T) => handler;
 export const defineNuxtPlugin = <T>(handler: T) => handler;

@@ -122,5 +122,13 @@
   "selectedCount": "{count} selecionado | {count} selecionados",
   "ratingCount": "{count} avaliação | {count} avaliações",
   "retryInDialog": "Tente novamente sem sair desta janela.",
-  "loading": "Carregando…"
+  "loading": "Carregando…",
+  "miniProfileTitle": "Perfil rápido",
+  "miniProfileLoading": "Carregando perfil…",
+  "miniProfileUnavailable": "Este perfil não está disponível.",
+  "miniProfileSince": "No MovieMux desde {date}",
+  "miniProfileLevel": "Nível {level}",
+  "miniProfileProgress": "Progresso para o próximo nível",
+  "miniProfilePublicLists": "Listas públicas",
+  "miniProfileNoPublicLists": "Nenhuma lista pública."
 }

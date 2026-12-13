@@ -218,6 +218,11 @@ onBeforeUnmount(clear);
                   rating.display_name && !rating.deleted ? rating.progression_badge : undefined
                 "
                 :own="rating.own"
+                :profile-reference="
+                  rating.display_name && !rating.deleted
+                    ? { ...scope, publicCode: rating.public_code }
+                    : undefined
+                "
               >
                 <template #own>
                   <span v-if="rating.own" class="mm-person-label">{{

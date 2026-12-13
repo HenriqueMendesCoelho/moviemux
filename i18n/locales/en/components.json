@@ -122,5 +122,13 @@
   "selectedCount": "{count} selected | {count} selected",
   "ratingCount": "{count} rating | {count} ratings",
   "retryInDialog": "Try again without leaving this dialog.",
-  "loading": "Loading…"
+  "loading": "Loading…",
+  "miniProfileTitle": "Quick profile",
+  "miniProfileLoading": "Loading profile…",
+  "miniProfileUnavailable": "This profile isn’t available.",
+  "miniProfileSince": "On MovieMux since {date}",
+  "miniProfileLevel": "Level {level}",
+  "miniProfileProgress": "Progress to the next level",
+  "miniProfilePublicLists": "Public watchlists",
+  "miniProfileNoPublicLists": "No public watchlists."
 }

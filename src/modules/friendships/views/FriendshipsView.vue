@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MiniProfileName from '~/modules/profile/mini-profile/components/MiniProfileName.vue';
 import AccountAvatar from '~/core/components/AccountAvatar.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -397,7 +398,13 @@ async function act(action: Action, row: Row) {
               />
               <div class="mm-friend-person">
                 <h3>
-                  {{ row.display_name }} <AccountIdentityBadges :badge="row.progression_badge" />
+                  <MiniProfileName
+                    v-if="view === 'FRIENDS' && 'friendship_id' in row"
+                    :label="row.display_name"
+                    :reference="{ kind: 'friend', id: row.friendship_id }"
+                  />
+                  <template v-else>{{ row.display_name }}</template>
+                  <AccountIdentityBadges :badge="row.progression_badge" />
                 </h3>
                 <time v-if="'created_at' in row" :datetime="row.created_at">{{
                   formatDate(row.created_at)

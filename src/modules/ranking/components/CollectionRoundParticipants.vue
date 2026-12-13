@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useUserStore } from '~/core/stores/UserStore';
+import MiniProfileName from '~/modules/profile/mini-profile/components/MiniProfileName.vue';
 import BaseIcon from '~/core/components/BaseIcon.vue';
 import type { RoundScope } from '../services/RankingRoundService';
 import service from '../services/CollectionRoundReviewsService';
@@ -115,7 +116,12 @@ onBeforeUnmount(clear);
     <ul v-if="items.length" class="mm-participants-list">
       <li v-for="item in items" :key="item.public_code">
         <BaseIcon name="check" class="mm-participant-check" aria-hidden="true" />
-        <span>{{ label(item) }}</span>
+        <MiniProfileName
+          v-if="item.display_name && !item.deleted"
+          :label="label(item)"
+          :reference="{ ...scope, publicCode: item.public_code }"
+        />
+        <span v-else>{{ label(item) }}</span>
       </li>
     </ul>
     <nav

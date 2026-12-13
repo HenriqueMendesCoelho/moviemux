@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MiniProfileName from '~/modules/profile/mini-profile/components/MiniProfileName.vue';
 import AccountAvatar from '~/core/components/AccountAvatar.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -749,7 +750,10 @@ async function addWatchlist(listId: string) {
                   <span class="mm-muted">{{
                     t(item.direction === 'INCOMING' ? 'recommendations.from' : 'recommendations.to')
                   }}</span>
-                  <strong>{{ item.counterpart.display_name }}</strong
+                  <strong
+                    ><MiniProfileName
+                      :label="item.counterpart.display_name"
+                      :reference="{ kind: 'recommendation', id: item.recommendation_id }" /></strong
                   ><AccountIdentityBadges :badge="item.counterpart.progression_badge" />
                 </span>
               </div>
