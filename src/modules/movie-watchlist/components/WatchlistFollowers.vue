@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AccountAvatar from '~/core/components/AccountAvatar.vue';
+import MiniProfileName from '~/modules/profile/mini-profile/components/MiniProfileName.vue';
 import BaseModal from '~/core/components/BaseModal.vue';
 import { useUserStore } from '~/core/stores/UserStore';
 import { WatchlistFollowService } from '../services/WatchlistFollowService';
@@ -108,7 +109,12 @@ onBeforeUnmount(reset);
           class="tw:flex tw:items-center tw:gap-3 tw:rounded-xl tw:border tw:border-[var(--mm-border)] tw:bg-[var(--mm-control-bg)] tw:p-3 tw:min-w-0"
         >
           <AccountAvatar :name="row.name" :avatar-url="row.avatar_url" class="tw:shrink-0" />
-          <span class="tw:break-words tw:min-w-0 tw:font-medium">{{ row.name }}</span>
+          <MiniProfileName
+            class="tw:min-w-0 tw:font-medium"
+            :label="row.name"
+            :reference="{ kind: 'watchlist-follower', listId, id: row.id }"
+            within-dialog
+          />
         </li>
       </ul>
       <button

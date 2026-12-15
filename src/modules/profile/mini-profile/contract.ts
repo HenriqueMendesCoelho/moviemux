@@ -18,13 +18,26 @@ export function movieReviewPath(ref: MovieReviewReference) {
   return '/mini-profiles/movie-review/' + ids.join('/');
 }
 export type MiniProfileReference =
-  MovieReviewReference | { kind: 'friend' | 'recommendation'; id: string };
+  | MovieReviewReference
+  | { kind: 'friend' | 'recommendation'; id: string }
+  | { kind: 'watchlist-follower'; listId: string; id: string };
 const socialPathPattern = new RegExp('^/mini-profiles/(friend|recommendation)/' + uuid + '$');
+const followerPathPattern = new RegExp(
+  '^/mini-profiles/watchlist-follower/' + uuid + '/' + uuid + '$',
+);
 export function isMiniProfilePath(path: string) {
-  return movieReviewPathPattern.test(path) || socialPathPattern.test(path);
+  return (
+    movieReviewPathPattern.test(path) ||
+    socialPathPattern.test(path) ||
+    followerPathPattern.test(path)
+  );
 }
 export function miniProfilePath(ref: MiniProfileReference) {
   if (!('kind' in ref)) return movieReviewPath(ref);
+  if (ref.kind === 'watchlist-follower') {
+    const path = '/mini-profiles/watchlist-follower/' + ref.listId + '/' + ref.id;
+    return followerPathPattern.test(path) ? path : undefined;
+  }
   const path = '/mini-profiles/' + ref.kind + '/' + ref.id;
   return socialPathPattern.test(path) ? path : undefined;
 }
@@ -45,6 +58,8 @@ function boundedText(value: unknown, max: number): value is string {
   );
 }
 export function readMiniProfile(value: unknown) {
+  const hasCount =
+    value !== null && typeof value === 'object' && Object.hasOwn(value, 'watchlist_follower_count');
   const row = record(value, [
     'display_name',
     'avatar_url',
@@ -53,6 +68,7 @@ export function readMiniProfile(value: unknown) {
     'progress',
     'progression_badge',
     'public_watchlists',
+    ...(hasCount ? ['watchlist_follower_count'] : []),
   ]);
   if (
     !row ||
@@ -68,6 +84,10 @@ export function readMiniProfile(value: unknown) {
     !Number.isInteger(row.progress) ||
     row.progress < 0 ||
     row.progress > 99 ||
+    (hasCount &&
+      (typeof row.watchlist_follower_count !== 'number' ||
+        !Number.isSafeInteger(row.watchlist_follower_count) ||
+        row.watchlist_follower_count < 0)) ||
     !Array.isArray(row.public_watchlists) ||
     row.public_watchlists.length > 30
   )
@@ -97,6 +117,8 @@ export function readMiniProfile(value: unknown) {
     progress: row.progress,
     badge,
     lists,
+    watchlistFollowerCount:
+      typeof row.watchlist_follower_count === 'number' ? row.watchlist_follower_count : undefined,
   };
 }
 export type MiniProfile = NonNullable<ReturnType<typeof readMiniProfile>>;

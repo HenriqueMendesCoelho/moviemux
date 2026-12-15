@@ -46,6 +46,7 @@ export default defineEventHandler(async (event) => {
       signal: AbortSignal.timeout(8000),
       headers: {
         accept: 'application/json',
+        'x-moviemux-profile-follower-count': 'true',
         authorization: `Bearer ${session.secure.accessToken}`,
       },
     });

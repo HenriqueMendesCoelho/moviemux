@@ -8,7 +8,11 @@ import { useUserStore } from '~/core/stores/UserStore';
 import { miniProfilePath, type MiniProfile, type MiniProfileReference } from '../contract';
 import { readProfile } from '../services/MiniProfileService';
 
-const props = defineProps<{ label: string; reference?: MiniProfileReference }>();
+const props = defineProps<{
+  label: string;
+  reference?: MiniProfileReference;
+  withinDialog?: boolean;
+}>();
 const { t, n, locale } = useI18n();
 const user = useUserStore();
 const nuxt = useNuxtApp();
@@ -87,6 +91,7 @@ async function toggle() {
   window.addEventListener('resize', place);
   await nextTick();
   if (request !== current) return;
+  if (props.withinDialog) panel.value?.showPopover();
   place();
   panel.value?.focus({ preventScroll: true });
   try {
@@ -123,11 +128,12 @@ onBeforeUnmount(() => close());
     {{ label }}
   </button>
   <span v-else>{{ label }}</span>
-  <Teleport v-if="open" to="body">
+  <Teleport v-if="open" to="body" :disabled="withinDialog">
     <section
       :id="panelId"
       ref="panel"
       class="mm-mini-profile mm-popup-surface"
+      :popover="withinDialog ? 'manual' : undefined"
       role="region"
       :aria-label="t('components.miniProfileTitle')"
       :aria-busy="busy"
@@ -166,6 +172,13 @@ onBeforeUnmount(() => close());
           max="100"
         />
         <h4>{{ t('components.miniProfilePublicLists') }}</h4>
+        <p
+          v-if="profile.watchlistFollowerCount !== undefined"
+          class="mm-mini-profile-followers mm-muted"
+        >
+          {{ t('components.miniProfileWatchlistFollowers') }}:
+          <strong>{{ n(profile.watchlistFollowerCount) }}</strong>
+        </p>
         <ul v-if="profile.lists.length">
           <li v-for="list in profile.lists" :key="list.id">
             <NuxtLink
@@ -197,6 +210,8 @@ onBeforeUnmount(() => close());
 }
 .mm-mini-profile {
   position: fixed;
+  inset: auto;
+  margin: 0;
   z-index: 110;
   box-sizing: border-box;
   min-height: 64px;
@@ -234,6 +249,9 @@ onBeforeUnmount(() => close());
 }
 .mm-mini-profile-header,
 .mm-mini-profile h4 {
+  margin-bottom: 8px;
+}
+.mm-mini-profile p.mm-mini-profile-followers {
   margin-bottom: 8px;
 }
 .mm-mini-profile progress {

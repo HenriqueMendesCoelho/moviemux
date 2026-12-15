@@ -2,7 +2,12 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import MiniProfileName from '../../src/modules/profile/mini-profile/components/MiniProfileName.vue';
-import { movieReviewPath, readMiniProfile } from '../../src/modules/profile/mini-profile/contract';
+import {
+  isMiniProfilePath,
+  miniProfilePath,
+  movieReviewPath,
+  readMiniProfile,
+} from '../../src/modules/profile/mini-profile/contract';
 
 const harness = vi.hoisted(() => ({
   get: vi.fn(),
@@ -38,6 +43,25 @@ describe('mini-profile', () => {
         public_watchlists: [{ ...payload.public_watchlists[0], shareable: false }],
       }),
     ).toBeUndefined();
+  });
+
+  it('accepts one contextual follower path and validates the optional aggregate', () => {
+    const path = miniProfilePath({ kind: 'watchlist-follower', id: first, listId: first });
+    expect(path).toBe('/mini-profiles/watchlist-follower/' + first + '/' + first);
+    expect(isMiniProfilePath(path!)).toBe(true);
+    expect(
+      miniProfilePath({ kind: 'watchlist-follower', id: first, listId: '../users' }),
+    ).toBeUndefined();
+    expect(isMiniProfilePath('/mini-profiles/watchlist-follower/' + first)).toBe(false);
+    expect(readMiniProfile(payload)?.watchlistFollowerCount).toBeUndefined();
+    expect(
+      readMiniProfile({ ...payload, watchlist_follower_count: 0 })?.watchlistFollowerCount,
+    ).toBe(0);
+    expect(
+      readMiniProfile({ ...payload, watchlist_follower_count: 12 })?.watchlistFollowerCount,
+    ).toBe(12);
+    expect(readMiniProfile({ ...payload, watchlist_follower_count: -1 })).toBeUndefined();
+    expect(readMiniProfile({ ...payload, watchlist_follower_count: '12' })).toBeUndefined();
   });
 
   it('loads only on click, lists public watchlists and does not retain a previous session', async () => {

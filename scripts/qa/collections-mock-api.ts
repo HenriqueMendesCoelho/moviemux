@@ -1943,6 +1943,34 @@ const server = createServer(async (req, res) => {
             },
           }
         : user;
+  } else if (
+    process.env.QA_MINI_PROFILE_FOLLOWER === 'true' &&
+    path === '/user/wishlist/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/followers'
+  ) {
+    data = {
+      items: [
+        { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', name: 'Caio Fixture', avatar_url: null },
+      ],
+      next_cursor: null,
+    };
+  } else if (
+    process.env.QA_MINI_PROFILE_FOLLOWER === 'true' &&
+    path ===
+      '/mini-profiles/watchlist-follower/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' &&
+    req.headers['x-moviemux-profile-follower-count'] === 'true'
+  ) {
+    data = {
+      display_name: 'Caio Fixture',
+      avatar_url: null,
+      member_since: '2025-01',
+      level: 4,
+      progress: 40,
+      progression_badge: { highest_level_badge: null, legacy_badge: false },
+      public_watchlists: [
+        { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', name: 'Lista pública de teste' },
+      ],
+      watchlist_follower_count: 2,
+    };
   } else if (path === '/user/wishlist') {
     if (req.method === 'POST') {
       const list = {

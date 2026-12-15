@@ -129,6 +129,7 @@
   "miniProfileSince": "No MovieMux desde {date}",
   "miniProfileLevel": "Nível {level}",
   "miniProfileProgress": "Progresso para o próximo nível",
+  "miniProfileWatchlistFollowers": "Seguidores das listas",
   "miniProfilePublicLists": "Listas públicas",
   "miniProfileNoPublicLists": "Nenhuma lista pública."
 }
