@@ -8,6 +8,7 @@ import { formatXp, milestones, progressRatio, type Milestone } from '../utils/pr
 import LevelBadge from './LevelBadge.vue';
 import LegacyMedal from './LegacyMedal.vue';
 import MysteryLevelBadge from './MysteryLevelBadge.vue';
+import XpEarningGuide from './XpEarningGuide.vue';
 
 const { t, locale } = useI18n();
 const store = useProgressionStore();
@@ -91,6 +92,7 @@ onMounted(() => void store.load());
         >XP</span
       >
     </header>
+    <XpEarningGuide />
     <div v-if="!progress">
       <p v-if="store.error" role="alert" class="mm-muted tw:text-sm tw:mb-0 tw:mt-0">
         {{ t('progression.failed') }}
