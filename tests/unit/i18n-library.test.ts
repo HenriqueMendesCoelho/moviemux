@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { createI18n } from 'vue-i18n';
 import { describe, expect, test, vi } from 'vitest';
@@ -166,4 +166,45 @@ describe('watchlist and statistics localization', () => {
     expect(rename).toHaveBeenCalledWith('Minha próxima sessão');
     wrapper.unmount();
   });
+});
+
+test('renders the localized copy-link button only for a shareable loaded list and copies its canonical URL', async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  const watchlist = {
+    id: 'abc',
+    name: 'Filmes de sábado',
+    shareable: true,
+    user: { id: 'owner', name: 'Ana' },
+    movies_wishlists: [],
+    created_at: new Date(),
+    updated_at: new Date(),
+  };
+  const i18n = translations();
+  const wrapper = mount(MovieWatchlistPageTitle, {
+    props: { watchlist, rename: vi.fn(), canCopyLink: true },
+    global: { plugins: [i18n], stubs: { MovieWatchlistTooltipInfo: true, BaseModal: true } },
+  });
+  try {
+    const action = wrapper.get('.mm-copy-list-link');
+    expect(action.attributes('aria-label')).toBe('Copiar link');
+    i18n.global.locale.value = 'en';
+    await nextTick();
+    expect(action.attributes('aria-label')).toBe('Copy link');
+    await action.trigger('click');
+    await flushPromises();
+    expect(writeText).toHaveBeenCalledWith(
+      new URL('/movie/watchlist/abc', window.location.origin).href,
+    );
+    await wrapper.setProps({ watchlist: { ...watchlist, shareable: false } });
+    expect(wrapper.find('.mm-copy-list-link').exists()).toBe(false);
+    await wrapper.setProps({ watchlist, canCopyLink: false });
+    expect(wrapper.find('.mm-copy-list-link').exists()).toBe(false);
+    expect(writeText).toHaveBeenCalledTimes(1);
+  } finally {
+    wrapper.unmount();
+    if (descriptor) Object.defineProperty(navigator, 'clipboard', descriptor);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  }
 });

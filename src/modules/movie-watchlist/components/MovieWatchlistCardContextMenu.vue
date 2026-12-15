@@ -1,7 +1,7 @@
 <template>
   <BaseContextMenu
     ><div class="mm-list-options">
-      <button type="button" :disabled="disabled" @click.prevent="emit('copy-url')">
+      <button v-if="shareable" type="button" :disabled="disabled" @click.prevent="emit('copy-url')">
         <BaseIcon name="share" />{{ t('library.copyLink') }}</button
       ><button
         class="mm-delete-list"
@@ -19,7 +19,7 @@ import { useI18n } from 'vue-i18n';
 const { t } = useI18n();
 import BaseContextMenu from 'src/core/components/BaseContextMenu.vue';
 import BaseIcon from 'src/core/components/BaseIcon.vue';
-defineProps<{ disabled?: boolean }>();
+defineProps<{ disabled?: boolean; shareable?: boolean }>();
 const emit = defineEmits<{ delete: []; 'copy-url': [] }>();
 </script>
 <style scoped>
