@@ -8,6 +8,7 @@ import {
   progressionBody,
   progressionOperation,
   progressionUpstream,
+  progressionWithoutBody,
   PROGRESSION_LIMIT,
 } from '../../utils/progression';
 
@@ -26,7 +27,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ status: 403, message: 'Access denied' });
   if (event.url.searchParams.size || original?.includes('?') || event.url.search)
     invalidProgression();
-  const read = operation === 'read' || operation === 'admin-read';
+  const read = progressionWithoutBody(operation);
   if (event.req.headers.has('purpose') || event.req.headers.has('sec-purpose'))
     invalidProgression();
   if (

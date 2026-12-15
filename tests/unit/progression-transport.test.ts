@@ -213,3 +213,63 @@ describe('progression transport', () => {
     expect(kit.revoke).toHaveBeenCalledWith('g', 1000);
   });
 });
+
+describe('XP event transport', () => {
+  const collection = '/progression/events';
+  const payload = {
+    title: 'Festival',
+    starts_at: '2027-01-01T22:00:00Z',
+    ends_at: '2027-01-02T01:00:00Z',
+  };
+  const event = { ...payload, id: uuid, canceled_at: null };
+  const headers = { 'content-type': 'application/json' };
+
+  test('ordinary accounts may read the active event, never schedule, list or cancel', async () => {
+    fetcher.mockResolvedValueOnce(new Response(JSON.stringify({ event })));
+    const active = request(collection + '/active', 'GET');
+    await expect(active.promise).resolves.toEqual({ event });
+    expect(active.responseHeaders.get('cache-control')).toBe('no-store, private');
+    await expect(request(collection, 'GET').promise).rejects.toMatchObject({ status: 403 });
+    await expect(
+      request(collection, 'POST', JSON.stringify(payload), headers).promise,
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(request(collection + '/' + uuid, 'DELETE').promise).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
+  test('admin may schedule and cancel only within the exact event contract', async () => {
+    kit.session.mockResolvedValue({
+      user: { roles: ['ADM'], generation: 'g', expiresAt: 1000 },
+      secure: { accessToken: 'fixture-token' },
+    });
+    fetcher.mockResolvedValueOnce(new Response(JSON.stringify(event), { status: 201 }));
+    await expect(
+      request(collection, 'POST', JSON.stringify(payload), headers).promise,
+    ).resolves.toEqual(event);
+    expect(fetcher.mock.calls[0]![1].body).toEqual(JSON.stringify(payload));
+    await expect(
+      request(collection, 'POST', JSON.stringify({ ...payload, multiplier: 5 }), headers).promise,
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      request(collection + '/' + uuid, 'DELETE', '{}', headers).promise,
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(request(collection + '/active', 'DELETE').promise).rejects.toMatchObject({
+      status: 404,
+    });
+    fetcher.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await expect(request(collection + '/' + uuid, 'DELETE').promise).resolves.toBeNull();
+    expect(kit.setStatus).toHaveBeenLastCalledWith(expect.anything(), 204);
+    expect(() =>
+      progressionResponse('admin-events', 200, JSON.stringify([event, event])),
+    ).toThrow();
+    expect(() =>
+      progressionResponse(
+        'event-active',
+        200,
+        JSON.stringify({ event: { ...event, actor_id: uuid } }),
+      ),
+    ).toThrow();
+  });
+});

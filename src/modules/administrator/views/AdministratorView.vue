@@ -25,6 +25,9 @@
       <AdministratorRegistrationTab
         v-else-if="tab === 'registration' && user.user.isLoged && user.isAdmin"
       />
+      <AdministratorXpEventsTab
+        v-else-if="tab === 'xpEvents' && user.user.isLoged && user.isAdmin"
+      />
       <AdministratorManualMovieTab
         v-if="user.user.isLoged && user.isAdmin"
         :active="tab === 'manualCatalog'"
@@ -40,6 +43,7 @@ import { useI18n } from 'vue-i18n';
 const { t } = useI18n();
 import { computed, ref, watch, nextTick } from 'vue';
 import BaseContainerMain from 'src/core/components/BaseContainerMain.vue';
+import AdministratorXpEventsTab from '../components/AdministratorXpEventsTab.vue';
 import AdministratorUserTab from '../components/AdministratorUserTab.vue';
 import AdministratorListUserTab from '../components/AdministratorListUserTab.vue';
 import { useUserStore } from '~/core/stores/UserStore';
@@ -63,7 +67,10 @@ const tabs = computed(() => [
   { id: 'listUsers', label: t('account.allUsers') },
   { id: 'invite', label: t('account.invitations') },
   ...(user.user.isLoged && user.isAdmin
-    ? [{ id: 'registration', label: t('registrationAdmin.tab') }]
+    ? [
+        { id: 'registration', label: t('registrationAdmin.tab') },
+        { id: 'xpEvents', label: t('progression.eventTab') },
+      ]
     : []),
   ...(manualAvailable.value && user.user.isLoged && user.isAdmin
     ? [{ id: 'manualCatalog', label: t('manualCatalog.tab') }]

@@ -7,9 +7,28 @@ import {
   readProgression,
 } from '../../modules/progression/utils/progressionContract';
 
+import {
+  readActiveXpEvent,
+  readXpEvent,
+  readXpEvents,
+  readXpSchedule,
+} from '../../modules/progression/utils/xpEventContract';
+
 export type ProgressionOperation =
-  'read' | 'navigation' | 'acknowledge' | 'admin-read' | 'admin-write';
+  | 'read'
+  | 'navigation'
+  | 'acknowledge'
+  | 'admin-read'
+  | 'admin-write'
+  | 'event-active'
+  | 'admin-events'
+  | 'admin-schedule'
+  | 'admin-cancel';
 export const PROGRESSION_LIMIT = 1024;
+const EVENT_LIST_LIMIT = 96 * 1024;
+export function progressionWithoutBody(operation: ProgressionOperation) {
+  return ['read', 'admin-read', 'event-active', 'admin-events', 'admin-cancel'].includes(operation);
+}
 
 export function progressionOperation(
   path: string,
@@ -18,6 +37,11 @@ export function progressionOperation(
   if (path === '/progression/me' && method === 'GET') return 'read';
   if (path === '/progression/me/navigation' && method === 'POST') return 'navigation';
   if (path === '/progression/me/badges/acknowledge' && method === 'POST') return 'acknowledge';
+  if (path === '/progression/events/active' && method === 'GET') return 'event-active';
+  if (path === '/progression/events' && method === 'GET') return 'admin-events';
+  if (path === '/progression/events' && method === 'POST') return 'admin-schedule';
+  const event = /^\/progression\/events\/([^/]+)$/.exec(path);
+  if (event && method === 'DELETE' && isProgressionId(event[1])) return 'admin-cancel';
   const admin = /^\/progression\/admin\/accounts\/([^/]+)\/legacy-badge$/.exec(path);
   if (!admin || !isProgressionId(admin[1])) return;
   if (method === 'GET') return 'admin-read';
@@ -61,7 +85,7 @@ export function progressionBody(
   raw: string,
   contentType?: string,
 ): string | undefined {
-  if (operation === 'read' || operation === 'admin-read') {
+  if (progressionWithoutBody(operation)) {
     if (raw) invalidProgression();
     return;
   }
@@ -69,6 +93,10 @@ export function progressionBody(
   const value = fields(raw);
   if (!value) return invalidProgression();
   const count = Object.keys(value).length;
+  if (operation === 'admin-schedule') {
+    const schedule = readXpSchedule(value);
+    return schedule ? JSON.stringify(schedule) : invalidProgression();
+  }
   if (operation === 'admin-write') {
     if (count !== 1 || typeof value.granted !== 'boolean') return invalidProgression();
     return JSON.stringify({ granted: value.granted });
@@ -98,6 +126,26 @@ export function progressionResponse(operation: ProgressionOperation, status: num
   if (operation === 'admin-write') {
     if (status === 204 && raw === '') return null;
     return invalidResponse();
+  }
+  if (operation === 'admin-cancel') return status === 204 && raw === '' ? null : invalidResponse();
+  if (operation === 'event-active' && status === 204 && raw === '') return null;
+  if (
+    operation === 'admin-events' ||
+    operation === 'admin-schedule' ||
+    operation === 'event-active'
+  ) {
+    if (status !== (operation === 'admin-schedule' ? 201 : 200)) return invalidResponse();
+    let json: unknown;
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      return invalidResponse();
+    }
+    if (operation === 'admin-events') return readXpEvents(json) ?? invalidResponse();
+    if (operation === 'admin-schedule') return readXpEvent(json) ?? invalidResponse();
+    const active = readActiveXpEvent(json);
+    if (active === undefined) return invalidResponse();
+    return { event: active };
   }
   if (status !== 200) return invalidResponse();
   const value = fields(raw);
@@ -162,7 +210,7 @@ export async function progressionUpstream(
         const { value, done } = await reader.read();
         if (done) break;
         size += value.length;
-        if (size > PROGRESSION_LIMIT) {
+        if (size > (operation === 'admin-events' ? EVENT_LIST_LIMIT : PROGRESSION_LIMIT)) {
           await reader.cancel();
           invalidResponse();
         }
