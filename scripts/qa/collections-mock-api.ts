@@ -501,6 +501,16 @@ function fixtureAggregate(i: number, repeat: boolean) {
     votes: rounds.length * 3,
   };
 }
+const xpEventsFixture = process.env.QA_XP_EVENTS === 'true';
+const xpEvents = [
+  {
+    id: '2aeb1323-b35d-476a-a37a-3fdffa8e20d2',
+    title: 'Festival de teste',
+    starts_at: new Date(Date.now() - 3_600_000).toISOString(),
+    ends_at: new Date(Date.now() + 3_600_000).toISOString(),
+    canceled_at: null as string | null,
+  },
+];
 const server = createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
   res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
@@ -1192,7 +1202,40 @@ const server = createServer(async (req, res) => {
     return;
   }
   let data: unknown = {};
-  if (path === '/qa/progression-metrics') {
+  if (xpEventsFixture && path === '/progression/events/active' && req.method === 'GET') {
+    data = {
+      event:
+        xpEvents.find(
+          (event) =>
+            Date.parse(event.starts_at) <= Date.now() &&
+            Date.parse(event.ends_at) > Date.now() &&
+            !event.canceled_at,
+        ) ?? null,
+    };
+  } else if (xpEventsFixture && path === '/progression/events' && req.method === 'GET') {
+    data = xpEvents;
+  } else if (xpEventsFixture && path === '/progression/events' && req.method === 'POST') {
+    const event = {
+      id: crypto.randomUUID(),
+      title: String(body.title),
+      starts_at: String(body.starts_at),
+      ends_at: String(body.ends_at),
+      canceled_at: null,
+    };
+    xpEvents.push(event);
+    res.statusCode = 201;
+    data = event;
+  } else if (
+    xpEventsFixture &&
+    path.startsWith('/progression/events/') &&
+    req.method === 'DELETE'
+  ) {
+    const event = xpEvents.find((candidate) => candidate.id === path.split('/').at(-1));
+    if (event) event.canceled_at = new Date().toISOString();
+    res.writeHead(event ? 204 : 404);
+    res.end();
+    return;
+  } else if (path === '/qa/progression-metrics') {
     data = {
       navigation_count: qaNavigationCount,
       ...(qaCelebration
