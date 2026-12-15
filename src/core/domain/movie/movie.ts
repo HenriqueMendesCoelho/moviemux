@@ -1,6 +1,9 @@
 import type { MovieNoteType } from 'src/core/types/movie/MovieType';
 
 export default class Movie {
+  declare description_pt_br?: string | null;
+  declare description_en?: string | null;
+
   constructor(
     public id?: string,
     public tmdb_id?: number,

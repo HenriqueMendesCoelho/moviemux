@@ -168,6 +168,8 @@ Related integration projects:
 
 ## Attribution
 
+A heartfelt thank you to [The Movie Database (TMDB)](https://www.themoviedb.org/) and everyone who contributes to its remarkable community-maintained catalog. MovieMux simply would not be possible in this form without TMDB's API, film information, and artwork. We are grateful for the work behind this resource and committed to using it respectfully.
+
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ### Interface languages
@@ -176,7 +178,7 @@ MovieMux supports **Brazilian Portuguese (default)** and **English** through Nux
 
 Translation resources live in `i18n/locales/{pt-BR,en}/`, grouped into shell, shared components, account, catalog, library/statistics and page metadata. Add semantic keys to both catalogs, keep interpolation parameters identical, and use full sentences/plural forms rather than concatenated fragments. Use computed labels or message getters when text must update while an existing dialog, notification or view stays open. Pure formatting helpers receive an explicit locale. `pnpm test` checks resource parity, message compilation and reactive UI flows; `pnpm test:i18n:ssr` checks real production SSR with fictional loopback data after `pnpm build`.
 
-Movie titles, synopses, user names, comments and watchlist content remain as received. Known genre labels are translated for display, while IDs and remote metadata requests stay unchanged. Browser/OS-owned installation wording is controlled by the browser; MovieMux's own install/update notices and offline page support both languages. A completed security challenge is preserved when the interface language changes; the next challenge uses the new language.
+Movie synopses use the selected interface language when the catalog provides a matching translation, falling back to an available original metadata description without machine translation. Movie titles, user names, comments and watchlist content are never automatically translated. Known genre labels are translated for display, while IDs and remote metadata requests stay unchanged. Browser/OS-owned installation wording is controlled by the browser; MovieMux's own install/update notices and offline page support both languages. A completed security challenge is preserved when the interface language changes; the next challenge uses the new language.
 
 Optional collection and watchlist covers: set `NUXT_PUBLIC_COVER_IMAGES_ENABLED=true`
 only after the backend V42 API and `COVER_IMAGES_ENABLED=true` are available.

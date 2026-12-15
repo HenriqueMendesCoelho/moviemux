@@ -1,6 +1,10 @@
 import type Movie from 'src/core/domain/movie/movie';
+import type { LocalizedMovieSynopsis } from 'src/core/i18n/movieSynopsis';
 
-export type MovieSummaryTypeKit = {
+export type MovieSummaryTypeKit = Pick<
+  LocalizedMovieSynopsis,
+  'description_pt_br' | 'description_en'
+> & {
   tmdb_id: number;
   backdrop_path?: string | null;
   imdb_id: string;
@@ -18,7 +22,10 @@ export type MovieSummaryTypeKit = {
   runtime: number;
 };
 
-export type MovieInfoTypeKit = {
+export type MovieInfoTypeKit = Pick<
+  LocalizedMovieSynopsis,
+  'description_pt_br' | 'description_en'
+> & {
   title: string;
   url_image: string;
   description: string;

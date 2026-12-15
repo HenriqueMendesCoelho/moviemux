@@ -49,7 +49,7 @@
             genreLabel(genre)
           }}</span>
         </div>
-        <p class="mm-synopsis">{{ movie.description }}</p>
+        <p class="mm-synopsis">{{ movieSynopsis(movie, locale) || t('components.noSynopsis') }}</p>
         <p>
           <span class="mm-muted">{{ t('catalog.movie.directing') }}</span> {{ movie.director }}
         </p>
@@ -169,6 +169,7 @@
 </template>
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
+import { movieSynopsis } from 'src/core/i18n/movieSynopsis';
 const { t, locale, n, te } = useI18n();
 import { useMovieContext } from '../composables/useMovieContext';
 import { useMovieRequests } from '../composables/useMovieRequests';

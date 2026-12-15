@@ -38,7 +38,8 @@
 </template>
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-const { t } = useI18n();
+import { movieSynopsis } from 'src/core/i18n/movieSynopsis';
+const { t, locale } = useI18n();
 import { computed, onMounted, ref } from 'vue';
 import { useAsyncData, useHead, useRoute, useRouter, useRuntimeConfig } from '#imports';
 import { useUserStore } from 'src/core/stores/UserStore';
@@ -77,7 +78,7 @@ useHead(() => {
   const title = movie.value?.title
     ? t('account.sharedMovieTitle', { title: movie.value.title })
     : 'Movie Mux';
-  const description = movie.value?.description || t('account.metaDescription');
+  const description = movieSynopsis(movie.value, locale.value) || t('account.metaDescription');
   const image = movie.value?.url_image
     ? `${String(config.public.tmdbImageBase).replace(/\/$/, '')}/w342${movie.value.url_image}`
     : 'https://img.moviemux.com/04VfS86K-_pAcjgaBHKzinmNiUp0gSD3VyuP0wjm/moviemux/MovieMux.webp';
